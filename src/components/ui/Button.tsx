@@ -40,7 +40,7 @@ export function Button({
       type={type}
       disabled={disabled}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center font-medium tracking-tight transition-[background,color,box-shadow,transform,opacity,border-color] duration-150 ease-out',
+        'group/button inline-flex cursor-pointer items-center justify-center font-medium tracking-tight transition-[background,color,box-shadow,transform,opacity,border-color] duration-150 ease-out',
         'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40',
         variantClass[variant],
         sizeClass[size],

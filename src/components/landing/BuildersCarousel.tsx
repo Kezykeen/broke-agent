@@ -14,7 +14,7 @@ export function BuildersCarousel() {
   return (
     <Card
       elevated
-      className="animate-scale-in mt-10 overflow-hidden"
+      className="mt-10 overflow-hidden transition-[border-color,box-shadow] duration-300 hover:border-brand/25"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -99,7 +99,7 @@ export function BuildersCarousel() {
                   size="sm"
                   aria-label="Previous story"
                   onClick={goPrev}
-                  className="size-9 px-0"
+                  className="size-9 px-0 hover:border-brand/40 hover:text-brand"
                 >
                   <ArrowLeft className="size-4" aria-hidden />
                 </Button>
@@ -109,7 +109,7 @@ export function BuildersCarousel() {
                   size="sm"
                   aria-label="Next story"
                   onClick={goNext}
-                  className="size-9 px-0"
+                  className="size-9 px-0 hover:border-brand/40 hover:text-brand"
                 >
                   <ArrowRight className="size-4" aria-hidden />
                 </Button>

@@ -131,7 +131,7 @@ export function OverviewPanel({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
-          <Card key={kpi.label} className="transition-transform duration-200 hover:-translate-y-px">
+          <Card key={kpi.label} className="transition-colors duration-300 hover:border-border-strong">
             <CardContent className="pt-5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
                 {kpi.label}

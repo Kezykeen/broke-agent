@@ -1,30 +1,34 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Menu, X } from 'lucide-react'
-import { OverviewPanel, PlaceholderPanel, Sidebar } from '../components/dashboard'
-import { Badge } from '../components/ui/Badge'
-import { Button } from '../components/ui/Button'
-import { initialPriorities } from '../data/dashboard'
-import { analyticsChildren, navMain } from '../data/dashboardNav'
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Menu, X } from "lucide-react";
+import {
+  OverviewPanel,
+  PlaceholderPanel,
+  Sidebar,
+} from "../components/dashboard";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { initialPriorities } from "../data/dashboard";
+import { analyticsChildren, navMain } from "../data/dashboardNav";
 
 export function DashboardPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [analyticsOpen, setAnalyticsOpen] = useState(true)
-  const [active, setActive] = useState('overview')
-  const [priorities, setPriorities] = useState(initialPriorities)
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(true);
+  const [active, setActive] = useState("overview");
+  const [priorities, setPriorities] = useState(initialPriorities);
 
   const title = useMemo(() => {
     const all = [
       ...navMain,
       ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
-    ]
-    return all.find((n) => n.id === active)?.label ?? 'Overview'
-  }, [active])
+    ];
+    return all.find((n) => n.id === active)?.label ?? "Overview";
+  }, [active]);
 
   function togglePriority(id: string) {
     setPriorities((prev) =>
       prev.map((p) => (p.id === id ? { ...p, done: !p.done } : p)),
-    )
+    );
   }
 
   return (
@@ -36,7 +40,7 @@ export function DashboardPage() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex min-h-dvh max-w-[1440px]">
+      <div className="mx-auto flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
@@ -97,7 +101,11 @@ export function DashboardPage() {
               0x7a…c2f1
             </Badge>
             <Link to="/">
-              <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hidden sm:inline-flex"
+              >
                 Home
               </Button>
             </Link>
@@ -113,8 +121,11 @@ export function DashboardPage() {
               </p>
             </div>
             <div className="mt-7">
-              {active === 'overview' ? (
-                <OverviewPanel priorities={priorities} togglePriority={togglePriority} />
+              {active === "overview" ? (
+                <OverviewPanel
+                  priorities={priorities}
+                  togglePriority={togglePriority}
+                />
               ) : (
                 <PlaceholderPanel title={title} />
               )}
@@ -123,5 +134,5 @@ export function DashboardPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }

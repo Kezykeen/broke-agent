@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { LiveDot } from '../shared/LiveDot'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { TerminalStatus } from './TerminalStatus'
 
 export function CtaSection() {
   return (
@@ -45,9 +46,12 @@ export function CtaSection() {
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link to="/app">
-                  <Button size="lg">
+                  <Button size="lg" className="group">
                     Open the app
-                    <ArrowRight className="size-4" aria-hidden />
+                    <ArrowRight
+                      className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
                   </Button>
                 </Link>
                 <a href="mailto:desk@broke-agent.app">
@@ -57,14 +61,7 @@ export function CtaSection() {
                 </a>
               </div>
             </div>
-            <div className="rounded-[12px] border border-border bg-bg/70 p-4 font-mono text-[11px] leading-relaxed text-mono sm:p-5">
-              <p className="text-brand">$ broke-agent status</p>
-              <p className="mt-3 text-fg-soft">network ......... Base</p>
-              <p className="text-fg-soft">your plan ....... active</p>
-              <p className="text-fg-soft">auto-spend ...... off until approved</p>
-              <p className="text-fg-soft">data costs ...... visible</p>
-              <p className="mt-3 text-brand">ok · waiting for you</p>
-            </div>
+            <TerminalStatus />
           </div>
         </div>
       </div>

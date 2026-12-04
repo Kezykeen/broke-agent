@@ -18,7 +18,7 @@ export function Card({
         'rounded-[10px] border border-border bg-surface',
         elevated && 'shadow-panel',
         interactive &&
-          'transition-[border-color,background,transform] duration-200 hover:-translate-y-px hover:border-border-strong hover:bg-surface-raised',
+          'group transition-[border-color,background] duration-300 ease-out hover:border-border-strong hover:bg-surface-raised',
         className,
       )}
       {...props}

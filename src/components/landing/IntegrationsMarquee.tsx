@@ -1,6 +1,7 @@
 import { integrations } from '../../data/landing'
 import { marqueeDurationSeconds } from '../../functions/marquee'
 import { useMarqueeRepeats } from '../../hooks/useMarqueeRepeats'
+import { Reveal } from '../shared/Reveal'
 import { IntegrationMark } from './IntegrationMark'
 
 export function IntegrationsMarquee() {
@@ -14,21 +15,23 @@ export function IntegrationsMarquee() {
       className="border-b border-border bg-bg"
     >
       <div className="mx-auto max-w-[1120px] px-5 pt-16 sm:px-6 md:pt-20">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brand">
-          Trusted sources
-        </p>
-        <h2
-          id="integrations-heading"
-          className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl"
-        >
-          Built on data you can recognize.
-        </h2>
-        <p className="mt-4 max-w-2xl text-fg-soft">
-          Prices, news, filings, and social posts come from known providers. Trades settle on Base —
-          the same network as your wallet.
-        </p>
+        <Reveal>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brand">
+            Trusted sources
+          </p>
+          <h2
+            id="integrations-heading"
+            className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
+            Built on data you can recognize.
+          </h2>
+          <p className="mt-4 max-w-2xl text-fg-soft">
+            Prices, news, filings, and social posts come from known providers. Trades settle on Base —
+            the same network as your wallet.
+          </p>
+        </Reveal>
 
-        <div className="relative mt-10 pb-12 md:pb-14">
+        <Reveal delay={120} className="relative mt-10 pb-12 md:pb-14">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-0 left-0 z-[2] w-10 bg-gradient-to-r from-bg to-transparent sm:w-16"
@@ -38,7 +41,6 @@ export function IntegrationsMarquee() {
             className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-10 bg-gradient-to-l from-bg to-transparent sm:w-16"
           />
 
-          {/* Hidden single set used only to measure unit width */}
           <ul
             ref={measureRef}
             aria-hidden
@@ -72,7 +74,7 @@ export function IntegrationsMarquee() {
                       <span className="px-5 sm:px-7">
                         <IntegrationMark name={item.name} role={item.role} />
                       </span>
-                      <span className="select-none text-border-strong" aria-hidden>
+                      <span className="select-none text-border-strong transition-colors duration-200 group-hover/item:text-brand/50" aria-hidden>
                         ·
                       </span>
                     </li>
@@ -81,7 +83,7 @@ export function IntegrationsMarquee() {
               ))}
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   )

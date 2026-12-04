@@ -190,6 +190,29 @@ export const heroStats: HeroStat[] = [
   { k: 'Every trade', v: 'Has a reason' },
 ]
 
+export type HeroWatchRow = {
+  symbol: string
+  price: string
+  change: string
+  up: boolean
+  spark: number[]
+}
+
+export const heroWatchlist: HeroWatchRow[] = [
+  { symbol: 'NVDA', price: '891.20', change: '+1.4%', up: true, spark: [42, 48, 45, 52, 58, 55, 63, 70, 68, 74] },
+  { symbol: 'AAPL', price: '228.10', change: '−0.3%', up: false, spark: [62, 58, 60, 55, 52, 54, 50, 48, 51, 49] },
+  { symbol: 'META', price: '612.40', change: '+0.8%', up: true, spark: [40, 44, 42, 48, 53, 51, 57, 61, 59, 64] },
+  { symbol: 'MSFT', price: '428.70', change: '+0.5%', up: true, spark: [50, 52, 49, 54, 56, 55, 58, 60, 59, 62] },
+]
+
+export const heroApproval = {
+  side: 'BUY',
+  symbol: 'NVDA',
+  size: '$240',
+  reason: 'Earnings beat + raised guidance',
+  guard: 'Inside your risk · auto-spend off',
+} as const
+
 export type FooterLink = { label: string; href: string }
 export type FooterColumn = { title: string; links: FooterLink[] }
 
@@ -241,7 +264,10 @@ export type PricingPlan = {
   eyebrow: string
   title: string
   body: string
+  /** Static price label when amount is not countable */
   price: { monthly: string; annual: string }
+  /** When set, price tweens between monthly/annual on billing toggle */
+  amount?: { monthly: number; annual: number }
   period: string
   perks: string[]
   ctaKind: PricingCtaKind
@@ -266,6 +292,7 @@ export const pricingPlans: PricingPlan[] = [
     title: 'Agent',
     body: 'Auto-trade under your limit, with full research, news scores, and visible data costs.',
     price: { monthly: '$29', annual: '$24' },
+    amount: { monthly: 29, annual: 24 },
     period: '/mo',
     perks: ['Auto-trade under limit', 'Research + news scores', 'Visible data spend'],
     ctaKind: 'trial',
