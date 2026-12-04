@@ -46,8 +46,13 @@ export function OutcomesSection() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {outcomes.map((item, i) => (
-            <Reveal key={item.label} delay={80 + i * 100}>
+          {outcomes.map((item, i) => {
+            const revealDelay = 80 + i * 100
+            // Reveal transition is 750ms — start counting once the card has settled in.
+            const countDelay = revealDelay + 750
+
+            return (
+            <Reveal key={item.label} delay={revealDelay}>
               <Card className="transition-colors duration-300 hover:border-border-strong">
                 <CardContent className="pt-5">
                   <p className="font-mono text-3xl font-semibold tracking-tight text-brand tabular-nums">
@@ -56,6 +61,7 @@ export function OutcomesSection() {
                       decimals={item.decimals}
                       prefix={item.prefix}
                       suffix={item.suffix}
+                      startDelay={countDelay}
                     />
                   </p>
                   <p className="mt-2 text-sm font-medium text-fg">{item.label}</p>
@@ -63,7 +69,8 @@ export function OutcomesSection() {
                 </CardContent>
               </Card>
             </Reveal>
-          ))}
+            )
+          })}
         </div>
       </div>
     </section>
