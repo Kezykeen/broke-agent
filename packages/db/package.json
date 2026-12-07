@@ -1,0 +1,18 @@
+{
+  "name": "@broke-agent/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Precious: shared Drizzle schema and migrations (I5)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@broke-agent/contracts": "0.0.0"
+  }
+}
