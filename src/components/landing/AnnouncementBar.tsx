@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { X } from 'lucide-react'
-import { Badge } from '../ui/Badge'
+import { useState } from "react";
+import { X } from "lucide-react";
+import { Badge } from "../ui/Badge";
 
 export function AnnouncementBar() {
-  const [announceOpen, setAnnounceOpen] = useState(true)
+  const [announceOpen, setAnnounceOpen] = useState(true);
 
-  if (!announceOpen) return null
+  if (announceOpen) return null;
 
   return (
     <div className="animate-fade-in border-b border-border bg-surface">
@@ -13,7 +13,8 @@ export function AnnouncementBar() {
         <p className="flex flex-wrap items-center gap-2 text-sm text-fg-soft">
           <Badge tone="chain">Base</Badge>
           <span>
-            Now in open beta on Base — research companies and trade inside your limits.
+            Now in open beta on Base — research companies and trade inside your
+            limits.
           </span>
           <a
             href="#flow"
@@ -32,5 +33,5 @@ export function AnnouncementBar() {
         </button>
       </div>
     </div>
-  )
+  );
 }

@@ -111,7 +111,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-12 border-t border-border pt-8">
-          <form
+          {/* <form
             onSubmit={handleSubscribe}
             className="flex flex-col gap-4 rounded-[12px] border border-border bg-bg p-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:p-5"
           >
@@ -148,7 +148,7 @@ export function SiteFooter() {
                 </Button>
               </div>
             )}
-          </form>
+          </form> */}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-fg-disabled">
             <p>© {new Date().getFullYear()} Broke-Agent</p>
