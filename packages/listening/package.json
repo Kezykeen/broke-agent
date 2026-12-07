@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@broke-agent/contracts": "0.0.0",
-    "@broke-agent/inference": "0.0.0"
+    "@broke-agent/contracts": "0.0.0"
   }
 }

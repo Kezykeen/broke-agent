@@ -1,0 +1,6 @@
+{
+  "installCommand": "yarn install",
+  "buildCommand": "yarn build",
+  "outputDirectory": "apps/web/dist",
+  "framework": "vite"
+}

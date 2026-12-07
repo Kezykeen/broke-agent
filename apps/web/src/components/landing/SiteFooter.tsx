@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "../brand/Logo";
-import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
+// import { Button } from "../ui/Button";
+// import { Input } from "../ui/Input";
 import { footerNav, socialLinks, type SocialLabel } from "../../data/landing";
 
 const socialIcons: Record<SocialLabel, ReactNode> = {
@@ -39,14 +39,14 @@ const socialIcons: Record<SocialLabel, ReactNode> = {
 };
 
 export function SiteFooter() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+  // const [email, setEmail] = useState("");
+  // const [subscribed, setSubscribed] = useState(false);
 
-  function handleSubscribe(e: FormEvent) {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-  }
+  // function handleSubscribe(e: FormEvent) {
+  //   e.preventDefault();
+  //   if (!email.trim()) return;
+  //   setSubscribed(true);
+  // }
 
   return (
     <footer id="footer" className="border-t border-border bg-surface-sunken">

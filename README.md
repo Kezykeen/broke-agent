@@ -7,7 +7,7 @@ AI stock broker for tokenized stocks on Base. Yarn workspaces monorepo.
 | `apps/web` | PeeKay | Web app (React, Vite, Tailwind, Stitch design system) |
 | `packages/contracts` | All | Shared types, interfaces I1 to I18 |
 | `packages/listening` | Alex | Collectors, dedupe, clustering, validity, news score, triggers |
-| `packages/inference` | Alex | `infer()` LLM service and `embed()` |
+| `packages/inference` | Alex | `infer()` LLM service and `embed()` *(not scaffolded yet)* |
 | `packages/db` | Precious | Drizzle schema and migrations |
 | `packages/research` | Precious | Market data, metrics, research signal, research check |
 | `packages/decision` | Precious | Pure `decide()` and guardrails |
@@ -23,7 +23,6 @@ yarn install
 yarn dev         # web app: / landing, /app dashboard
 yarn build
 yarn typecheck   # every workspace
-yarn eval        # inference eval
 ```
 
 Stitch design skills live in `.agents/skills/stitch`.
