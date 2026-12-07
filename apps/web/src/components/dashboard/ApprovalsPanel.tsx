@@ -1,0 +1,235 @@
+import { Badge } from '../ui/Badge'
+import { Button } from '../ui/Button'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { useBook } from '../../providers/BookProvider'
+import { companyById } from '../../data/companies'
+import { formatUsdc } from '../../functions/formatMicroUsdc'
+import { useToast } from '../../providers/ToastProvider'
+
+function intentTone(state: string) {
+  if (state === 'confirmed') return 'success' as const
+  if (state === 'created' || state === 'submitting' || state === 'submitted')
+    return 'warning' as const
+  if (state === 'rejected' || state === 'failed' || state === 'expired')
+    return 'danger' as const
+  return 'neutral' as const
+}
+
+export function ApprovalsPanel() {
+  const {
+    intents,
+    approveIntent,
+    dismissPending,
+    busyKey,
+    snapshot,
+  } = useBook()
+  const toast = useToast()
+
+  const isAcknowledged = (trace: string[]) =>
+    trace.some(
+      (t) =>
+        t.includes('dismissed by user') || t.includes('acknowledged'),
+    )
+
+  const actionable = intents.filter(
+    (i) =>
+      (i.state === 'created' && i.route === 'suggest') ||
+      (i.state === 'rejected' && i.route === 'suggest' && !isAcknowledged(i.trace)),
+  )
+  const inFlight = intents.filter(
+    (i) =>
+      i.state === 'submitting' ||
+      i.state === 'submitted' ||
+      (i.state === 'created' && i.route === 'execute'),
+  )
+  const settled = intents.filter(
+    (i) =>
+      i.state === 'confirmed' ||
+      i.state === 'failed' ||
+      (i.state === 'rejected' && i.route === 'execute') ||
+      (i.state === 'rejected' && isAcknowledged(i.trace)),
+  )
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      {!snapshot.authorized && (
+        <Card className="border-warning/30 bg-warning-soft/30">
+          <CardContent className="pt-5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-fg-warning">
+              Spend permission
+            </p>
+            <p className="mt-1 text-sm text-fg">
+              Bucket permission is locked or expired. Open Wallet to renew before settling
+              trades.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <CardTitle>Awaiting your OK</CardTitle>
+          <Badge tone="brand">{actionable.length}</Badge>
+        </CardHeader>
+        <CardContent>
+          {actionable.length === 0 ? (
+            <p className="text-sm text-fg-soft">
+              Book is clear. New suggest-route intents will land here.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {actionable.map((intent) => {
+                const company = companyById(intent.companyId)
+                const busy = busyKey === intent.key
+                return (
+                  <li
+                    key={intent.key}
+                    className="rounded-[10px] border border-border bg-surface-sunken/60 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-mono text-base font-medium text-fg">
+                          {intent.action.toUpperCase()}{' '}
+                          {company?.ticker ?? intent.companyId}
+                          {intent.usdcAmount != null && (
+                            <span className="text-fg-soft">
+                              {' '}
+                              · {formatUsdc(intent.usdcAmount)} USDC
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-1 text-sm text-fg-soft">
+                          {intent.trace[0]?.replace(/^created:\s*/i, '')}
+                        </p>
+                        <p className="mt-2 font-mono text-[11px] text-fg-disabled">
+                          {intent.trace.at(-1)}
+                        </p>
+                      </div>
+                      <Badge tone={intentTone(intent.state)} className="normal-case tracking-normal">
+                        {intent.state}
+                      </Badge>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {intent.state === 'rejected' ? (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              dismissPending(intent.key)
+                              toast.info('Intent dismissed from the queue', 'Dismissed')
+                            }}
+                          >
+                            Acknowledge
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy || !snapshot.authorized}
+                            onClick={() => void approveIntent(intent.key)}
+                          >
+                            {busy ? 'Settling…' : 'Override & execute'}
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={busy || !snapshot.authorized}
+                            onClick={() => void approveIntent(intent.key)}
+                          >
+                            {busy ? 'Settling…' : 'Approve & execute'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              dismissPending(intent.key)
+                              toast.info('Intent dismissed from the queue', 'Dismissed')
+                            }}
+                          >
+                            Dismiss
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {inFlight.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>In flight</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border">
+              {inFlight.map((intent) => {
+                const company = companyById(intent.companyId)
+                return (
+                  <li
+                    key={intent.key}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div>
+                      <p className="font-mono text-sm text-fg">
+                        {intent.action.toUpperCase()} {company?.ticker}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-fg-disabled">
+                        {intent.trace.at(-1)}
+                      </p>
+                    </div>
+                    <Badge tone="brand" className="normal-case tracking-normal">
+                      {intent.state}
+                    </Badge>
+                  </li>
+                )
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {settled.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Recently settled</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border">
+              {settled.slice(0, 6).map((intent) => {
+                const company = companyById(intent.companyId)
+                return (
+                  <li
+                    key={intent.key}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div>
+                      <p className="font-mono text-sm text-fg">
+                        {intent.action.toUpperCase()} {company?.ticker}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-fg-disabled">
+                        {intent.trace.at(-1)}
+                      </p>
+                    </div>
+                    <Badge
+                      tone={intentTone(intent.state)}
+                      className="normal-case tracking-normal"
+                    >
+                      {intent.state}
+                    </Badge>
+                  </li>
+                )
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Precious: shared Drizzle schema and migrations (I5)",
+  "description": "Drizzle + libsql/Turso durable store (per-wallet books)",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -13,6 +13,11 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@broke-agent/contracts": "0.0.0"
+    "@broke-agent/contracts": "0.0.0",
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
   }
 }

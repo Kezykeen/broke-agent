@@ -1,38 +1,98 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { useEffect, useMemo, useState } from 'react'
+import { Menu, X } from 'lucide-react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
+  ApprovalsPanel,
+  IdeasPanel,
   OverviewPanel,
   PlaceholderPanel,
+  SettingsPanel,
   Sidebar,
-} from "../components/dashboard";
-import { Badge } from "../components/ui/Badge";
-import { Button } from "../components/ui/Button";
-import { initialPriorities } from "../data/dashboard";
-import { analyticsChildren, navMain } from "../data/dashboardNav";
+  SpendPanel,
+  TradesPanel,
+  WalletConnectButton,
+  WalletPanel,
+} from '../components/dashboard'
+import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { useBook } from '../providers/BookProvider'
+import {
+  analyticsChildren,
+  appPath,
+  isAppSection,
+  navMain,
+  type AppSection,
+} from '../data/dashboardNav'
+import { formatUsdc } from '../functions/formatMicroUsdc'
+import { spendLockReason } from '../functions/spendLockReason'
+import { cn } from '../lib/cn'
 
 export function DashboardPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [analyticsOpen, setAnalyticsOpen] = useState(true);
-  const [active, setActive] = useState("overview");
-  const [priorities, setPriorities] = useState(initialPriorities);
+  const { section: sectionParam } = useParams()
+  const navigate = useNavigate()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [analyticsOpen, setAnalyticsOpen] = useState(true)
+  const { bucket, budget, snapshot, marketStatus, refreshMarket } = useBook()
+
+  const section: AppSection | null = !sectionParam
+    ? null
+    : isAppSection(sectionParam)
+      ? sectionParam
+      : null
+
+  // Kill document scroll while the app shell is mounted (body/html can otherwise
+  // still move and show empty black below the fixed layout).
+  useEffect(() => {
+    const html = document.documentElement
+    const { body } = document
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      bodyOverscroll: body.style.overscrollBehavior,
+    }
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    body.style.overscrollBehavior = 'none'
+    return () => {
+      html.style.overflow = prev.htmlOverflow
+      body.style.overflow = prev.bodyOverflow
+      body.style.overscrollBehavior = prev.bodyOverscroll
+    }
+  }, [])
+
+  useEffect(() => {
+    if (sectionParam && !isAppSection(sectionParam)) {
+      navigate(appPath('overview'), { replace: true })
+    }
+  }, [navigate, sectionParam])
+
+  const active: AppSection = section ?? 'overview'
+  const lockPanel = active === 'settings'
 
   const title = useMemo(() => {
     const all = [
       ...navMain,
       ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
-    ];
-    return all.find((n) => n.id === active)?.label ?? "Overview";
-  }, [active]);
+    ]
+    return all.find((n) => n.id === active)?.label ?? 'Overview'
+  }, [active])
 
-  function togglePriority(id: string) {
-    setPriorities((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, done: !p.done } : p)),
-    );
+  const spend = spendLockReason(bucket, snapshot)
+
+  if (!sectionParam) {
+    return <Navigate to={appPath('overview')} replace />
+  }
+  if (!section) {
+    return <Navigate to={appPath('overview')} replace />
+  }
+
+  function go(id: AppSection) {
+    navigate(appPath(id))
   }
 
   return (
-    <div className="min-h-dvh bg-bg text-fg">
+    <div className="fixed inset-0 z-0 flex overflow-hidden bg-bg text-fg">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-[8px] focus:bg-brand focus:px-3 focus:py-2 focus:text-on-brand"
@@ -40,13 +100,23 @@ export function DashboardPage() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex min-h-dvh">
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
+      <div className="mx-auto flex h-full min-h-0 w-full">
+        <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
-            setActive={setActive}
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
+            budgetLeft={formatUsdc(budget.remaining)}
+            budgetTotal={formatUsdc(budget.total)}
+            budgetPct={
+              budget.total > 0n
+                ? Math.min(
+                    100,
+                    Number((budget.remaining * 1000n) / budget.total) / 10,
+                  )
+                : 0
+            }
+            riskLabel={bucket.risk}
           />
         </aside>
 
@@ -71,17 +141,27 @@ export function DashboardPage() {
               </div>
               <Sidebar
                 active={active}
-                setActive={setActive}
                 analyticsOpen={analyticsOpen}
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
+                budgetLeft={formatUsdc(budget.remaining)}
+                budgetTotal={formatUsdc(budget.total)}
+                budgetPct={
+                  budget.total > 0n
+                    ? Math.min(
+                        100,
+                        Number((budget.remaining * 1000n) / budget.total) / 10,
+                      )
+                    : 0
+                }
+                riskLabel={bucket.risk}
               />
             </aside>
           </div>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg/85 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <header className="z-30 flex shrink-0 items-center gap-3 border-b border-border bg-bg/85 px-4 py-3 backdrop-blur-xl sm:px-6">
             <Button
               variant="outline"
               size="sm"
@@ -94,45 +174,77 @@ export function DashboardPage() {
             </Button>
             <div className="min-w-0 flex-1">
               <p className="truncate font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                App · Base
+                App · Base Sepolia · {bucket.automation}
               </p>
             </div>
-            <Badge tone="chain" className="hidden sm:inline-flex">
-              0x7a…c2f1
+            <Badge
+              tone={
+                marketStatus === 'live'
+                  ? 'success'
+                  : marketStatus === 'error'
+                    ? 'danger'
+                    : 'warning'
+              }
+              className="hidden cursor-pointer sm:inline-flex"
+              onClick={() => void refreshMarket()}
+              title="Refresh Yahoo / SEC feed"
+            >
+              {marketStatus === 'live'
+                ? 'Yahoo live'
+                : marketStatus === 'loading'
+                  ? 'Feed…'
+                  : marketStatus === 'error'
+                    ? 'Feed error'
+                    : 'Feed idle'}
             </Badge>
-            <Link to="/">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hidden sm:inline-flex"
-              >
-                Home
-              </Button>
-            </Link>
+            <SpendStatusBadge spend={spend} className="hidden sm:inline-flex" />
+            <WalletConnectButton />
           </header>
 
-          <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 sm:py-8">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h1 className="animate-fade-up text-3xl font-semibold tracking-tight sm:text-4xl">
+          <main
+            id="main-content"
+            className={cn(
+              'flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-6 sm:py-5',
+              lockPanel
+                ? 'overflow-hidden'
+                : 'overflow-y-auto overscroll-contain',
+            )}
+          >
+            <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                 {title}
               </h1>
-              <p className="animate-fade-up delay-100 font-mono text-[11px] text-fg-disabled">
-                Every trade has a reason
+              <p className="font-mono text-[11px] text-fg-disabled">
+                Asks before it spends
               </p>
             </div>
-            <div className="mt-7">
-              {active === "overview" ? (
-                <OverviewPanel
-                  priorities={priorities}
-                  togglePriority={togglePriority}
+            <div
+              className={cn(
+                'mt-4',
+                lockPanel
+                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                  : 'pb-6',
+              )}
+            >
+              {active === 'overview' && (
+                <OverviewPanel onOpenApprovals={() => go('approvals')} />
+              )}
+              {active === 'approvals' && <ApprovalsPanel />}
+              {active === 'wallet' && <WalletPanel />}
+              {active === 'spend' && <SpendPanel />}
+              {active === 'signals' && <IdeasPanel />}
+              {active === 'execution' && <TradesPanel />}
+              {active === 'settings' && <SettingsPanel />}
+              {(active === 'research' || active === 'listening') && (
+                <PlaceholderPanel
+                  title={title}
+                  note="Owned by Precious / Alex — PeeKay only consumes their scores and clusters."
                 />
-              ) : (
-                <PlaceholderPanel title={title} />
               )}
             </div>
           </main>
         </div>
       </div>
     </div>
-  );
+  )
 }

@@ -14,7 +14,7 @@ import {
 
 export function LandingPage() {
   return (
-    <div className="min-h-dvh bg-bg text-fg">
+    <div className="h-full min-h-full overflow-y-auto overscroll-contain bg-bg text-fg">
       <AnnouncementBar />
       <SiteHeader />
       <main id="marketing-main">

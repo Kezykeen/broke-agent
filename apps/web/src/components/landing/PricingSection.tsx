@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { compareRows, pricingPlans, type PricingCtaKind } from '../../data/landing'
 import { cn } from '../../lib/cn'
@@ -8,27 +7,30 @@ import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { CompareCell } from './CompareCell'
+import { GetStartedButton } from './GetStartedButton'
 import { PlanPrice } from './PlanPrice'
 
 function PlanCta({ kind }: { kind: PricingCtaKind }) {
   switch (kind) {
     case 'free':
       return (
-        <Link to="/app" className="mt-auto block">
-          <Button variant="outline" className="w-full">
+        <div className="mt-auto">
+          <GetStartedButton fullWidth className="w-full" size="md">
             Open free app
-          </Button>
-        </Link>
+          </GetStartedButton>
+        </div>
       )
     case 'trial':
       return (
-        <Link to="/app" className="mt-auto block">
-          <Button className="w-full">Start 14-day trial</Button>
-        </Link>
+        <div className="mt-auto">
+          <GetStartedButton fullWidth className="w-full" size="md">
+            Start 14-day trial
+          </GetStartedButton>
+        </div>
       )
     case 'contact':
       return (
-        <a href="mailto:desk@broke-agent.app" className="mt-auto block">
+        <a href="mailto:hello@broke-agent.app" className="mt-auto block">
           <Button variant="outline" className="w-full">
             Contact us
           </Button>
@@ -181,7 +183,7 @@ export function PricingSection() {
                     <th className="bg-brand-softest px-5 py-3 text-center font-medium text-brand sm:px-6">
                       Agent
                     </th>
-                    <th className="px-5 py-3 text-center font-medium sm:px-6">Desk</th>
+                    <th className="px-5 py-3 text-center font-medium sm:px-6">Team</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { heroStats } from '../../data/landing'
 import { LiveDot } from '../shared/LiveDot'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { GetStartedButton } from './GetStartedButton'
 import { HeroAtmosphere } from './HeroAtmosphere'
-import { HeroDesk } from './HeroDesk'
+import { HeroPreview } from './HeroPreview'
 
 export function HeroSection() {
   return (
@@ -49,15 +49,13 @@ export function HeroSection() {
               className="hero-enter mt-9 flex flex-wrap items-center gap-3"
               style={{ '--hero-delay': '320ms' } as CSSProperties}
             >
-              <Link to="/app">
-                <Button size="lg" className="group">
-                  Open the app
-                  <ArrowRight
-                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
-                </Button>
-              </Link>
+              <GetStartedButton size="lg">
+                Open the app
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </GetStartedButton>
               <a href="#flow">
                 <Button variant="secondary" size="lg">
                   See how it works
@@ -69,13 +67,13 @@ export function HeroSection() {
           <div className="relative lg:justify-self-end lg:w-full lg:max-w-[440px]">
             <div
               aria-hidden
-              className="hero-desk-glow pointer-events-none absolute -inset-6 -z-10 rounded-[28px] opacity-70 blur-2xl"
+              className="hero-preview-glow pointer-events-none absolute -inset-6 -z-10 rounded-[28px] opacity-70 blur-2xl"
               style={{
                 background:
                   'radial-gradient(ellipse 70% 65% at 50% 45%, color-mix(in srgb, #0052ff 22%, transparent), color-mix(in srgb, #3dff9a 6%, transparent) 55%, transparent 75%)',
               }}
             />
-            <HeroDesk />
+            <HeroPreview />
           </div>
         </div>
 

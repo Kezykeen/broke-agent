@@ -1,29 +1,40 @@
-import { Link } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { Activity, ChevronDown } from 'lucide-react'
 import { Logo } from '../brand/Logo'
 import { Badge } from '../ui/Badge'
-import { analyticsChildren, navMain } from '../../data/dashboardNav'
+import {
+  analyticsChildren,
+  appPath,
+  navMain,
+  type AppSection,
+} from '../../data/dashboardNav'
 import { cn } from '../../lib/cn'
 
 export function Sidebar({
   active,
-  setActive,
   analyticsOpen,
   setAnalyticsOpen,
   onNavigate,
+  budgetLeft,
+  budgetTotal,
+  budgetPct,
+  riskLabel,
 }: {
-  active: string
-  setActive: (id: string) => void
+  active: AppSection
   analyticsOpen: boolean
   setAnalyticsOpen: (v: boolean) => void
   onNavigate?: () => void
+  budgetLeft: string
+  budgetTotal: string
+  budgetPct: number
+  riskLabel: string
 }) {
   return (
     <div className="flex h-full flex-col">
       <div className="px-1 pb-5">
-        <Link to="/" onClick={onNavigate}>
+        <NavLink to="/" onClick={onNavigate}>
           <Logo />
-        </Link>
+        </NavLink>
         <div className="mt-4 flex items-center gap-2 rounded-[8px] border border-border bg-bg px-2.5 py-2">
           <span className="relative flex size-2">
             <span className="absolute inset-0 animate-pulse-live rounded-full bg-brand" />
@@ -33,7 +44,9 @@ export function Sidebar({
             <p className="truncate font-mono text-[10px] uppercase tracking-wider text-brand">
               Agent live
             </p>
-            <p className="truncate font-mono text-[10px] text-fg-disabled">Risk · Moderate</p>
+            <p className="truncate font-mono text-[10px] text-fg-disabled">
+              Risk · {riskLabel}
+            </p>
           </div>
         </div>
       </div>
@@ -43,13 +56,10 @@ export function Sidebar({
           const Icon = item.icon
           const isActive = active === item.id
           return (
-            <button
+            <NavLink
               key={item.id}
-              type="button"
-              onClick={() => {
-                setActive(item.id)
-                onNavigate?.()
-              }}
+              to={appPath(item.id)}
+              onClick={onNavigate}
               className={cn(
                 'flex w-full cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors duration-75',
                 isActive
@@ -59,7 +69,7 @@ export function Sidebar({
             >
               <Icon className="size-[18px]" aria-hidden />
               <span className="ml-3">{item.label}</span>
-            </button>
+            </NavLink>
           )
         })}
 
@@ -95,21 +105,18 @@ export function Sidebar({
               <ul className="mt-0.5 space-y-0.5 pb-1 pl-10">
                 {analyticsChildren.map((child) => (
                   <li key={child.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActive(child.id)
-                        onNavigate?.()
-                      }}
+                    <NavLink
+                      to={appPath(child.id)}
+                      onClick={onNavigate}
                       className={cn(
-                        'w-full cursor-pointer rounded-[6px] px-2 py-1.5 text-left text-sm transition-colors',
+                        'block w-full cursor-pointer rounded-[6px] px-2 py-1.5 text-left text-sm transition-colors',
                         active === child.id
                           ? 'bg-neutral-tertiary font-medium text-fg'
                           : 'text-fg-soft hover:bg-neutral-secondary-soft hover:text-fg',
                       )}
                     >
                       {child.label}
-                    </button>
+                    </NavLink>
                   </li>
                 ))}
               </ul>
@@ -121,13 +128,10 @@ export function Sidebar({
           const Icon = item.icon
           const isActive = active === item.id
           return (
-            <button
+            <NavLink
               key={item.id}
-              type="button"
-              onClick={() => {
-                setActive(item.id)
-                onNavigate?.()
-              }}
+              to={appPath(item.id)}
+              onClick={onNavigate}
               className={cn(
                 'flex w-full cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors duration-75',
                 isActive
@@ -137,7 +141,7 @@ export function Sidebar({
             >
               <Icon className="size-[18px]" aria-hidden />
               <span className="ml-3">{item.label}</span>
-            </button>
+            </NavLink>
           )
         })}
       </nav>
@@ -150,11 +154,11 @@ export function Sidebar({
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-tertiary">
           <div
             className="h-full rounded-full bg-brand transition-[width] duration-500"
-            style={{ width: '62%' }}
+            style={{ width: `${budgetPct}%` }}
           />
         </div>
         <p className="mt-2 font-mono text-[11px] text-fg-soft">
-          <span className="text-fg">31.4</span> / 50 USDC left
+          <span className="text-fg">{budgetLeft}</span> / {budgetTotal} USDC left
         </p>
       </div>
     </div>

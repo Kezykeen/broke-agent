@@ -1,2 +1,14 @@
-// Precious: Drizzle schema (I5). Alex's tables: raw_items, sources, claim_clusters, cluster_items, news_scores, llm_cache, llm_calls.
-export {};
+export { books, type BookRow } from './schema.ts'
+export {
+  getDb,
+  getDatabaseUrl,
+  ensureDbSchema,
+  type AppDb,
+} from './client.ts'
+export {
+  readBookRecord,
+  writeBookRecord,
+  normalizeUserId,
+  type BookRecord,
+} from './books.ts'
+export { migrateLegacyBookFiles } from './migrateLegacy.ts'

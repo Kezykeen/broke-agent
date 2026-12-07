@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { LiveDot } from '../shared/LiveDot'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { GetStartedButton } from './GetStartedButton'
 import { TerminalStatus } from './TerminalStatus'
 
 export function CtaSection() {
@@ -45,16 +45,14 @@ export function CtaSection() {
                 every trade.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link to="/app">
-                  <Button size="lg" className="group">
-                    Open the app
-                    <ArrowRight
-                      className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden
-                    />
-                  </Button>
-                </Link>
-                <a href="mailto:desk@broke-agent.app">
+                <GetStartedButton size="lg">
+                  Open the app
+                  <ArrowRight
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </GetStartedButton>
+                <a href="mailto:hello@broke-agent.app">
                   <Button variant="secondary" size="lg">
                     Talk to us
                   </Button>

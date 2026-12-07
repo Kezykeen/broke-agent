@@ -48,15 +48,15 @@ function Spark({
   );
 }
 
-export function HeroDesk() {
+export function HeroPreview() {
   return (
     <div
-      className="hero-desk overflow-hidden rounded-[14px] border border-border-strong/80 bg-surface/92 shadow-md backdrop-blur-md"
-      aria-label="Live approval desk preview"
+      className="hero-preview overflow-hidden rounded-[14px] border border-border-strong/80 bg-surface/92 shadow-md backdrop-blur-md"
+      aria-label="Live approval preview"
       style={{ "--hero-delay": "380ms" } as CSSProperties}
     >
       <div className="flex items-center gap-3 border-b border-border bg-surface-sunken/90 px-4 py-2.5">
-        <LiveDot label="Approval desk" />
+        <LiveDot label="Approvals" />
         <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] text-fg-disabled">
           Base · live
         </span>
@@ -66,11 +66,11 @@ export function HeroDesk() {
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-disabled">
           Watching
         </p>
-        <ul className="hero-desk-watch mt-2.5 space-y-1">
+        <ul className="hero-preview-watch mt-2.5 space-y-1">
           {heroWatchlist.map((row, i) => (
             <li
               key={row.symbol}
-              className="hero-desk-row flex items-center gap-3 rounded-md px-2.5 py-1.5"
+              className="hero-preview-row flex items-center gap-3 rounded-md px-2.5 py-1.5"
               style={
                 {
                   "--row-delay": `${520 + i * 90}ms`,
@@ -81,12 +81,12 @@ export function HeroDesk() {
               <span className="w-12 font-mono text-[12px] font-medium text-fg">
                 {row.symbol}
               </span>
-              <span className="hero-desk-price w-[4.5rem] font-mono text-[12px] tabular-nums text-fg-soft">
+              <span className="hero-preview-price w-[4.5rem] font-mono text-[12px] tabular-nums text-fg-soft">
                 {row.price}
               </span>
               <span
                 className={cn(
-                  "hero-desk-change w-14 font-mono text-[11px] tabular-nums",
+                  "hero-preview-change w-14 font-mono text-[11px] tabular-nums",
                   row.up ? "text-brand" : "text-fg-disabled",
                 )}
               >
@@ -101,14 +101,14 @@ export function HeroDesk() {
       </div>
 
       <div
-        className="hero-desk-approval bg-brand-softest/40 px-4 py-4"
+        className="hero-preview-approval bg-brand-softest/40 px-4 py-4"
         style={{ "--approval-delay": "1180ms" } as CSSProperties}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brand">
             Awaiting your approval
           </p>
-          <span className="hero-desk-side rounded-md border border-brand/30 bg-bg/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-brand">
+          <span className="hero-preview-side rounded-md border border-brand/30 bg-bg/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-brand">
             {heroApproval.side}
           </span>
         </div>
@@ -122,7 +122,7 @@ export function HeroDesk() {
           {heroApproval.guard}
         </p>
         <div className="mt-4 flex gap-2" aria-hidden>
-          <span className="hero-desk-approve inline-flex h-8 items-center rounded-[8px] bg-brand px-3 font-mono text-[11px] font-medium text-on-brand">
+          <span className="hero-preview-approve inline-flex h-8 items-center rounded-[8px] bg-brand px-3 font-mono text-[11px] font-medium text-on-brand">
             Approve
           </span>
           <span className="inline-flex h-8 items-center rounded-[8px] border border-border bg-surface-sunken px-3 font-mono text-[11px] text-fg-soft">

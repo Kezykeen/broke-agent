@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "PeeKay: swap executor, intent state machine, walletSnapshot (I12-I15)",
+  "description": "Swap executor, intent state machine, walletSnapshot (I12-I15)",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

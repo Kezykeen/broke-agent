@@ -2,5 +2,26 @@
   "installCommand": "yarn install",
   "buildCommand": "yarn build",
   "outputDirectory": "apps/web/dist",
-  "framework": "vite"
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/book/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20
+    },
+    "api/market/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20
+    },
+    "api/wallet/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 10
+    },
+    "api/x402/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20
+    }
+  }
 }

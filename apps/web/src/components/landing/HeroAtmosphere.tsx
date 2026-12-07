@@ -13,7 +13,7 @@ export function HeroAtmosphere() {
         }}
       />
 
-      {/* Base stage — sits behind the desk column, not a full-bleed wash */}
+      {/* Base stage — sits behind the hero preview column, not a full-bleed wash */}
       <div
         className="absolute right-0 top-10 h-[70%] w-[55%] max-w-[640px]"
         style={{

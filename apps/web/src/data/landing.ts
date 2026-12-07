@@ -220,7 +220,7 @@ export const footerNav: FooterColumn[] = [
   {
     title: 'Product',
     links: [
-      { label: 'Open app', href: '/app' },
+      { label: 'Open app', href: '/app/overview' },
       { label: 'How it works', href: '#flow' },
       { label: 'Features', href: '#features' },
       { label: 'Pricing', href: '#pricing' },
@@ -239,7 +239,7 @@ export const footerNav: FooterColumn[] = [
     title: 'Company',
     links: [
       { label: 'About', href: '#top' },
-      { label: 'Contact', href: 'mailto:desk@broke-agent.app' },
+      { label: 'Contact', href: 'mailto:hello@broke-agent.app' },
       { label: 'Privacy', href: '#top' },
       { label: 'Terms', href: '#top' },
     ],
@@ -298,10 +298,10 @@ export const pricingPlans: PricingPlan[] = [
     ctaKind: 'trial',
   },
   {
-    id: 'desk',
+    id: 'team',
     featured: false,
     eyebrow: 'Teams',
-    title: 'Desk',
+    title: 'Team',
     body: 'Custom limits, multi-wallet support, and onboarding for larger setups.',
     price: { monthly: 'Talk', annual: 'Talk' },
     period: 'to us',

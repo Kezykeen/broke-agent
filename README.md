@@ -14,6 +14,9 @@ AI stock broker for tokenized stocks on Base. Yarn workspaces monorepo.
 | `packages/scheduler` | Precious | pg-boss jobs |
 | `packages/x402` | PeeKay | `paidFetch`, budget, x402 on Base |
 | `packages/executor` | PeeKay | Swap executor and intent state machine |
+| `packages/server` | — | Shared `/api/book|market|wallet|x402` handlers (Vite + Vercel) |
+| `packages/db` | — | Drizzle + libsql/Turso (`DATABASE_URL`) — per-wallet books |
+| `packages/marketdata` | PeeKay | Yahoo + SEC market feeds |
 | `evals/news` | Alex | Labelled articles for the inference eval |
 
 ## Scripts

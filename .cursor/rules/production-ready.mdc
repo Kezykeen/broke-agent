@@ -1,0 +1,30 @@
+---
+description: Build production-ready Broke-Agent — not localStorage hackathon stubs
+alwaysApply: true
+---
+
+# Production-ready standard
+
+Broke-Agent is presented as a **production-ready** app, not a localStorage demo.
+
+## Defaults
+
+- Prefer **on-chain / real providers / durable APIs** for money, permissions, settlement, and balances.
+- Do **not** ship new features that only mutate `localStorage` or in-memory mocks when the contract expects Base, x402, or a real feed.
+- Web3 wallet auth is the identity model — no Web2 session backend required for login.
+- Thin serverless is fine for market data, secrets, and facilitators; do not fake those behind seed JSON when live APIs exist.
+- UI actions that imply chain effects (renew/pause spend permission, execute trade, live balance) must be designed toward real txs or clearly labeled read-only until wired — never silently pretend local state is on-chain.
+
+## Book / wallet / x402 lane
+
+- Spend permissions, pause/resume authorization, settlement, and wallet snapshots → Base Account / chain as source of truth.
+- x402 → real charge path when keys exist; budget UX must not be the only “payment.”
+- Book prefs (including listen/watch symbols), trades, intents, receipts, and data budget → durable via `/api/book/state` backed by `@broke-agent/db` (Drizzle + libsql/Turso; `DATABASE_URL`). Never persist authoritative book writes in `localStorage`. Live Yahoo marks/charts stay client-fetched via `/api/market/*` using the wallet’s watched symbols. Never confuse book labels with chain USDC.
+- `/app` is wallet-gated: unauthenticated users stay on landing (connect via Get started). No interstitial connect page; no connect/disconnect toasts.
+- No seeded portfolio, demo intents, fake scores, or invented chart paths. Empty + fail closed until a real feed/tx exists.
+- Do **not** name packages, folders, env vars, or identifiers after people — use domain terms (`server`, `executor`, `x402`, `book`, `market`).
+- Keep **server handlers** in `packages/server` (secrets, upstream fetches). Keep **browser clients + react-query hooks** in `apps/web` unless a second consumer needs a shared client package.
+
+## When blocked
+
+If a dependency (CDP key, router, Alex/Precious score feed) is missing, implement the production interface and fail closed or degrade explicitly — do not replace with a silent demo that looks live.

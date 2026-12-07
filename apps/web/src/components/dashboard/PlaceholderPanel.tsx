@@ -1,6 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 
-export function PlaceholderPanel({ title }: { title: string }) {
+export function PlaceholderPanel({
+  title,
+  note,
+}: {
+  title: string
+  note?: string
+}) {
   return (
     <Card className="animate-fade-up">
       <CardHeader>
@@ -8,7 +14,8 @@ export function PlaceholderPanel({ title }: { title: string }) {
       </CardHeader>
       <CardContent>
         <p className="text-sm text-fg-soft">
-          This view is ready for live feeds. Head back to Overview for the full snapshot.
+          {note ??
+            'This view is ready for live feeds. Head back to Overview for the full snapshot.'}
         </p>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {[1, 2, 3].map((n) => (
