@@ -1,4 +1,4 @@
-import { sendError, sendJson, type VercelReq, type VercelRes } from './_lib/respond'
+import { sendError, sendJson, type VercelReq, type VercelRes } from './_lib/respond.js'
 
 /** Tiny health probe with no workspace imports — isolates Vercel function boot issues. */
 export default async function handler(_req: VercelReq, res: VercelRes) {

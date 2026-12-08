@@ -5,7 +5,7 @@ import {
   sendJson,
   type VercelReq,
   type VercelRes,
-} from '../_lib/respond'
+} from '../_lib/respond.js'
 
 /**
  * Market data on Vercel — bootstrap|quotes|quote|history|metrics|filing|health
@@ -14,7 +14,7 @@ import {
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     const { handleMarketApi } = await import(
-      '../../packages/marketdata/src/http.ts'
+      '../../packages/marketdata/src/http.js'
     )
     const pathname = apiPath(req, '/api/market')
     const url = requestUrl(req, pathname)

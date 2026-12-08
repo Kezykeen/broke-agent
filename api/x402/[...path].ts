@@ -7,12 +7,12 @@ import {
   sendJson,
   type VercelReq,
   type VercelRes,
-} from '../_lib/respond'
+} from '../_lib/respond.js'
 
 /** Production x402 API — status + authenticated paidFetch settlement. */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
-    const { handleX402Api } = await import('../../packages/server/src/x402.ts')
+    const { handleX402Api } = await import('../../packages/server/src/x402.js')
     const pathname = apiPath(req, '/api/x402')
     const url = requestUrl(req, pathname)
     const result = await handleX402Api(
