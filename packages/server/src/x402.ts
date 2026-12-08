@@ -8,14 +8,15 @@ import {
   cdpConfigured,
   appNetwork,
   x402AllowBudgetSettlement,
-} from './config'
+} from './config.ts'
+import { requireWalletAuth } from './walletAuth.ts'
 import type {
   ApiResult,
   X402PayKind,
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types'
+} from './types.ts'
 
 function json(status: number, body: unknown): ApiResult {
   return { status, body }
@@ -47,18 +48,26 @@ async function resolvePayload(kind: X402PayKind, symbol: string): Promise<unknow
 }
 
 function pathFor(kind: X402PayKind, symbol: string): string {
-  if (kind === 'cast') return '/demo/neynar/cast'
+  if (kind === 'cast') return '/api/listening/cast'
   if (kind === 'quote') return `/api/market/quote?symbol=${encodeURIComponent(symbol)}`
   if (kind === 'filing') return `/api/market/filing?symbol=${encodeURIComponent(symbol)}`
   return `/api/market/metrics?symbol=${encodeURIComponent(symbol)}`
 }
 
-async function tryCdpSettle(priceMicro: bigint): Promise<string | null> {
+/**
+ * Real CDP settle needs a client-signed x402 paymentPayload (PAYMENT-SIGNATURE).
+ * We never invent cdp_pending_* hashes — that lied about settlement.
+ */
+async function tryCdpSettle(input: {
+  paymentPayload?: unknown
+  priceMicro: bigint
+}): Promise<string | null> {
   if (!cdpConfigured()) return null
-  // CDP SDK is an optional peer. When credentials exist but the package is not
-  // installed, report a pending CDP settlement marker — never a fake 0x hash.
-  void priceMicro
-  return `cdp_pending_${receiptId()}`
+  if (!input.paymentPayload) return null
+  // Full CDP facilitator settle (verify+settle with paymentPayload) lands in a
+  // follow-up once the client signs x402 requirements. Keys alone are not enough.
+  void input.priceMicro
+  return null
 }
 
 export async function handleX402Api(
@@ -66,6 +75,7 @@ export async function handleX402Api(
   pathname: string,
   searchParams: URLSearchParams,
   bodyText?: string,
+  headers?: Record<string, string | string[] | undefined>,
 ): Promise<ApiResult> {
   const path = pathname.replace(/\/+$/, '') || '/'
 
@@ -80,6 +90,7 @@ export async function handleX402Api(
   if (path === '/api/x402/status' && method === 'GET') {
     const configured = cdpConfigured()
     const network = appNetwork()
+    const allowBudget = x402AllowBudgetSettlement()
     const body: X402StatusResponse = {
       ok: true,
       facilitator: configured ? 'cdp' : 'unavailable',
@@ -87,19 +98,23 @@ export async function handleX402Api(
       environment: network === 'base' ? 'production' : 'development',
       configured,
       message: configured
-        ? 'CDP credentials present — paidFetch can attempt on-chain settlement'
-        : x402AllowBudgetSettlement()
-          ? 'CDP not configured — paidFetch uses labeled offchain-budget settlement with live market payloads'
-          : 'CDP not configured — paidFetch will fail closed until CDP_API_KEY_ID/SECRET are set',
+        ? allowBudget
+          ? 'CDP keys present — pay still needs x402 paymentPayload for on-chain settle; budget settlement allowed as fallback'
+          : 'CDP keys present — pay requires signed x402 paymentPayload (fail closed without it)'
+        : allowBudget
+          ? 'CDP not configured — authenticated offchain-budget settlement with live market payloads'
+          : 'CDP not configured — paidFetch fail closed until CDP keys + payment payload, or enable X402_ALLOW_BUDGET_SETTLEMENT',
       asOf: new Date().toISOString(),
     }
     return json(200, body)
   }
 
   if (path === '/api/x402/pay' && method === 'POST') {
-    let req: X402PayRequest
+    let req: X402PayRequest & { paymentPayload?: unknown }
     try {
-      req = JSON.parse(bodyText || '{}') as X402PayRequest
+      req = JSON.parse(bodyText || '{}') as X402PayRequest & {
+        paymentPayload?: unknown
+      }
     } catch {
       return json(400, { error: 'invalid JSON body' })
     }
@@ -110,6 +125,11 @@ export async function handleX402Api(
     }
     if (!req.payer || !req.runId || !req.purpose) {
       return json(400, { error: 'payer, runId, and purpose are required' })
+    }
+
+    const auth = await requireWalletAuth(headers ?? {}, req.payer)
+    if ('error' in auth) {
+      return json(auth.status, { error: auth.error, code: 'AUTH' })
     }
 
     const price = PRICE_TABLE[kind]
@@ -130,14 +150,17 @@ export async function handleX402Api(
     }
 
     const symbol = (req.symbol || searchParams.get('symbol') || 'NVDA').toUpperCase()
-    const cdpTx = await tryCdpSettle(price)
+    const cdpTx = await tryCdpSettle({
+      paymentPayload: req.paymentPayload,
+      priceMicro: price,
+    })
     const allowBudget = x402AllowBudgetSettlement()
 
     if (!cdpTx && !allowBudget) {
       return json(503, {
-        error: 'x402 facilitator not configured',
+        error: 'x402 facilitator settlement unavailable',
         code: 'X402_UNAVAILABLE',
-        hint: 'Set CDP_API_KEY_ID + CDP_API_KEY_SECRET, or X402_ALLOW_BUDGET_SETTLEMENT=true',
+        hint: configuredHint(),
       })
     }
 
@@ -163,7 +186,7 @@ export async function handleX402Api(
       receipt: {
         id,
         runId: req.runId,
-        payer: req.payer,
+        payer: auth.address,
         url,
         amount: price.toString(),
         txHash: cdpTx ?? `budget_${id}`,
@@ -180,4 +203,11 @@ export async function handleX402Api(
   }
 
   return json(404, { error: `unknown x402 route ${path}` })
+}
+
+function configuredHint(): string {
+  if (cdpConfigured()) {
+    return 'Pass a signed x402 paymentPayload, or set X402_ALLOW_BUDGET_SETTLEMENT=true for labeled offchain settlement'
+  }
+  return 'Set CDP_API_KEY_ID + CDP_API_KEY_SECRET and paymentPayload, or X402_ALLOW_BUDGET_SETTLEMENT=true'
 }

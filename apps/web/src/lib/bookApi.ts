@@ -29,6 +29,7 @@ export function durableFromBook(state: BookState): BookDurableRecord {
     capSpendOffset: state.capSpendOffset,
     spendPermission: state.spendPermission,
     watchedSymbols: state.watchedSymbols,
+    updatedAt: undefined,
   }
 }
 
@@ -37,13 +38,21 @@ type BookStateResponse = {
   record: BookDurableRecord
 }
 
+type AuthHeaders = Record<string, string>
+
 export async function fetchBookState(
   userId: string,
+  authHeaders: AuthHeaders,
 ): Promise<BookDurableRecord | null> {
   try {
     const res = await fetch(
       `/api/book/state?userId=${encodeURIComponent(userId)}`,
-      { headers: { Accept: 'application/json' } },
+      {
+        headers: {
+          Accept: 'application/json',
+          ...authHeaders,
+        },
+      },
     )
     const raw = await res.text()
     if (res.status === 404) {
@@ -69,14 +78,20 @@ export async function fetchBookState(
 
 export async function putBookState(
   record: BookDurableRecord,
+  authHeaders: AuthHeaders,
+  baseUpdatedAt?: string | null,
 ): Promise<BookDurableRecord> {
   const res = await fetch('/api/book/state', {
     method: 'PUT',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...authHeaders,
     },
-    body: stringifyBook(record),
+    body: stringifyBook({
+      ...record,
+      baseUpdatedAt: baseUpdatedAt ?? null,
+    }),
   })
   const raw = await res.text()
   if (!res.ok) {
@@ -84,4 +99,23 @@ export async function putBookState(
   }
   const parsed = parseBook<BookStateResponse>(raw)
   return parsed.record
+}
+
+export async function depositBookBudget(
+  input: { userId: string; txHash: string; amountUsdc: number },
+  authHeaders: AuthHeaders,
+): Promise<{ creditedMicro: string; record: BookDurableRecord }> {
+  const res = await fetch('/api/book/budget/deposit', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify(input),
+  })
+  const raw = await res.text()
+  const body = raw ? parseBook<Record<string, unknown>>(raw) : {}
+  if (!res.ok) throw new ApiError(res.status, body)
+  return body as { creditedMicro: string; record: BookDurableRecord }
 }

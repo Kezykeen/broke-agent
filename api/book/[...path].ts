@@ -2,6 +2,7 @@ import { handleBookStateApi } from '../../packages/server/src/bookState'
 import {
   apiPath,
   bodyText,
+  headerMap,
   requestUrl,
   sendError,
   sendJson,
@@ -9,7 +10,7 @@ import {
   type VercelRes,
 } from '../_lib/respond'
 
-/** Durable book state on Vercel — /api/book/state */
+/** Durable book state on Vercel — /api/book/state + /api/book/budget/deposit */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     const pathname = apiPath(req, '/api/book')
@@ -19,6 +20,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       pathname,
       url.searchParams,
       bodyText(req),
+      headerMap(req),
     )
     if (!result) {
       sendJson(res, 404, { error: `unknown book route ${pathname}` })

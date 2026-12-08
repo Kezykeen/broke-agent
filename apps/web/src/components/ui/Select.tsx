@@ -165,7 +165,15 @@ export function Select({
                 aria-selected={isSelected}
                 data-index={index}
                 onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => choose(opt.value)}
+                onMouseDown={(event) => {
+                  // Prevent <label> parents from re-clicking the trigger (keeps menu open).
+                  event.preventDefault()
+                }}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  choose(opt.value)
+                }}
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm',
                   isActive && 'bg-neutral-secondary-medium',

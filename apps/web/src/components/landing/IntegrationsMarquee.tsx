@@ -26,7 +26,7 @@ export function IntegrationsMarquee() {
             Built on data you can recognize.
           </h2>
           <p className="mt-4 max-w-2xl text-fg-soft">
-            Prices, news, filings, and social posts come from known providers. Trades settle on Base —
+            Prices, news, filings, and social posts come from known providers. Trades complete on Base —
             the same network as your wallet.
           </p>
         </Reveal>

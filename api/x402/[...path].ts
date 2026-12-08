@@ -2,6 +2,7 @@ import { handleX402Api } from '../../packages/server/src/x402'
 import {
   apiPath,
   bodyText,
+  headerMap,
   requestUrl,
   sendError,
   sendJson,
@@ -9,7 +10,7 @@ import {
   type VercelRes,
 } from '../_lib/respond'
 
-/** Production x402 API — status + paidFetch settlement with live market payloads. */
+/** Production x402 API — status + authenticated paidFetch settlement. */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     const pathname = apiPath(req, '/api/x402')
@@ -19,6 +20,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       pathname,
       url.searchParams,
       bodyText(req),
+      headerMap(req),
     )
     sendJson(res, result.status, result.body)
   } catch (err) {

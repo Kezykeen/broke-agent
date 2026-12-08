@@ -30,20 +30,34 @@ export function spenderAddress(): `0x${string}` | null {
   return isAddress(raw) ? raw : null
 }
 
+/** Receives on-chain USDC deposits that fund the data budget ledger. */
+export function treasuryAddress(): `0x${string}` | null {
+  const raw = env('TREASURY_ADDRESS') ?? env('VITE_TREASURY_ADDRESS')
+  if (isAddress(raw)) return raw
+  // Safe default: same as spender when set (agent wallet / ops wallet)
+  return spenderAddress()
+}
+
 export function paymasterUrl(): string | null {
   return env('PAYMASTER_URL') ?? env('VITE_PAYMASTER_URL') ?? null
 }
 
+export function rpcUrl(): string {
+  const override = env('RPC_URL') ?? env('VITE_RPC_URL')
+  if (override) return override
+  return appNetwork() === 'base'
+    ? 'https://mainnet.base.org'
+    : 'https://sepolia.base.org'
+}
+
 export function cdpConfigured(): boolean {
-  return Boolean(
-    env('CDP_API_KEY_ID') &&
-      env('CDP_API_KEY_SECRET') &&
-      (env('CDP_WALLET_SECRET') || env('CDP_API_KEY_SECRET')),
-  )
+  return Boolean(env('CDP_API_KEY_ID') && env('CDP_API_KEY_SECRET'))
 }
 
 export function x402AllowBudgetSettlement(): boolean {
-  // Explicit opt-in for hackathon/prod demos without CDP — still labeled offchain-budget
-  const raw = (env('X402_ALLOW_BUDGET_SETTLEMENT') ?? 'true').toLowerCase()
+  // Production (Vercel): fail closed unless explicitly enabled.
+  // Local dev: allow labeled offchain-budget so paidFetch works without CDP.
+  const fallback = process.env.VERCEL ? 'false' : 'true'
+  const raw = (env('X402_ALLOW_BUDGET_SETTLEMENT') ?? fallback).toLowerCase()
   return raw !== '0' && raw !== 'false' && raw !== 'no'
 }

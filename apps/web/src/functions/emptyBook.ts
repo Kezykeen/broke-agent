@@ -1,14 +1,12 @@
 import { createBucket } from '@broke-agent/contracts'
 import { BudgetTracker, usdcToMicro } from '@broke-agent/x402'
-import {
-  companyIdsForSymbols,
-  DEFAULT_WATCHED_SYMBOLS,
-} from '../data/companies'
 import type { BookState } from '../providers/bookTypes'
 
-/** Empty production book — no seeded NAV, scores, intents, or budget. */
+/**
+ * Placeholder book before wallet hydrate — empty prefs so Settings/header
+ * never flash seeded defaults, then swap once /api/book/state resolves.
+ */
 export function emptyBookState(userId: string): BookState {
-  const watchedSymbols = [...DEFAULT_WATCHED_SYMBOLS]
   const bucket = createBucket({
     userId,
     name: 'Core book',
@@ -17,16 +15,18 @@ export function emptyBookState(userId: string): BookState {
     automation: 'copilot',
     usdcCap: 0n,
     periodDays: 30,
-    companyIds: companyIdsForSymbols(watchedSymbols),
+    companyIds: [],
   })
 
-  // Unauthorized until on-chain renew
+  // createBucket falls back to demo tickers when companyIds is empty — clear them
+  bucket.allocations = []
   bucket.status = 'paused'
   bucket.permission = {
     ...bucket.permission,
     usdcCap: 0n,
     expires: new Date(0).toISOString(),
     hash: 'pending_onchain',
+    tokenPermissions: [],
   }
 
   const budget = new BudgetTracker(0n, 0n)
@@ -49,11 +49,11 @@ export function emptyBookState(userId: string): BookState {
     priorities: [],
     capSpendOffset: 0n,
     spendPermission: null,
-    watchedSymbols,
+    watchedSymbols: [],
     quotes: [],
     chartSeries: [],
     filings: [],
-    marketStatus: 'idle',
+    marketStatus: 'loading',
     marketAsOf: null,
     marketError: null,
     lastSpendPayload: null,
@@ -64,7 +64,6 @@ export function emptyBookState(userId: string): BookState {
 export function derivePriorities(input: {
   connected: boolean
   spendOnChain: boolean
-  budgetRemaining: bigint
   pendingApprovals: number
 }): { id: string; label: string; done: boolean }[] {
   return [
@@ -75,20 +74,15 @@ export function derivePriorities(input: {
     },
     {
       id: 'spend',
-      label: 'Renew on-chain spend permission',
+      label: 'Renew your spend limit',
       done: input.spendOnChain,
-    },
-    {
-      id: 'budget',
-      label: 'Fund data budget',
-      done: input.budgetRemaining > 0n,
     },
     {
       id: 'approvals',
       label:
         input.pendingApprovals > 0
-          ? `Clear ${input.pendingApprovals} open approval${input.pendingApprovals === 1 ? '' : 's'}`
-          : 'No open approvals (waiting on score feed)',
+          ? `Review ${input.pendingApprovals} open approval${input.pendingApprovals === 1 ? '' : 's'}`
+          : 'No open approvals',
       done: input.pendingApprovals === 0,
     },
   ]

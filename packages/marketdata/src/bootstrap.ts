@@ -1,11 +1,11 @@
-import { MARKET_SYMBOLS } from './symbols'
-import { fetchLatestFiling } from './edgar'
-import { portfolioSeriesFromHistory } from './portfolio'
+import { MARKET_SYMBOLS } from './symbols.ts'
+import { fetchLatestFiling } from './edgar.ts'
+import { portfolioSeriesFromHistory } from './portfolio.ts'
 import {
   fetchYahooHistory,
   fetchYahooQuotes,
-} from './yahoo'
-import type { HistoryPoint, MarketBootstrap } from './types'
+} from './yahoo.ts'
+import type { HistoryPoint, MarketBootstrap } from './types.ts'
 
 export async function fetchMarketBootstrap(
   symbols: string[] = [...MARKET_SYMBOLS],

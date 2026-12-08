@@ -48,8 +48,8 @@ export const features: Feature[] = [
     iconKey: 'wallet',
   },
   {
-    title: 'Tiny payments for data',
-    body: 'When the agent pays for market data or news, you see the USDC cost. No mystery fees at the end of the month.',
+    title: 'Clear spend limits',
+    body: 'Set a USDC cap and period for the agent. Pause anytime. Every trade stays inside the rules you approve.',
     iconKey: 'zap',
   },
   {
@@ -78,8 +78,8 @@ export const outcomes: Outcome[] = [
   {
     target: 3.2,
     decimals: 1,
-    label: 'USDC spent on data',
-    note: 'Last 24 hours',
+    label: 'USDC under your cap',
+    note: 'This spend period',
   },
   {
     target: 12,
@@ -290,11 +290,11 @@ export const pricingPlans: PricingPlan[] = [
     featured: true,
     eyebrow: 'Most popular',
     title: 'Agent',
-    body: 'Auto-trade under your limit, with full research, news scores, and visible data costs.',
+    body: 'Auto-trade under your limit, with full research and news scores under your spend rules.',
     price: { monthly: '$29', annual: '$24' },
     amount: { monthly: 29, annual: 24 },
     period: '/mo',
-    perks: ['Auto-trade under limit', 'Research + news scores', 'Visible data spend'],
+    perks: ['Auto-trade under limit', 'Research + news scores', 'Spend controls'],
     ctaKind: 'trial',
   },
   {

@@ -3,6 +3,7 @@ import { Check, Radio, Search, X } from 'lucide-react'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
+import { Skeleton } from '../ui/Skeleton'
 import { LiveDot } from '../shared/LiveDot'
 import { cn } from '../../lib/cn'
 import {
@@ -49,7 +50,7 @@ export function SettingsListenTab() {
   async function persist(next: string[]) {
     const normalized = normalizeWatchedSymbols(next)
     if (normalized.length === 0) {
-      toast.error('Keep at least one symbol on the listen list', 'Listen list')
+      toast.error('Keep at least one stock on your watch list', 'Watch list')
       return
     }
     setSaving(true)
@@ -69,8 +70,8 @@ export function SettingsListenTab() {
     }
     if (atCap) {
       toast.error(
-        `Listen list is capped at ${MAX_WATCHED_SYMBOLS} names`,
-        'Listen list',
+        `Watch list is capped at ${MAX_WATCHED_SYMBOLS} stocks`,
+        'Watch list',
       )
       return
     }
@@ -107,7 +108,7 @@ export function SettingsListenTab() {
                 What the agent hears
               </h2>
               <p className="max-w-xl text-xs text-fg-soft sm:text-sm">
-                Quotes, charts, and bucket lines follow this list — up to{' '}
+                Quotes, charts, and allocations follow this list — up to{' '}
                 {MAX_WATCHED_SYMBOLS}.
               </p>
             </div>
@@ -122,7 +123,9 @@ export function SettingsListenTab() {
             {[
               {
                 label: 'Watching',
-                value: (
+                value: bookHydrating ? (
+                  '—'
+                ) : (
                   <>
                     {watchedSymbols.length}
                     <span className="text-xs text-fg-disabled">
@@ -134,7 +137,9 @@ export function SettingsListenTab() {
               { label: 'Universe', value: STOCK_UNIVERSE.length },
               {
                 label: 'Slots left',
-                value: Math.max(0, MAX_WATCHED_SYMBOLS - watchedSymbols.length),
+                value: bookHydrating
+                  ? '—'
+                  : Math.max(0, MAX_WATCHED_SYMBOLS - watchedSymbols.length),
                 brand: true,
               },
             ].map((stat) => (
@@ -157,48 +162,59 @@ export function SettingsListenTab() {
             ))}
           </dl>
 
-          {watchedSymbols.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
-              {watchedSymbols.map((symbol, i) => {
-                const meta = stockByTicker(symbol)
-                return (
-                  <li
-                    key={symbol}
-                    className="animate-fade-up"
-                    style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-                  >
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => toggle(symbol)}
-                      className={cn(
-                        'group inline-flex items-center gap-1.5 rounded-[7px] border border-brand/35 bg-brand-softest px-2 py-1',
-                        'transition-[border-color,background,transform] duration-150',
-                        'hover:border-danger/50 hover:bg-transparent disabled:opacity-50',
-                      )}
-                      title={`Stop listening to ${symbol}`}
+          {bookHydrating ? (
+            <div className="flex flex-wrap gap-1.5" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="h-7 w-16 animate-pulse rounded-[7px] bg-surface-sunken"
+                />
+              ))}
+            </div>
+          ) : (
+            watchedSymbols.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {watchedSymbols.map((symbol, i) => {
+                  const meta = stockByTicker(symbol)
+                  return (
+                    <li
+                      key={symbol}
+                      className="animate-fade-up"
+                      style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
                     >
-                      <Radio
-                        className="size-2.5 text-brand transition-colors group-hover:text-danger"
-                        aria-hidden
-                      />
-                      <span className="font-mono text-[11px] text-fg">
-                        {symbol}
-                      </span>
-                      {meta && (
-                        <span className="hidden text-[11px] text-fg-soft lg:inline">
-                          {meta.name}
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => toggle(symbol)}
+                        className={cn(
+                          'group inline-flex items-center gap-1.5 rounded-[7px] border border-brand/35 bg-brand-softest px-2 py-1',
+                          'transition-[border-color,background,transform] duration-150',
+                          'hover:border-danger/50 hover:bg-transparent disabled:opacity-50',
+                        )}
+                        title={`Stop listening to ${symbol}`}
+                      >
+                        <Radio
+                          className="size-2.5 text-brand transition-colors group-hover:text-danger"
+                          aria-hidden
+                        />
+                        <span className="font-mono text-[11px] text-fg">
+                          {symbol}
                         </span>
-                      )}
-                      <X
-                        className="size-2.5 text-fg-disabled transition-colors group-hover:text-danger"
-                        aria-hidden
-                      />
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+                        {meta && (
+                          <span className="hidden text-[11px] text-fg-soft lg:inline">
+                            {meta.name}
+                          </span>
+                        )}
+                        <X
+                          className="size-2.5 text-fg-disabled transition-colors group-hover:text-danger"
+                          aria-hidden
+                        />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )
           )}
         </div>
       </section>
@@ -263,11 +279,15 @@ export function SettingsListenTab() {
           })}
         </div>
 
-        <p className="shrink-0 font-mono text-[10px] text-fg-disabled">
-          {bookHydrating
-            ? 'Loading book from server…'
-            : `Showing ${filtered.length} of ${STOCK_UNIVERSE.length}`}
-        </p>
+        <div className="shrink-0">
+          {bookHydrating ? (
+            <Skeleton className="h-2.5 w-36" aria-label="Loading watch list" />
+          ) : (
+            <p className="font-mono text-[10px] text-fg-disabled">
+              Showing {filtered.length} of {STOCK_UNIVERSE.length}
+            </p>
+          )}
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* p-0.5 keeps top-row hover border/glow from clipping under overflow */}
@@ -276,14 +296,22 @@ export function SettingsListenTab() {
             className="grid grid-cols-2 gap-1.5 p-0.5 sm:grid-cols-3 xl:grid-cols-4"
           >
             {filtered.map((entry, index) => {
-              const checked = watchedSet.has(entry.ticker)
+              const checked = !bookHydrating && watchedSet.has(entry.ticker)
               const blocked = atCap && !checked
-              const stagger = Math.min(index, 23)
+              const stagger = bookHydrating ? 0 : Math.min(index, 23)
               return (
                 <li
                   key={entry.ticker}
-                  className="animate-stock-card-in motion-reduce:animate-none"
-                  style={{ animationDelay: `${stagger * 22}ms` }}
+                  className={
+                    bookHydrating
+                      ? undefined
+                      : 'animate-stock-card-in motion-reduce:animate-none'
+                  }
+                  style={
+                    bookHydrating
+                      ? undefined
+                      : { animationDelay: `${stagger * 22}ms` }
+                  }
                 >
                   <button
                     type="button"

@@ -10,6 +10,7 @@ export type PaidFetchVars = {
   purpose: 'listening' | 'research'
   maxPriceMicro: bigint
   budgetRemainingMicro: bigint
+  authHeaders: Record<string, string>
 }
 
 export function usePaidFetchMutation() {
@@ -17,15 +18,18 @@ export function usePaidFetchMutation() {
 
   return useMutation({
     mutationFn: async (vars: PaidFetchVars) => {
-      const result = await postX402Pay({
-        kind: vars.kind,
-        symbol: vars.symbol,
-        payer: vars.payer,
-        runId: `desk_${Date.now()}`,
-        purpose: vars.purpose,
-        maxPriceMicro: vars.maxPriceMicro.toString(),
-        budgetRemainingMicro: vars.budgetRemainingMicro.toString(),
-      })
+      const result = await postX402Pay(
+        {
+          kind: vars.kind,
+          symbol: vars.symbol,
+          payer: vars.payer,
+          runId: `book_${Date.now()}`,
+          purpose: vars.purpose,
+          maxPriceMicro: vars.maxPriceMicro.toString(),
+          budgetRemainingMicro: vars.budgetRemainingMicro.toString(),
+        },
+        vars.authHeaders,
+      )
 
       const receipt: X402Receipt = {
         id: result.receipt.id,

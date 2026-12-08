@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as schema from './schema'
+import * as schema from './schema.ts'
 
 export type AppDb = LibSQLDatabase<typeof schema>
 
@@ -58,7 +58,7 @@ export async function ensureDbSchema(): Promise<void> {
   `)
   migrated = true
   try {
-    const { migrateLegacyBookFiles } = await import('./migrateLegacy')
+    const { migrateLegacyBookFiles } = await import('./migrateLegacy.ts')
     await migrateLegacyBookFiles()
   } catch {
     /* optional legacy import */

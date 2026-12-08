@@ -20,7 +20,7 @@ const TABS: {
   },
   {
     id: 'allocation',
-    label: 'Bucket allocation',
+    label: 'Allocations',
     hint: 'Target weights',
     icon: PieChart,
   },

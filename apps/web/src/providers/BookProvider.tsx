@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -9,7 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAccount } from 'wagmi'
+import { useAccount, useWalletClient } from 'wagmi'
+import { erc20Abi } from 'viem'
 import type { Bucket, Trade, X402Receipt } from '@broke-agent/contracts'
 import {
   applyTradeToBucket,
@@ -22,6 +22,7 @@ import {
 } from '@broke-agent/executor'
 import { BudgetTracker, usdcToMicro } from '@broke-agent/x402'
 import { createBucket } from '@broke-agent/contracts'
+import { humanizeError } from '../functions/humanizeError'
 import { markBucketNav } from '../functions/markBucket'
 import { scaleIndexToBookNav } from '../functions/portfolioSeries'
 import { useMarketFeed } from '../hooks/useMarketFeed'
@@ -30,11 +31,13 @@ import { useSpendPermissionActions } from '../hooks/useSpendPermissionActions'
 import { useSpendPermissionStatus } from '../hooks/useSpendPermissionStatus'
 import { useUsdcBalance } from '../hooks/useUsdcBalance'
 import {
+  depositBookBudget,
   durableFromBook,
   fetchBookState,
   putBookState,
   type BookDurableRecord,
 } from '../lib/bookApi'
+import { clearWalletAuth, getWalletAuthHeaders } from '../lib/walletAuth'
 import { queryKeys } from '../lib/queryKeys'
 import { useToast } from './ToastProvider'
 import {
@@ -48,41 +51,7 @@ import {
   syncAllocationsToSymbols,
 } from '../functions/syncBucketAllocations'
 import type { BookState } from './bookTypes'
-
-type BookContextValue = BookState & {
-  connectedAddress?: string
-  setConnectedAddress: (addr?: string) => void
-  refreshSnapshot: () => void
-  refreshMarket: (opts?: { silent?: boolean }) => Promise<void>
-  updateBucket: (
-    patch: Partial<Bucket> & Pick<Bucket, 'id'>,
-  ) => Promise<void>
-  setWatchedSymbols: (symbols: string[]) => Promise<void>
-  setBucketAllocations: (pcts: number[]) => Promise<void>
-  renewSpendPermission: (input: {
-    usdcCapUsdc: number
-    periodDays: number
-  }) => Promise<void>
-  pauseSpendPermission: () => Promise<void>
-  createNewBucket: (input: {
-    name: string
-    risk: Bucket['risk']
-    automation: Bucket['automation']
-    usdcCapUsdc: number
-    periodDays: number
-  }) => Promise<void>
-  approveIntent: (key: string) => Promise<void>
-  dismissPending: (key: string) => void
-  runDataSpend: (kind: 'quote' | 'cast' | 'filing' | 'metrics') => Promise<void>
-  topUpBudget: (usdc: number) => void
-  busyKey: string | null
-  chainUsdcBalance: bigint | null
-  spendPermissionOnChain: boolean
-  x402SettlementLast: 'cdp' | 'offchain-budget' | null
-  bookHydrating: boolean
-}
-
-const BookContext = createContext<BookContextValue | null>(null)
+import { BookContext, type BookContextValue } from './bookContext'
 
 function snapshotFor(
   bucket: Bucket,
@@ -124,7 +93,7 @@ function emptyMarket(): Pick<
     quotes: [],
     chartSeries: [],
     filings: [],
-    marketStatus: 'idle',
+    marketStatus: 'loading',
     marketAsOf: null,
     marketError: null,
     lastSpendPayload: null,
@@ -180,7 +149,8 @@ function hydrateFromRecord(
 }
 
 export function BookProvider({ children }: { children: ReactNode }) {
-  const { address: wagmiAddress } = useAccount()
+  const { address: wagmiAddress, connector } = useAccount()
+  const { data: walletClient } = useWalletClient()
   const queryClient = useQueryClient()
   const usdcQuery = useUsdcBalance()
   const paidFetchMutation = usePaidFetchMutation()
@@ -190,7 +160,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const userId = (wagmiAddress ?? 'anon').toLowerCase()
   const [address, setAddress] = useState<string | undefined>(wagmiAddress)
   const [state, setState] = useState<BookState>(() => initialState(userId))
-  const marketQuery = useMarketFeed(state.watchedSymbols)
+  const [bookReady, setBookReady] = useState(() => !wagmiAddress)
+  const marketQuery = useMarketFeed(state.watchedSymbols, bookReady)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [x402SettlementLast, setX402SettlementLast] = useState<
     'cdp' | 'offchain-budget' | null
@@ -202,15 +173,39 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const marketErrorToasted = useRef<string | null>(null)
   const hydratedUserRef = useRef<string | null>(null)
   const activeUserRef = useRef(userId)
+  const bookUpdatedAtRef = useRef<string | null>(null)
+
+  const authHeaders = useCallback(async () => {
+    if (!wagmiAddress || !connector) {
+      throw new Error('Connect a wallet to continue')
+    }
+    const provider = (await connector.getProvider()) as {
+      request: (args: { method: string; params?: unknown[] }) => Promise<unknown>
+    }
+    return getWalletAuthHeaders(wagmiAddress, provider)
+  }, [connector, wagmiAddress])
 
   const bookStateQuery = useQuery({
     queryKey: queryKeys.book.state(userId),
-    queryFn: () => fetchBookState(userId),
+    queryFn: async () => {
+      const headers = await authHeaders()
+      return fetchBookState(userId, headers)
+    },
     staleTime: 0,
-    enabled: Boolean(wagmiAddress),
+    enabled: Boolean(wagmiAddress && connector),
+    retry: (count, err) => {
+      // Don't spin on auth failures
+      if (err instanceof Error && /auth|signature|401|403/i.test(err.message)) {
+        return false
+      }
+      return count < 1
+    },
   })
 
-  const spendActions = useSpendPermissionActions(state.bucket.id)
+  const spendActions = useSpendPermissionActions(
+    state.bucket.id,
+    state.watchedSymbols,
+  )
   const spendStatusQuery = useSpendPermissionStatus(
     state.bucket.id,
     state.spendPermission,
@@ -228,24 +223,37 @@ export function BookProvider({ children }: { children: ReactNode }) {
     async (book: BookState) => {
       const id = (wagmiAddress ?? book.userId ?? 'anon').toLowerCase()
       if (id === 'anon') {
-        throw new Error('Connect a wallet before saving book state')
+        throw new Error('Connect a wallet before saving')
       }
+      const headers = await authHeaders()
       const payload = {
         ...durableFromBook(book),
         userId: id,
         watchedSymbols: normalizeWatchedSymbols(book.watchedSymbols),
       }
-      const record = await putBookState(payload)
+      const record = await putBookState(
+        payload,
+        headers,
+        bookUpdatedAtRef.current,
+      )
+      bookUpdatedAtRef.current = record.updatedAt ?? null
       queryClient.setQueryData(queryKeys.book.state(id), record)
       return record
     },
-    [queryClient, wagmiAddress],
+    [authHeaders, queryClient, wagmiAddress],
   )
 
-  // Switch wallet scope immediately — never keep writing under the previous id
+  // Switch wallet scope only when the address actually changes (not StrictMode remounts).
   useEffect(() => {
+    if (activeUserRef.current === userId) {
+      setAddress(wagmiAddress)
+      return
+    }
+    if (activeUserRef.current !== 'anon') clearWalletAuth()
     activeUserRef.current = userId
     hydratedUserRef.current = null
+    bookUpdatedAtRef.current = null
+    setBookReady(!wagmiAddress)
     setAddress(wagmiAddress)
     const next = initialState(userId)
     stateRef.current = next
@@ -253,22 +261,28 @@ export function BookProvider({ children }: { children: ReactNode }) {
     setState(next)
   }, [userId, wagmiAddress])
 
-  // Hydrate from /api/book/state once the wallet query settles
+  // Hydrate from /api/book/state as soon as the first response exists (don't wait on refetch).
   useEffect(() => {
-    if (!wagmiAddress) return
-    if (bookStateQuery.isPending || bookStateQuery.isFetching) return
+    if (!wagmiAddress) {
+      setBookReady(true)
+      return
+    }
     if (hydratedUserRef.current === userId) return
     if (activeUserRef.current !== userId) return
+    if (bookStateQuery.isPending) return
 
     const record = bookStateQuery.data
     const next = record
       ? hydrateFromRecord(userId, record)
       : initialState(userId)
     budgetRef.current = new BudgetTracker(next.budget.total, next.budget.spent)
+    bookUpdatedAtRef.current = record?.updatedAt ?? null
     hydratedUserRef.current = userId
     stateRef.current = next
+    setBookReady(true)
     setState({
       ...next,
+      marketStatus: next.watchedSymbols.length ? 'loading' : 'idle',
       snapshot: snapshotFor(
         next.bucket,
         next.trades,
@@ -282,7 +296,6 @@ export function BookProvider({ children }: { children: ReactNode }) {
     bookStateQuery.data,
     bookStateQuery.dataUpdatedAt,
     bookStateQuery.isPending,
-    bookStateQuery.isFetching,
     usdcQuery.data?.balance,
   ])
 
@@ -303,6 +316,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
 
   // Apply react-query market bootstrap into book state
   useEffect(() => {
+    if (!bookReady) {
+      setState((prev) =>
+        prev.marketStatus === 'loading'
+          ? prev
+          : { ...prev, marketStatus: 'loading', marketError: null },
+      )
+      return
+    }
     if (marketQuery.isFetching && !marketQuery.data) {
       setState((prev) => ({
         ...prev,
@@ -311,11 +332,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }))
       return
     }
+    // Symbol change with placeholder previous data — stay live until new payload lands
+    if (marketQuery.isFetching && marketQuery.data && marketQuery.isPlaceholderData) {
+      return
+    }
     if (marketQuery.isError) {
-      const msg =
-        marketQuery.error instanceof Error
-          ? marketQuery.error.message
-          : 'market feed failed'
+      const msg = humanizeError(marketQuery.error, 'Live prices unavailable')
       setState((prev) => ({
         ...prev,
         marketStatus: 'error',
@@ -323,7 +345,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }))
       if (marketErrorToasted.current !== msg) {
         marketErrorToasted.current = msg
-        toast.error(msg, 'Market feed')
+        toast.error(msg, 'Prices')
       }
       return
     }
@@ -364,9 +386,11 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [
+    bookReady,
     marketQuery.data,
     marketQuery.isError,
     marketQuery.isFetching,
+    marketQuery.isPlaceholderData,
     marketQuery.error,
     toast,
     usdcQuery.data?.balance,
@@ -448,10 +472,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       try {
         await flushBook(next)
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'failed to save bucket',
-          'Save failed',
-        )
+        toast.error(humanizeError(err, 'Could not save plan'), 'Save failed')
         throw err
       }
     },
@@ -461,10 +482,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const setWatchedSymbols = useCallback(
     async (symbols: string[]) => {
       if (!wagmiAddress) {
-        throw new Error('Connect a wallet before saving listen prefs')
+        throw new Error('Connect a wallet before saving your watch list')
       }
       if (hydratedUserRef.current !== userId) {
-        throw new Error('Still loading your book from the server')
+        throw new Error('Still loading your plan — try again in a moment')
       }
       const prev = stateRef.current
       const watchedSymbols = normalizeWatchedSymbols(symbols)
@@ -499,13 +520,13 @@ export function BookProvider({ children }: { children: ReactNode }) {
       try {
         await flushBook(next)
         toast.success(
-          `Listening on ${watchedSymbols.length} symbol${watchedSymbols.length === 1 ? '' : 's'}`,
-          'Listen list saved',
+          `Watching ${watchedSymbols.length} stock${watchedSymbols.length === 1 ? '' : 's'}`,
+          'Watch list saved',
         )
         await queryClient.invalidateQueries({ queryKey: queryKeys.market.all })
       } catch (err) {
         toast.error(
-          err instanceof Error ? err.message : 'failed to save listen list',
+          humanizeError(err, 'Could not save watch list'),
           'Save failed',
         )
         throw err
@@ -520,7 +541,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         throw new Error('Connect a wallet before saving allocations')
       }
       if (hydratedUserRef.current !== userId) {
-        throw new Error('Still loading your book from the server')
+        throw new Error('Still loading your plan — try again in a moment')
       }
       const prev = stateRef.current
       const allocations = applyAllocationPcts(prev.bucket.allocations, pcts)
@@ -540,10 +561,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
       setState(next)
       try {
         await flushBook(next)
-        toast.success('Bucket weights saved for this wallet', 'Allocations')
+        toast.success('Allocation weights saved', 'Allocations')
       } catch (err) {
         toast.error(
-          err instanceof Error ? err.message : 'failed to save allocations',
+          humanizeError(err, 'Could not save allocations'),
           'Save failed',
         )
         throw err
@@ -584,12 +605,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setState(next)
         await flushBook(next)
         toast.success(
-          `Cap ${input.usdcCapUsdc} USDC · ${input.periodDays}d period signed on-chain`,
-          'Spend permission renewed',
+          `${input.usdcCapUsdc} USDC for ${input.periodDays} days is ready`,
+          'Spend limit renewed',
         )
       } catch (err) {
         toast.error(
-          err instanceof Error ? err.message : 'renew spend permission failed',
+          humanizeError(err, 'Could not renew spend limit'),
           'Renew failed',
         )
         throw err
@@ -603,35 +624,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const pauseSpendPermission = useCallback(async () => {
     setBusyKey('pause')
     try {
-      const permission = spendStatusQuery.data?.permission
+      const permission =
+        spendStatusQuery.data?.permission ?? stateRef.current.spendPermission
       if (!permission) {
-        const prev = stateRef.current
-        const nextStatus =
-          prev.bucket.status === 'active' ? 'paused' : 'active'
-        const bucket = {
-          ...prev.bucket,
-          status: nextStatus,
-        } as Bucket
-        const next: BookState = {
-          ...prev,
-          bucket,
-          snapshot: snapshotFor(
-            bucket,
-            prev.trades,
-            prev.capSpendOffset,
-            usdcQuery.data?.balance,
-          ),
-        }
-        stateRef.current = next
-        setState(next)
-        await flushBook(next)
-        toast.info(
-          nextStatus === 'paused'
-            ? 'Bucket marked paused (book preference — no on-chain permission to revoke)'
-            : 'Bucket marked active (book preference)',
-          'Bucket status',
+        throw new Error(
+          'No active spend limit to pause — renew a limit first',
         )
-        return
       }
 
       if (stateRef.current.bucket.status === 'active') {
@@ -653,16 +651,16 @@ export function BookProvider({ children }: { children: ReactNode }) {
         stateRef.current = next
         setState(next)
         await flushBook(next)
-        toast.success('On-chain spend permission revoked', 'Spend paused')
+        toast.success('The agent can no longer spend from your wallet', 'Spend paused')
       } else {
         throw new Error(
-          'Resume requires Renew permission — revoked spend permissions cannot be reactivated',
+          'To resume, renew your spend limit — paused limits cannot be turned back on',
         )
       }
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : 'pause/resume spend permission failed',
-        'Spend permission',
+        humanizeError(err, 'Could not update spend limit'),
+        'Spend limit',
       )
       throw err
     } finally {
@@ -716,15 +714,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       try {
         await flushBook(next)
         toast.success(
-          `“${input.name}” saved on server — renew spend permission to authorize on-chain`,
-          'Bucket minted',
+          `“${input.name}” is ready — renew your spend limit to allow trades`,
+          'Plan created',
         )
         void refreshMarket()
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : 'failed to mint bucket',
-          'Mint failed',
-        )
+        toast.error(humanizeError(err, 'Could not create plan'), 'Create failed')
         throw err
       }
     },
@@ -736,7 +731,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
     try {
       const book = stateRef.current
       const found = book.intents.find((i) => i.key === key)
-      if (!found) throw new Error('intent not found')
+      if (!found) throw new Error('Recommendation not found')
 
       const chain = spendStatusQuery.data?.status
       const spenderConfigured = Boolean(
@@ -744,7 +739,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       )
       if (spenderConfigured && (!chain || !chain.isActive)) {
         throw new Error(
-          'on-chain spend permission required — connect Base and Renew in Wallet',
+          'An active spend limit is required — renew it in Wallet',
         )
       }
       const snap = snapshotFor(
@@ -760,11 +755,11 @@ export function BookProvider({ children }: { children: ReactNode }) {
           : null,
       )
       if (!snap.authorized) {
-        throw new Error('spend permission locked — renew in Wallet')
+        throw new Error('Spend is locked — renew your limit in Wallet')
       }
       if (found.usdcAmount != null && found.usdcAmount > snap.allowanceLeft) {
         throw new Error(
-          `intent ${Number(found.usdcAmount) / 1e6} USDC exceeds remaining cap ${Number(snap.allowanceLeft) / 1e6}`,
+          `This trade needs ${Number(found.usdcAmount) / 1e6} USDC but only ${Number(snap.allowanceLeft) / 1e6} remains on your cap`,
         )
       }
 
@@ -772,14 +767,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
         const row = book.bucket.allocations.find((a) => a.companyId === found.companyId)
         const need = sharesForUsdc(found.companyId, found.usdcAmount ?? 0n)
         if (!row || row.tokenHeld < need) {
-          throw new Error('insufficient token inventory for sell — buy first or dismiss')
+          throw new Error('Not enough shares to sell — buy first or dismiss')
         }
       }
 
       if (found.action === 'buy' && found.usdcAmount != null) {
         const row = book.bucket.allocations.find((a) => a.companyId === found.companyId)
         if (!row || row.cashLeft < found.usdcAmount) {
-          throw new Error('insufficient cash in allocation line for buy')
+          throw new Error('Not enough cash in this allocation to buy')
         }
       }
 
@@ -825,20 +820,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       setState(next)
       await flushBook(next)
       if (result.intent.state === 'confirmed') {
-        toast.success(
-          result.settlement === 'book'
-            ? 'Book fill recorded — tokenized stock router pending'
-            : 'Trade settled on-chain',
-          'Intent executed',
-        )
+        toast.success('Trade completed', 'Done')
       } else if (result.intent.state === 'failed' || result.intent.state === 'rejected') {
-        toast.error(
-          result.intent.trace.at(-1) ?? 'Intent did not settle',
-          'Execution stopped',
-        )
+        toast.error('This trade could not be completed', 'Trade stopped')
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'execution failed', 'Execution failed')
+      toast.error(humanizeError(err, 'Could not complete trade'), 'Trade failed')
     } finally {
       setBusyKey(null)
     }
@@ -872,7 +859,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       setState(next)
       void flushBook(next).catch((err) => {
         toast.error(
-          err instanceof Error ? err.message : 'failed to persist book',
+          humanizeError(err, 'Could not save your plan'),
           'Save failed',
         )
       })
@@ -881,24 +868,25 @@ export function BookProvider({ children }: { children: ReactNode }) {
   )
 
   const runDataSpend = useCallback(
-    async (kind: 'quote' | 'cast' | 'filing' | 'metrics') => {
+    async (kind: 'quote' | 'metrics') => {
       setBusyKey(`spend:${kind}`)
       try {
         const symbol =
           stateRef.current.quotes[0]?.symbol ??
           stateRef.current.bucket.allocations[0]?.companyId.toUpperCase() ??
           'NVDA'
-        const purpose =
-          kind === 'cast' || kind === 'filing' ? 'listening' : 'research'
+        // News/listening is never user-billed — research market data only.
         const remaining = await budgetRef.current.remaining('data')
 
+        const headers = await authHeaders()
         const paid = await paidFetchMutation.mutateAsync({
           kind,
           symbol,
           payer: address ?? stateRef.current.userId,
-          purpose,
+          purpose: 'research',
           maxPriceMicro: usdcToMicro(0.2),
           budgetRemainingMicro: remaining,
+          authHeaders: headers,
         })
 
         budgetRef.current.charge(paid.receipt.amount)
@@ -917,40 +905,86 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setState(next)
         await flushBook(next)
         toast.success(
-          `${kind} · ${paid.settlement} · −${Number(paid.receipt.amount) / 1e6} USDC`,
-          'paidFetch settled',
+          `Paid ${Number(paid.receipt.amount) / 1e6} USDC for research`,
+          'Purchase complete',
         )
       } catch (err) {
         toast.error(
-          err instanceof Error ? err.message : 'paid fetch failed',
-          'paidFetch failed',
+          humanizeError(err, 'Could not complete purchase'),
+          'Purchase failed',
         )
       } finally {
         setBusyKey(null)
       }
     },
-    [address, flushBook, paidFetchMutation, toast],
+    [address, authHeaders, flushBook, paidFetchMutation, toast],
   )
 
-  const topUpBudget = useCallback(
-    (usdc: number) => {
-      budgetRef.current.topUp(usdcToMicro(usdc))
-      const prev = stateRef.current
-      const next: BookState = {
-        ...prev,
-        budget: budgetRef.current.snapshot(),
-      }
-      stateRef.current = next
-      setState(next)
-      void flushBook(next).catch((err) => {
-        toast.error(
-          err instanceof Error ? err.message : 'failed to persist budget',
-          'Save failed',
+  const fundDataBudget = useCallback(
+    async (usdc: number) => {
+      if (!wagmiAddress) throw new Error('Connect a wallet first')
+      if (!walletClient) throw new Error('Wallet is not ready')
+      const cfg = spendActions.walletConfig.data
+      if (!cfg?.treasuryConfigured || !cfg.treasury) {
+        throw new Error(
+          'Deposits are unavailable right now — try again later',
         )
-      })
-      toast.success(`+${usdc} USDC added to data budget`, 'Budget topped up')
+      }
+      setBusyKey('fund')
+      try {
+        const amount = usdcToMicro(usdc)
+        const txHash = await walletClient.writeContract({
+          address: cfg.usdc,
+          abi: erc20Abi,
+          functionName: 'transfer',
+          args: [cfg.treasury, amount],
+          chain: walletClient.chain,
+          account: wagmiAddress,
+        })
+        const headers = await authHeaders()
+        const result = await depositBookBudget(
+          { userId: wagmiAddress.toLowerCase(), txHash, amountUsdc: usdc },
+          headers,
+        )
+        const record = result.record
+        bookUpdatedAtRef.current = record.updatedAt ?? null
+        queryClient.setQueryData(
+          queryKeys.book.state(wagmiAddress.toLowerCase()),
+          record,
+        )
+        const next = hydrateFromRecord(wagmiAddress.toLowerCase(), record)
+        budgetRef.current = new BudgetTracker(
+          next.budget.total,
+          next.budget.spent,
+        )
+        stateRef.current = next
+        setState({
+          ...next,
+          snapshot: snapshotFor(
+            next.bucket,
+            next.trades,
+            next.capSpendOffset,
+            usdcQuery.data?.balance,
+          ),
+        })
+        toast.success(`+${usdc} USDC deposited`, 'Deposit complete')
+        void usdcQuery.refetch()
+      } catch (err) {
+        toast.error(humanizeError(err, 'Deposit failed'), 'Deposit failed')
+        throw err
+      } finally {
+        setBusyKey(null)
+      }
     },
-    [flushBook, toast],
+    [
+      authHeaders,
+      queryClient,
+      spendActions.walletConfig.data,
+      toast,
+      usdcQuery,
+      wagmiAddress,
+      walletClient,
+    ],
   )
 
   const pendingApprovals = state.intents.filter(
@@ -960,7 +994,6 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const priorities = derivePriorities({
     connected: Boolean(address),
     spendOnChain: Boolean(spendStatusQuery.data?.status?.isActive),
-    budgetRemaining: state.budget.remaining,
     pendingApprovals,
   })
 
@@ -981,13 +1014,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       approveIntent,
       dismissPending,
       runDataSpend,
-      topUpBudget,
+      fundDataBudget,
       busyKey,
       chainUsdcBalance: usdcQuery.data?.balance ?? null,
       spendPermissionOnChain: Boolean(spendStatusQuery.data?.status?.isActive),
       x402SettlementLast,
-      bookHydrating:
-        Boolean(wagmiAddress) && hydratedUserRef.current !== userId,
+      bookHydrating: Boolean(wagmiAddress) && !bookReady,
     }),
     [
       state,
@@ -1005,13 +1037,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       approveIntent,
       dismissPending,
       runDataSpend,
-      topUpBudget,
+      fundDataBudget,
       busyKey,
       usdcQuery.data?.balance,
       spendStatusQuery.data?.status?.isActive,
       x402SettlementLast,
-      bookStateQuery.isPending,
-      userId,
+      bookReady,
       wagmiAddress,
     ],
   )

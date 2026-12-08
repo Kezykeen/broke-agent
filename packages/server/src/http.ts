@@ -1,18 +1,18 @@
 import { handleMarketApi } from '@broke-agent/marketdata'
-import { handleBookStateApi } from './bookState'
-import { handleWalletApi } from './wallet'
-import { handleX402Api } from './x402'
-import type { ApiResult } from './types'
+import { handleBookStateApi } from './bookState.ts'
+import { handleWalletApi } from './wallet.ts'
+import { handleX402Api } from './x402.ts'
+import type { ApiResult } from './types.ts'
 
-export type { ApiResult } from './types'
-export type { BookRecord } from './bookStore'
+export type { ApiResult } from './types.ts'
+export type { BookRecord } from './bookStore.ts'
 export type {
   WalletConfigResponse,
   X402PayKind,
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types'
+} from './types.ts'
 
 /**
  * Unified HTTP router for Vite middleware and Vercel serverless.
@@ -23,6 +23,7 @@ export async function handleAppApi(
   pathname: string,
   searchParams: URLSearchParams,
   bodyText?: string,
+  headers?: Record<string, string | string[] | undefined>,
 ): Promise<ApiResult> {
   const path = pathname.replace(/\/+$/, '') || '/'
 
@@ -32,6 +33,7 @@ export async function handleAppApi(
       path,
       searchParams,
       bodyText,
+      headers,
     )
     if (state) return state
     return { status: 404, body: { error: `unknown book route ${path}` } }
@@ -43,7 +45,7 @@ export async function handleAppApi(
     return handleWalletApi(method, path)
   }
   if (path.startsWith('/api/x402')) {
-    return handleX402Api(method, path, searchParams, bodyText)
+    return handleX402Api(method, path, searchParams, bodyText, headers)
   }
 
   return { status: 404, body: { error: `unknown api route ${path}` } }

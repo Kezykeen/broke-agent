@@ -2,6 +2,7 @@ import { Badge } from '../ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
+import { intentStatusLabel } from '../../functions/intentCopy'
 import { cn } from '../../lib/cn'
 
 function barTone(v: number) {
@@ -19,14 +20,14 @@ export function IdeasPanel() {
         <CardHeader>
           <CardTitle>Scored ideas</CardTitle>
           <p className="mt-1 text-sm text-fg-soft">
-            Scores come from Precious/Alex runs only. Yahoo marks are live when the feed is
-            up.
+            Research and news scores for your watch list. Live prices show when
+            the market feed is up.
           </p>
         </CardHeader>
         <CardContent>
           {scores.length === 0 ? (
             <p className="text-sm text-fg-soft">
-              No scores yet — fail closed until the research/listening pipeline publishes.
+              No scores yet — ideas appear when research and news feeds publish.
             </p>
           ) : (
           <ul className="space-y-4">
@@ -55,8 +56,10 @@ export function IdeasPanel() {
                           {company?.name}
                         </span>
                       </p>
-                      <p className="mt-1 font-mono text-[11px] text-fg-disabled">
-                        {score.id} · gate {score.gate} · {score.clusterIds.join(', ')}
+                      <p className="mt-1 text-[11px] text-fg-disabled">
+                        {passed
+                          ? 'Cleared your score threshold'
+                          : `Needs ${score.gate}+ to clear`}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -67,11 +70,11 @@ export function IdeasPanel() {
                         </Badge>
                       )}
                       <Badge tone={passed ? 'success' : 'danger'}>
-                        F {(score.F * 100).toFixed(0)}
+                        Score {(score.F * 100).toFixed(0)}
                       </Badge>
                       {linked && (
                         <Badge tone="brand" className="normal-case tracking-normal">
-                          {linked.state}
+                          {intentStatusLabel(linked.state)}
                         </Badge>
                       )}
                     </div>

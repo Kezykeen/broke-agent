@@ -25,6 +25,12 @@ export function requestUrl(req: VercelReq, pathname: string): URL {
   return new URL(req.url ?? pathname, `${proto}://${host}`)
 }
 
+export function headerMap(
+  req: VercelReq,
+): Record<string, string | string[] | undefined> {
+  return req.headers ?? {}
+}
+
 export function bodyText(req: VercelReq): string | undefined {
   const method = req.method ?? 'GET'
   if (method !== 'POST' && method !== 'PUT' && method !== 'PATCH') {

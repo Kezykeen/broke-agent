@@ -11,17 +11,20 @@ import {
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { Skeleton } from '../ui/Skeleton'
+import { QuoteCardsSkeleton } from './QuoteCardsSkeleton'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { formatBookNav } from '../../functions/emptyBook'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
+import { intentStatusDetail, intentStatusLabel } from '../../functions/intentCopy'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
 
 export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => void }) {
   const {
     bucket,
-    budget,
+    snapshot,
     intents,
     trades,
     priorities,
@@ -32,6 +35,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
     marketStatus,
     marketAsOf,
     refreshMarket,
+    watchedSymbols,
+    bookHydrating,
   } = useBook()
   const toast = useToast()
 
@@ -41,17 +46,23 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
   const portfolioSeries = chartSeries
   const chartMax = Math.ceil(Math.max(...portfolioSeries.map((p) => p.value), 1) / 5) * 5
   const chartIsBook = bookUsdc > 0
+  const quotesLoading =
+    (bookHydrating || marketStatus === 'loading') && quotes.length === 0
+  const quoteSkeletonCount = Math.min(
+    Math.max(watchedSymbols.length || bucket.allocations.length || 4, 1),
+    5,
+  )
 
   const kpis = [
     {
-      label: 'Book NAV',
+      label: 'Portfolio value',
       value: formatBookNav(bucket.usdcTotal),
       detail:
         bookUsdc > 0
           ? marketStatus === 'live'
-            ? 'marked to Yahoo'
-            : 'local book'
-          : 'empty — no positions yet',
+            ? 'Marked to live prices'
+            : 'Estimated from last prices'
+          : 'Empty — no positions yet',
       positive: bookUsdc > 0 && marketStatus === 'live',
     },
     {
@@ -60,20 +71,20 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
       detail:
         pending.length > 0
           ? `${bucket.automation} mode`
-          : 'waiting on score feed',
+          : 'Waiting on new ideas',
       positive: pending.length === 0,
     },
     {
-      label: 'Settled trades',
+      label: 'Completed trades',
       value: String(trades.length),
-      detail: trades.length > 0 ? 'book fills' : 'none yet',
+      detail: trades.length > 0 ? 'In your book' : 'None yet',
       positive: trades.length > 0,
     },
     {
-      label: 'Data budget left',
-      value: `${formatUsdc(budget.remaining)}`,
-      detail: 'USDC · x402',
-      positive: budget.remaining > 0n,
+      label: 'Spend left',
+      value: formatUsdc(snapshot.allowanceLeft),
+      detail: snapshot.authorized ? 'Limit active' : 'Renew in Wallet',
+      positive: snapshot.authorized && snapshot.allowanceLeft > 0n,
     },
   ]
 
@@ -81,30 +92,23 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
     <div className="space-y-5 animate-fade-in">
       {marketStatus === 'error' && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="font-mono text-sm text-fg-soft">Market feed unavailable</p>
+          <p className="font-mono text-sm text-fg-soft">Live prices unavailable</p>
           <Button
             size="sm"
             variant="outline"
             onClick={() => {
               void refreshMarket().then(() =>
-                toast.info('Retrying Yahoo + SEC market feed…', 'Market feed'),
+                toast.info('Retrying live prices…', 'Prices'),
               )
             }}
           >
-            Retry feed
+            Try again
           </Button>
         </div>
       )}
-      {marketStatus === 'loading' && quotes.length === 0 && (
-        <Card>
-          <CardContent className="pt-5">
-            <p className="font-mono text-sm text-fg-soft">
-              Pulling live Yahoo + SEC market feed…
-            </p>
-          </CardContent>
-        </Card>
-      )}
-      {quotes.length > 0 && (
+      {quotesLoading ? (
+        <QuoteCardsSkeleton count={quoteSkeletonCount} />
+      ) : quotes.length > 0 ? (
         <div
           className="grid gap-2"
           style={{
@@ -130,45 +134,75 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                   ${q.price.toFixed(2)}
                 </p>
                 <p className="mt-0.5 truncate font-mono text-[10px] text-fg-disabled">
-                  Yahoo · {q.marketState}
+                  {q.marketState}
                 </p>
               </CardContent>
             </Card>
           ))}
         </div>
-      )}
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                {chartIsBook ? 'Book NAV' : 'Yahoo equal-weight'}
+                {chartIsBook ? 'Portfolio value' : 'Watch list'}
               </p>
-              <p className="mt-2 font-mono text-4xl font-semibold tracking-tight">
-                {chartIsBook ? formatBookNav(bucket.usdcTotal) : '—'}
-              </p>
-              <p className="mt-1 font-mono text-[10px] text-fg-disabled">
-                {chartIsBook
-                  ? marketAsOf
-                    ? `MTM ${new Date(marketAsOf).toLocaleTimeString()}`
-                    : 'Local book marked to Yahoo'
-                  : marketStatus === 'live'
-                    ? 'Index from live Yahoo history (no book yet)'
-                    : 'Waiting for market feed'}
-              </p>
+              {quotesLoading && !chartIsBook ? (
+                <>
+                  <Skeleton className="mt-2 h-10 w-28" />
+                  <Skeleton className="mt-2 h-2.5 w-40" />
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 font-mono text-4xl font-semibold tracking-tight">
+                    {chartIsBook ? formatBookNav(bucket.usdcTotal) : '—'}
+                  </p>
+                  <p className="mt-1 font-mono text-[10px] text-fg-disabled">
+                    {chartIsBook
+                      ? marketAsOf
+                        ? `Updated ${new Date(marketAsOf).toLocaleTimeString()}`
+                        : 'Marked to live prices'
+                      : marketStatus === 'live'
+                        ? 'Chart from live price history'
+                        : 'No price history yet'}
+                  </p>
+                </>
+              )}
             </div>
-            <Badge
-              tone={marketStatus === 'live' ? 'success' : 'warning'}
-              className="normal-case tracking-normal"
-            >
-              {marketStatus === 'live' ? 'Yahoo live' : bucket.risk}
-            </Badge>
+            {quotesLoading ? (
+              <Skeleton className="h-5 w-12 rounded-[6px]" />
+            ) : (
+              <Badge
+                tone={marketStatus === 'live' ? 'success' : 'warning'}
+                className="normal-case tracking-normal"
+              >
+                {marketStatus === 'live' ? 'Live' : bucket.risk}
+              </Badge>
+            )}
           </CardHeader>
           <CardContent className="h-56 pt-1">
-            {portfolioSeries.length === 0 ? (
+            {quotesLoading ||
+            (marketStatus === 'loading' && portfolioSeries.length === 0) ? (
+              <div
+                className="flex h-full flex-col justify-end gap-2 pb-1"
+                role="status"
+                aria-label="Loading chart"
+              >
+                <div className="flex flex-1 items-end gap-1.5 px-1">
+                  {[40, 55, 35, 70, 48, 82, 60, 75, 45, 68, 52, 78].map((h, i) => (
+                    <Skeleton
+                      key={i}
+                      className="min-w-0 flex-1 rounded-[3px]"
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : portfolioSeries.length === 0 ? (
               <div className="grid h-full place-items-center">
                 <p className="font-mono text-sm text-fg-soft">
-                  No chart until Yahoo history loads
+                  No chart data for this watch list yet
                 </p>
               </div>
             ) : (
@@ -306,18 +340,55 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+        <Card
+          className={cn(
+            'flex flex-col',
+            bookHydrating
+              ? 'h-[158px] shrink-0 self-start overflow-hidden'
+              : 'h-full',
+          )}
+        >
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle>Bucket allocations</CardTitle>
-            <Badge tone="neutral" className="normal-case tracking-normal">
-              {bucket.allocations.length} / 5
-            </Badge>
+            <CardTitle>Allocations</CardTitle>
+            {bookHydrating ? (
+              <Skeleton className="h-5 w-10 rounded-[6px]" />
+            ) : (
+              <Badge tone="neutral" className="normal-case tracking-normal">
+                {bucket.allocations.length} / 5
+              </Badge>
+            )}
           </CardHeader>
-          <CardContent>
-            {bucket.allocations.length === 0 ? (
+          <CardContent
+            className={cn(
+              'flex flex-1 flex-col',
+              !bookHydrating && 'min-h-[5.75rem]',
+            )}
+          >
+            {bookHydrating ? (
+              <ul
+                className="space-y-4"
+                role="status"
+                aria-label="Loading allocations"
+              >
+                <li>
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Skeleton className="h-4 w-12" />
+                      <Skeleton className="h-3.5 w-24" />
+                    </span>
+                    <Skeleton className="h-3 w-8" />
+                  </div>
+                  <div className="mb-1 flex justify-between">
+                    <Skeleton className="h-2.5 w-16" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                  <Skeleton className="h-1.5 w-full rounded-full" />
+                </li>
+              </ul>
+            ) : bucket.allocations.length === 0 ? (
               <p className="text-sm text-fg-soft">
-                No allocation lines yet — set listen prefs in Settings.
+                No allocations yet — pick stocks in Settings.
               </p>
             ) : (
               <ul className="space-y-4">
@@ -339,8 +410,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                         </span>
                       </div>
                       <div className="mb-1 flex justify-between font-mono text-[10px] text-fg-disabled">
-                        <span>cash {formatUsdc(item.cashLeft)}</span>
-                        <span>tok {formatUsdc(item.tokenHeld, 4)}</span>
+                        <span>Cash {formatUsdc(item.cashLeft)}</span>
+                        <span>Shares {formatUsdc(item.tokenHeld, 4)}</span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-neutral-tertiary">
                         <div
@@ -356,17 +427,40 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex h-full flex-col">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle>Recent intents</CardTitle>
-            <Badge tone="neutral" className="normal-case tracking-normal">
-              {intents.length}
-            </Badge>
+            <CardTitle>Recent recommendations</CardTitle>
+            {bookHydrating ? (
+              <Skeleton className="h-5 w-6 rounded-[6px]" />
+            ) : (
+              <Badge tone="neutral" className="normal-case tracking-normal">
+                {intents.length}
+              </Badge>
+            )}
           </CardHeader>
-          <CardContent>
-            {intents.length === 0 ? (
+          <CardContent className="flex min-h-[5.75rem] flex-1 flex-col">
+            {bookHydrating ? (
+              <ul
+                className="divide-y divide-border"
+                role="status"
+                aria-label="Loading recommendations"
+              >
+                {Array.from({ length: 2 }, (_, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0"
+                  >
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-2.5 w-36" />
+                    </div>
+                    <Skeleton className="h-5 w-16 rounded-[6px]" />
+                  </li>
+                ))}
+              </ul>
+            ) : intents.length === 0 ? (
               <p className="text-sm text-fg-soft">
-                No intents yet — waiting on Precious/Alex score feed to propose trades.
+                No recommendations yet — they appear when scores propose a trade.
               </p>
             ) : (
               <ul className="divide-y divide-border">
@@ -381,8 +475,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                         <p className="font-mono text-sm text-fg">
                           {intent.action.toUpperCase()} {company?.ticker}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-fg-disabled">
-                          {intent.trace.at(-1)}
+                        <p className="mt-0.5 text-[11px] text-fg-disabled">
+                          {intentStatusDetail(intent)}
                         </p>
                       </div>
                       <Badge
@@ -397,7 +491,7 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                         }
                         className="normal-case tracking-normal"
                       >
-                        {intent.state}
+                        {intentStatusLabel(intent.state)}
                       </Badge>
                     </li>
                   )

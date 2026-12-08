@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, RotateCcw, Scale } from 'lucide-react'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { Skeleton } from '../ui/Skeleton'
 import { LiveDot } from '../shared/LiveDot'
 import { cn } from '../../lib/cn'
 import { companyById } from '../../data/companies'
@@ -111,10 +112,10 @@ export function SettingsAllocationTab() {
               </Badge>
             </div>
             <h2 className="text-base font-semibold tracking-tight text-fg">
-              Bucket mix
+              Portfolio mix
             </h2>
             <p className="text-xs text-fg-soft">
-              Weights follow your listen list and save with this wallet.
+              Weights follow your watch list and save with this wallet.
             </p>
           </div>
 
@@ -220,7 +221,30 @@ export function SettingsAllocationTab() {
           </div>
         </div>
 
-        {empty ? (
+        {bookHydrating ? (
+          <div
+            className="grid flex-1 grid-cols-1 gap-2 p-0.5 sm:grid-cols-2"
+            role="status"
+            aria-label="Loading allocations"
+          >
+            {Array.from({ length: 4 }, (_, i) => (
+              <div
+                key={i}
+                className="flex flex-col justify-center rounded-[10px] border border-border bg-surface-sunken/40 px-3 py-2.5"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-8 rounded-[8px]" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-14" />
+                    <Skeleton className="h-2.5 w-24" />
+                  </div>
+                  <Skeleton className="h-6 w-10" />
+                </div>
+                <Skeleton className="mt-3 h-1.5 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : empty ? (
           <div className="grid flex-1 place-items-center rounded-[10px] border border-dashed border-border px-4 py-12 text-center">
             <p className="text-sm text-fg-soft">
               No allocation lines yet — pick listen names in Preferences first.

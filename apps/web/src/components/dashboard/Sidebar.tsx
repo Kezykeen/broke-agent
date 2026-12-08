@@ -15,18 +15,12 @@ export function Sidebar({
   analyticsOpen,
   setAnalyticsOpen,
   onNavigate,
-  budgetLeft,
-  budgetTotal,
-  budgetPct,
   riskLabel,
 }: {
   active: AppSection
   analyticsOpen: boolean
   setAnalyticsOpen: (v: boolean) => void
   onNavigate?: () => void
-  budgetLeft: string
-  budgetTotal: string
-  budgetPct: number
   riskLabel: string
 }) {
   return (
@@ -36,18 +30,13 @@ export function Sidebar({
           <Logo />
         </NavLink>
         <div className="mt-4 flex items-center gap-2 rounded-[8px] border border-border bg-bg px-2.5 py-2">
-          <span className="relative flex size-2">
+          <span className="relative flex size-2 shrink-0">
             <span className="absolute inset-0 animate-pulse-live rounded-full bg-brand" />
             <span className="relative size-2 rounded-full bg-brand" />
           </span>
-          <div className="min-w-0">
-            <p className="truncate font-mono text-[10px] uppercase tracking-wider text-brand">
-              Agent live
-            </p>
-            <p className="truncate font-mono text-[10px] text-fg-disabled">
-              Risk · {riskLabel}
-            </p>
-          </div>
+          <p className="truncate font-mono text-[10px] uppercase tracking-wider text-brand">
+            Agent live
+          </p>
         </div>
       </div>
 
@@ -148,17 +137,13 @@ export function Sidebar({
 
       <div className="mt-6 rounded-[10px] border border-border bg-bg p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-fg">Data budget</p>
-          <Badge tone="chain">USDC</Badge>
-        </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-tertiary">
-          <div
-            className="h-full rounded-full bg-brand transition-[width] duration-500"
-            style={{ width: `${budgetPct}%` }}
-          />
+          <p className="text-sm font-medium text-fg">Plan risk</p>
+          <Badge tone="chain" className="normal-case tracking-normal">
+            {riskLabel}
+          </Badge>
         </div>
         <p className="mt-2 font-mono text-[11px] text-fg-soft">
-          <span className="text-fg">{budgetLeft}</span> / {budgetTotal} USDC left
+          How aggressive recommendations can be.
         </p>
       </div>
     </div>

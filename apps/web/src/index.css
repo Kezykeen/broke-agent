@@ -92,6 +92,7 @@
   --animate-toast-in: toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-toast-progress: toast-progress linear forwards;
   --animate-stock-card-in: stock-card-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-skeleton-shimmer: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
 :root,
@@ -219,6 +220,33 @@
   --color-neutral-quaternary: var(--neutral-quaternary);
 }
 
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface-sunken) 100%, transparent) 0%,
+    color-mix(in srgb, var(--border) 70%, var(--surface-raised)) 45%,
+    color-mix(in srgb, var(--surface-sunken) 100%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-skeleton-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none !important;
+    background-image: none;
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -302,6 +330,117 @@
   }
 }
 
+@keyframes app-loader-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.92);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 35%, transparent);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.18);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 0%, transparent);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes app-loader-bar {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes app-loader-scan {
+  0% {
+    top: -10%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  88% {
+    opacity: 0.35;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes app-loader-status {
+  0%,
+  100% {
+    opacity: 0.28;
+    color: var(--fg-disabled);
+  }
+  40%,
+  60% {
+    opacity: 1;
+    color: var(--fg-soft);
+  }
+}
+
+@keyframes app-loader-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.app-loader-mark {
+  animation: app-loader-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-loader-brand {
+  animation: app-loader-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.app-loader-copy {
+  animation: app-loader-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.app-loader-bar {
+  animation: app-loader-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.app-loader-ring {
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  animation: app-loader-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.app-loader-ring-delayed {
+  border: 1px solid color-mix(in srgb, #0052ff 35%, transparent);
+  animation: app-loader-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.7s infinite;
+}
+
+.app-loader-bar-fill {
+  animation: app-loader-bar 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.app-loader-scan {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--brand) 14%, transparent),
+    transparent
+  );
+  animation: app-loader-scan 3.6s ease-in-out infinite;
+}
+
+.app-loader-status-line {
+  animation: app-loader-status 3.3s ease-in-out infinite both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marquee-track {
     animation: none !important;
@@ -312,6 +451,23 @@
   .animate-toast-progress,
   .animate-stock-card-in {
     animation: none !important;
+  }
+
+  .app-loader-mark,
+  .app-loader-brand,
+  .app-loader-copy,
+  .app-loader-bar,
+  .app-loader-ring,
+  .app-loader-ring-delayed,
+  .app-loader-bar-fill,
+  .app-loader-scan,
+  .app-loader-status-line {
+    animation: none !important;
+  }
+
+  .app-loader-bar-fill {
+    width: 40%;
+    transform: none;
   }
 }
 

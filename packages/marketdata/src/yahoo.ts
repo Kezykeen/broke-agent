@@ -1,5 +1,5 @@
-import { companyForSymbol } from './symbols'
-import type { HistorySeries, LiveQuote, ResearchMetrics } from './types'
+import { companyForSymbol } from './symbols.ts'
+import type { HistorySeries, LiveQuote, ResearchMetrics } from './types.ts'
 
 const UA =
   'BrokeAgent/0.1 (https://github.com/broke-agent; market-data; contact@broke.agent)'
@@ -31,6 +31,10 @@ type YahooChartResponse = {
   }
 }
 
+async function sleep(ms: number) {
+  await new Promise((r) => setTimeout(r, ms))
+}
+
 async function fetchChart(symbol: string, range = '1d', interval = '1m') {
   const url = new URL(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
@@ -39,22 +43,36 @@ async function fetchChart(symbol: string, range = '1d', interval = '1m') {
   url.searchParams.set('interval', interval)
   url.searchParams.set('includePrePost', 'false')
 
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': UA,
-      Accept: 'application/json',
-    },
-  })
-  if (!res.ok) {
-    throw new Error(`yahoo ${symbol} HTTP ${res.status}`)
+  let lastErr: Error | null = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': UA,
+          Accept: 'application/json',
+        },
+      })
+      if (res.status === 429 || res.status >= 500) {
+        throw new Error(`yahoo ${symbol} HTTP ${res.status}`)
+      }
+      if (!res.ok) {
+        throw new Error(`yahoo ${symbol} HTTP ${res.status}`)
+      }
+      const body = (await res.json()) as YahooChartResponse
+      if (body.chart?.error) {
+        throw new Error(
+          body.chart.error.description ?? `yahoo error for ${symbol}`,
+        )
+      }
+      const result = body.chart?.result?.[0]
+      if (!result?.meta) throw new Error(`yahoo empty chart for ${symbol}`)
+      return result
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err))
+      if (attempt < 2) await sleep(200 * 2 ** attempt)
+    }
   }
-  const body = (await res.json()) as YahooChartResponse
-  if (body.chart?.error) {
-    throw new Error(body.chart.error.description ?? `yahoo error for ${symbol}`)
-  }
-  const result = body.chart?.result?.[0]
-  if (!result?.meta) throw new Error(`yahoo empty chart for ${symbol}`)
-  return result
+  throw lastErr ?? new Error(`yahoo ${symbol} failed`)
 }
 
 export async function fetchYahooQuote(symbol: string): Promise<LiveQuote> {

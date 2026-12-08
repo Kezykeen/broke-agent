@@ -1,14 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { setLiveSpots } from '@broke-agent/executor'
 import { fetchMarketBootstrap } from '../lib/marketApi'
 import { queryKeys } from '../lib/queryKeys'
 
 /** Live Yahoo/SEC bootstrap for the wallet's watched symbol list. */
-export function useMarketFeed(symbols: string[]) {
+export function useMarketFeed(symbols: string[], enabled = true) {
   const keySymbols = [...symbols].map((s) => s.toUpperCase()).sort()
   return useQuery({
     queryKey: queryKeys.market.bootstrap(keySymbols),
-    enabled: keySymbols.length > 0,
+    enabled: enabled && keySymbols.length > 0,
     queryFn: async () => {
       const data = await fetchMarketBootstrap(keySymbols)
       const spots: Record<string, number> = {}
@@ -19,5 +19,6 @@ export function useMarketFeed(symbols: string[]) {
     staleTime: 30_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
   })
 }

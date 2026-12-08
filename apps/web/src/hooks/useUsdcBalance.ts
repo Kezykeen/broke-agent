@@ -18,7 +18,7 @@ export function useUsdcBalance() {
     enabled: Boolean(isConnected && address && token && chainId),
     queryFn: async () => {
       if (!address || !token || !chainId) {
-        throw new Error('wallet not ready for USDC balance')
+        throw new Error('Wallet isn’t ready')
       }
       const balance = await readContract(config, {
         abi: usdcAbi,
