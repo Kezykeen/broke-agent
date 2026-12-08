@@ -1,4 +1,3 @@
-import { handleMarketApi } from '../../packages/marketdata/src/http'
 import {
   apiPath,
   requestUrl,
@@ -14,6 +13,9 @@ import {
  */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
+    const { handleMarketApi } = await import(
+      '../../packages/marketdata/src/http.ts'
+    )
     const pathname = apiPath(req, '/api/market')
     const url = requestUrl(req, pathname)
     const result = await handleMarketApi(

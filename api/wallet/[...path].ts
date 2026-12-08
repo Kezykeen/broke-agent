@@ -1,4 +1,3 @@
-import { handleWalletApi } from '../../packages/server/src/wallet'
 import {
   apiPath,
   sendError,
@@ -10,6 +9,9 @@ import {
 /** Production wallet API — config + health for Base Account spend wiring. */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
+    const { handleWalletApi } = await import(
+      '../../packages/server/src/wallet.ts'
+    )
     const pathname = apiPath(req, '/api/wallet')
     const result = await handleWalletApi(req.method ?? 'GET', pathname)
     sendJson(res, result.status, result.body)

@@ -1,4 +1,3 @@
-import { handleX402Api } from '../../packages/server/src/x402'
 import {
   apiPath,
   bodyText,
@@ -13,6 +12,7 @@ import {
 /** Production x402 API — status + authenticated paidFetch settlement. */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
+    const { handleX402Api } = await import('../../packages/server/src/x402.ts')
     const pathname = apiPath(req, '/api/x402')
     const url = requestUrl(req, pathname)
     const result = await handleX402Api(
