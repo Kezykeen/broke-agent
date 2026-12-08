@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
-import { ensureDbSchema, getDb } from './client.ts'
-import { books } from './schema.ts'
+import { ensureDbSchema, getDb } from './client'
+import { books } from './schema'
 
 export type BookRecord = {
   userId: string

@@ -4,8 +4,8 @@ import {
   appNetwork,
   spenderAddress,
   usdcAddress,
-} from './config.ts'
-import type { ApiResult, WalletConfigResponse } from './types.ts'
+} from './config'
+import type { ApiResult, WalletConfigResponse } from './types'
 
 function json(status: number, body: unknown): ApiResult {
   return { status, body }

@@ -1,14 +1,14 @@
-export { books, type BookRow } from './schema.ts'
+export { books, type BookRow } from './schema'
 export {
   getDb,
   getDatabaseUrl,
   ensureDbSchema,
   type AppDb,
-} from './client.ts'
+} from './client'
 export {
   readBookRecord,
   writeBookRecord,
   normalizeUserId,
   type BookRecord,
-} from './books.ts'
-export { migrateLegacyBookFiles } from './migrateLegacy.ts'
+} from './books'
+export { migrateLegacyBookFiles } from './migrateLegacy'

@@ -1,0 +1,59 @@
+/** Shared Vercel serverless response helpers. */
+
+export type VercelReq = {
+  method?: string
+  url?: string
+  query: { path?: string | string[] }
+  headers: Record<string, string | string[] | undefined>
+  body?: unknown
+}
+
+export type VercelRes = {
+  setHeader: (k: string, v: string) => void
+  status: (code: number) => { json: (body: unknown) => void; end: (body?: string) => void }
+}
+
+export function apiPath(req: VercelReq, prefix: string): string {
+  const parts = req.query.path
+  const suffix = Array.isArray(parts) ? parts.join('/') : parts ? String(parts) : ''
+  return `${prefix}/${suffix}`.replace(/\/+$/, '') || prefix
+}
+
+export function requestUrl(req: VercelReq, pathname: string): URL {
+  const host = String(req.headers.host ?? 'localhost')
+  const proto = String(req.headers['x-forwarded-proto'] ?? 'https')
+  return new URL(req.url ?? pathname, `${proto}://${host}`)
+}
+
+export function bodyText(req: VercelReq): string | undefined {
+  const method = req.method ?? 'GET'
+  if (method !== 'POST' && method !== 'PUT' && method !== 'PATCH') {
+    return undefined
+  }
+  if (typeof req.body === 'string') return req.body
+  if (req.body == null) return '{}'
+  try {
+    return JSON.stringify(req.body)
+  } catch {
+    return '{}'
+  }
+}
+
+export function sendJson(
+  res: VercelRes,
+  status: number,
+  body: unknown,
+  cache = 'no-store',
+): void {
+  res.setHeader('content-type', 'application/json')
+  res.setHeader('cache-control', cache)
+  res.status(status).json(body)
+}
+
+export function sendError(res: VercelRes, err: unknown): void {
+  const message = err instanceof Error ? err.message : 'internal server error'
+  sendJson(res, 500, {
+    error: message,
+    code: 'FUNCTION_ERROR',
+  })
+}

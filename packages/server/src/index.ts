@@ -1,7 +1,7 @@
-export { handleAppApi } from './http.ts'
-export { handleWalletApi } from './wallet.ts'
-export { handleX402Api } from './x402.ts'
-export type { BookRecord } from './bookStore.ts'
+export { handleAppApi } from './http'
+export { handleWalletApi } from './wallet'
+export { handleX402Api } from './x402'
+export type { BookRecord } from './bookStore'
 export {
   cdpConfigured,
   paymasterUrl,
@@ -10,7 +10,7 @@ export {
   spenderAddress,
   usdcAddress,
   x402AllowBudgetSettlement,
-} from './config.ts'
+} from './config'
 export type {
   ApiResult,
   WalletConfigResponse,
@@ -18,4 +18,4 @@ export type {
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types.ts'
+} from './types'

@@ -1,6 +1,6 @@
-import { readBookRecord, writeBookRecord, type BookRecord } from './bookStore.ts'
-import { parseJson, stringifyJson } from './serialize.ts'
-import type { ApiResult } from './types.ts'
+import { readBookRecord, writeBookRecord, type BookRecord } from './bookStore'
+import { parseJson, stringifyJson } from './serialize'
+import type { ApiResult } from './types'
 
 /** Encode bigints as {__bigint} so JSON.stringify never throws. */
 function json(status: number, body: unknown): ApiResult {

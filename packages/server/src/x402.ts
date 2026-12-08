@@ -8,14 +8,14 @@ import {
   cdpConfigured,
   appNetwork,
   x402AllowBudgetSettlement,
-} from './config.ts'
+} from './config'
 import type {
   ApiResult,
   X402PayKind,
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types.ts'
+} from './types'
 
 function json(status: number, body: unknown): ApiResult {
   return { status, body }

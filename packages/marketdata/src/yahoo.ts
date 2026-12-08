@@ -1,5 +1,5 @@
-import { companyForSymbol } from './symbols.ts'
-import type { HistorySeries, LiveQuote, ResearchMetrics } from './types.ts'
+import { companyForSymbol } from './symbols'
+import type { HistorySeries, LiveQuote, ResearchMetrics } from './types'
 
 const UA =
   'BrokeAgent/0.1 (https://github.com/broke-agent; market-data; contact@broke.agent)'

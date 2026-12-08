@@ -1,18 +1,18 @@
 import { handleMarketApi } from '@broke-agent/marketdata'
-import { handleBookStateApi } from './bookState.ts'
-import { handleWalletApi } from './wallet.ts'
-import { handleX402Api } from './x402.ts'
-import type { ApiResult } from './types.ts'
+import { handleBookStateApi } from './bookState'
+import { handleWalletApi } from './wallet'
+import { handleX402Api } from './x402'
+import type { ApiResult } from './types'
 
-export type { ApiResult } from './types.ts'
-export type { BookRecord } from './bookStore.ts'
+export type { ApiResult } from './types'
+export type { BookRecord } from './bookStore'
 export type {
   WalletConfigResponse,
   X402PayKind,
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types.ts'
+} from './types'
 
 /**
  * Unified HTTP router for Vite middleware and Vercel serverless.

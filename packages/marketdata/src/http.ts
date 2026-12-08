@@ -1,12 +1,12 @@
-import { fetchMarketBootstrap } from './bootstrap.ts'
-import { fetchLatestFiling } from './edgar.ts'
-import { MARKET_SYMBOLS } from './symbols.ts'
+import { fetchMarketBootstrap } from './bootstrap'
+import { fetchLatestFiling } from './edgar'
+import { MARKET_SYMBOLS } from './symbols'
 import {
   fetchYahooHistory,
   fetchYahooMetrics,
   fetchYahooQuote,
   fetchYahooQuotes,
-} from './yahoo.ts'
+} from './yahoo'
 
 export type MarketApiResult = {
   status: number

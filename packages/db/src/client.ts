@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client'
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as schema from './schema.ts'
+import * as schema from './schema'
 
 export type AppDb = LibSQLDatabase<typeof schema>
 
@@ -20,7 +20,15 @@ function defaultDatabaseUrl(): string {
 }
 
 export function getDatabaseUrl(): string {
-  return process.env.DATABASE_URL?.trim() || defaultDatabaseUrl()
+  const fromEnv = process.env.DATABASE_URL?.trim()
+  if (fromEnv) return fromEnv
+  // Vercel has no durable local disk — require Turso (or any libsql URL).
+  if (process.env.VERCEL) {
+    throw new Error(
+      'DATABASE_URL is required on Vercel (set a Turso libsql:// URL + DATABASE_AUTH_TOKEN)',
+    )
+  }
+  return defaultDatabaseUrl()
 }
 
 export function getDb(): AppDb {
@@ -50,7 +58,7 @@ export async function ensureDbSchema(): Promise<void> {
   `)
   migrated = true
   try {
-    const { migrateLegacyBookFiles } = await import('./migrateLegacy.ts')
+    const { migrateLegacyBookFiles } = await import('./migrateLegacy')
     await migrateLegacyBookFiles()
   } catch {
     /* optional legacy import */

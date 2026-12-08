@@ -1,4 +1,4 @@
-import type { HistoryPoint, LiveQuote } from './types.ts'
+import type { HistoryPoint, LiveQuote } from './types'
 
 export type HoldingWeight = {
   companyId: string

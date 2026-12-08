@@ -3,25 +3,31 @@
   "buildCommand": "yarn build",
   "outputDirectory": "apps/web/dist",
   "framework": "vite",
-  "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
-  ],
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
   "functions": {
+    "api/ping.ts": {
+      "memory": 128,
+      "maxDuration": 5
+    },
     "api/book/[...path].ts": {
       "memory": 256,
-      "maxDuration": 20
+      "maxDuration": 20,
+      "includeFiles": "packages/**"
     },
     "api/market/[...path].ts": {
       "memory": 256,
-      "maxDuration": 20
+      "maxDuration": 20,
+      "includeFiles": "packages/**"
     },
     "api/wallet/[...path].ts": {
       "memory": 256,
-      "maxDuration": 10
+      "maxDuration": 10,
+      "includeFiles": "packages/**"
     },
     "api/x402/[...path].ts": {
       "memory": 256,
-      "maxDuration": 20
+      "maxDuration": 20,
+      "includeFiles": "packages/**"
     }
   }
 }

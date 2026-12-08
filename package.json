@@ -12,6 +12,13 @@
     "lint": "yarn workspace @broke-agent/web lint",
     "typecheck": "yarn workspaces run typecheck"
   },
+  "dependencies": {
+    "@broke-agent/db": "0.0.0",
+    "@broke-agent/marketdata": "0.0.0",
+    "@broke-agent/server": "0.0.0",
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.4"
+  },
   "devDependencies": {
     "typescript": "~7.0.2",
     "@types/node": "^26.6.6"
