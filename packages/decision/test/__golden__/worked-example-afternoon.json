@@ -1,0 +1,137 @@
+{
+  "score": {
+    "id": "score_d5e0c33dae32a513c8b4e00c",
+    "companyId": "nvda",
+    "runId": "run_afternoon",
+    "gate": 75,
+    "bucketId": "bucket_bigtech",
+    "S": 0.8108108108108107,
+    "E": 0.74,
+    "D": 0,
+    "R": 0.2,
+    "F": 0.51,
+    "clusterIds": [
+      "beat",
+      "keynote"
+    ]
+  },
+  "intent": {
+    "key": "21e1cb1e990d18d85d61379e225efcaf2bb3323e2dc0233e782aa23c5337d487",
+    "bucketId": "bucket_bigtech",
+    "companyId": "nvda",
+    "action": "buy",
+    "usdcAmount": "11000000n",
+    "route": "execute",
+    "stockScoreId": "score_d5e0c33dae32a513c8b4e00c",
+    "inputs": "{\"allocation\":{\"cashLeft\":\"50000000\",\"companyId\":\"nvda\",\"pct\":50,\"tokenHeld\":\"0\"},\"asOf\":\"2026-12-08T15:00:00Z\",\"bucket\":{\"allocations\":[{\"cashLeft\":\"50000000\",\"companyId\":\"nvda\",\"pct\":50,\"tokenHeld\":\"0\"},{\"cashLeft\":\"50000000\",\"companyId\":\"aapl\",\"pct\":50,\"tokenHeld\":\"0\"}],\"automation\":\"autopilot\",\"id\":\"bucket_bigtech\",\"name\":\"Big Tech\",\"permission\":{\"expires\":\"2027-01-07T00:00:00Z\",\"hash\":\"perm_x\",\"periodDays\":30,\"tokenPermissions\":[\"trade:nvda\",\"trade:aapl\"],\"usdcCap\":\"100000000\"},\"risk\":\"balanced\",\"status\":\"active\",\"usdcTotal\":\"100000000\",\"userId\":\"0x1111111111111111111111111111111111111111\"},\"clusters\":[],\"config\":{\"deadZone\":0.3,\"engineVersion\":\"decide/1.0.0\",\"guardrails\":{\"dailyCapPct\":0.25,\"maxGap\":0.02,\"maxGapOffchain\":0.04,\"maxQuoteAgeSec\":1800,\"minTradeUsdc\":\"1000000\"},\"maxDisagreement\":0.6,\"minEvidence\":0.3,\"minFChange\":0.15,\"quietDayResearchOnly\":false,\"risk\":{\"aggressive\":{\"gate\":65,\"maxTradePct\":0.75,\"minTradePct\":0.15,\"newsWeight\":0.7},\"balanced\":{\"gate\":75,\"maxTradePct\":0.5,\"minTradePct\":0.1,\"newsWeight\":0.5},\"conservative\":{\"gate\":85,\"maxTradePct\":0.25,\"minTradePct\":0.05,\"newsWeight\":0.3}},\"targetVol\":0.6},\"news\":{\"D\":0,\"E\":0.74,\"S\":0.8108108108108107,\"clusterIds\":[\"beat\",\"keynote\"],\"companyId\":\"nvda\",\"gate\":75,\"runId\":\"run_afternoon\"},\"quote\":{\"amountIn\":\"11000000\",\"amountOut\":\"57773109243697479\",\"companyId\":\"nvda\",\"dex\":\"190400000\",\"gap\":0.0021,\"nav\":\"190000000\",\"paused\":false,\"quotedAt\":\"2026-12-08T14:45:00Z\",\"referenceSource\":\"nav\",\"side\":\"buy\",\"stale\":false,\"token\":\"0x00000000000000000000000000000000000000aa\",\"tokenDecimals\":18},\"research\":{\"R\":0.2,\"companyId\":\"nvda\",\"date\":\"2026-12-07\",\"eventSensitivity\":[{\"claimType\":\"earnings\",\"relevance\":0.8}],\"metrics\":{\"beta\":1.7,\"drawdown\":0.08,\"ma200\":160,\"ma50\":180,\"ret12m\":0.35,\"vol30\":0.45,\"vol90\":0.5},\"signalVersion\":\"R/1.0.0\"},\"runId\":\"run_afternoon\",\"spentToday\":\"0\",\"wallet\":{\"allowanceLeft\":\"100000000\",\"at\":\"2026-12-08T15:00:00Z\",\"authorized\":true,\"bucketId\":\"bucket_bigtech\",\"usdcBalance\":\"100000000\"}}",
+    "inputsHash": "40b7e730858edfb1b8a36e8672329aa200e643a1e43ab74b89cba5f0b1f31618",
+    "trace": [
+      "Bucket is active",
+      "Token is not paused",
+      "Evidence E = 0.74 (needs 0.3)",
+      "Claims agree enough: D = 0.00 (limit 0.6)",
+      "F = 0.5 x S 0.81 + 0.5 x R 0.20 = 0.51",
+      "F 0.51 is past the +0.3 line",
+      "22.0% of cash left $50.00",
+      "Price is 15 min old",
+      "DEX vs NAV gap 0.21% (limit 2.0%)",
+      "Spend permission is valid",
+      "Within cash left, daily cap, allowance and balance",
+      "$11.00 buy (minimum $1.00)",
+      "Autopilot: queued for execution"
+    ],
+    "state": "created",
+    "engineVersion": "decide/1.0.0"
+  },
+  "trace": [
+    {
+      "step": "bucket_active",
+      "passed": true,
+      "detail": "Bucket is active"
+    },
+    {
+      "step": "token_not_paused",
+      "passed": true,
+      "detail": "Token is not paused"
+    },
+    {
+      "step": "evidence",
+      "passed": true,
+      "detail": "Evidence E = 0.74 (needs 0.3)",
+      "values": {
+        "E": 0.74
+      }
+    },
+    {
+      "step": "disagreement",
+      "passed": true,
+      "detail": "Claims agree enough: D = 0.00 (limit 0.6)",
+      "values": {
+        "D": 0
+      }
+    },
+    {
+      "step": "final_score",
+      "passed": true,
+      "detail": "F = 0.5 x S 0.81 + 0.5 x R 0.20 = 0.51",
+      "values": {
+        "a": 0.5,
+        "S": 0.8108108108108107,
+        "R": 0.2,
+        "F": 0.51
+      }
+    },
+    {
+      "step": "dead_zone",
+      "passed": true,
+      "detail": "F 0.51 is past the +0.3 line"
+    },
+    {
+      "step": "size",
+      "passed": true,
+      "detail": "22.0% of cash left $50.00",
+      "values": {
+        "distance": 0.3,
+        "pct": 0.22000000000000003,
+        "volScale": 1
+      }
+    },
+    {
+      "step": "guardrail:stale_price",
+      "passed": true,
+      "detail": "Price is 15 min old"
+    },
+    {
+      "step": "guardrail:price_gap",
+      "passed": true,
+      "detail": "DEX vs NAV gap 0.21% (limit 2.0%)",
+      "values": {
+        "gap": 0.0021
+      }
+    },
+    {
+      "step": "guardrail:authorized",
+      "passed": true,
+      "detail": "Spend permission is valid"
+    },
+    {
+      "step": "guardrail:spend_limits",
+      "passed": true,
+      "detail": "Within cash left, daily cap, allowance and balance",
+      "values": {
+        "amount": "11000000",
+        "capped": "11000000"
+      }
+    },
+    {
+      "step": "guardrail:min_trade",
+      "passed": true,
+      "detail": "$11.00 buy (minimum $1.00)"
+    },
+    {
+      "step": "route",
+      "passed": true,
+      "detail": "Autopilot: queued for execution"
+    }
+  ]
+}

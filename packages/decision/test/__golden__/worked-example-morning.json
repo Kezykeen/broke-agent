@@ -1,0 +1,47 @@
+{
+  "score": {
+    "id": "score_4fdaf5953ee498b749fb9cfb",
+    "companyId": "nvda",
+    "runId": "run_morning",
+    "gate": 75,
+    "bucketId": "bucket_bigtech",
+    "S": 0.30097087378640774,
+    "E": 1.03,
+    "D": 0.651685393258427,
+    "R": 0.2,
+    "F": 0.25,
+    "clusterIds": [
+      "beat",
+      "export",
+      "keynote"
+    ]
+  },
+  "trace": [
+    {
+      "step": "bucket_active",
+      "passed": true,
+      "detail": "Bucket is active"
+    },
+    {
+      "step": "token_not_paused",
+      "passed": true,
+      "detail": "Token is not paused"
+    },
+    {
+      "step": "evidence",
+      "passed": true,
+      "detail": "Evidence E = 1.03 (needs 0.3)",
+      "values": {
+        "E": 1.03
+      }
+    },
+    {
+      "step": "disagreement",
+      "passed": false,
+      "detail": "FLAG: strong claims point both ways, D = 0.65 (limit 0.6)",
+      "values": {
+        "D": 0.651685393258427
+      }
+    }
+  ]
+}
