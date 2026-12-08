@@ -1,0 +1,31 @@
+// The worker process: applies migrations, starts pg-boss, creates every queue
+// and schedule, and works Precious's queues. Optionally serves /data/*.
+//
+//   POSTGRES_URL=postgres://... DATA_API_PORT=8787 yarn workspace @broke-agent/scheduler worker
+//
+// Needs a real Postgres server (pg-boss does not run on PGlite) and a
+// long-running host (not Vercel): Railway, Render or Fly.io all work.
+import { PgBoss } from 'pg-boss';
+import { getPostgresUrl, openSystemDb } from '@broke-agent/db/pg';
+import { serveDataApi } from './dataServer.ts';
+import { registerWorkers, setupQueues } from './workers.ts';
+
+const { db, close } = await openSystemDb();
+const boss = new PgBoss(getPostgresUrl());
+boss.on('error', (err) => console.error('[pg-boss]', err));
+await boss.start();
+await setupQueues(boss);
+await registerWorkers(boss, db);
+
+const port = Number(process.env.DATA_API_PORT);
+const server = port ? serveDataApi(db, port) : null;
+console.log(`worker up${server ? `, /data/* on :${port}` : ''}`);
+
+async function shutdown() {
+  server?.close();
+  await boss.stop();
+  await close();
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
