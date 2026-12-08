@@ -1,12 +1,16 @@
 import { createBucket } from '@broke-agent/contracts'
 import { BudgetTracker, usdcToMicro } from '@broke-agent/x402'
+import {
+  DEFAULT_WATCHED_SYMBOLS,
+  companyIdsForSymbols,
+  normalizeWatchedSymbols,
+} from '../data/companies'
 import type { BookState } from '../providers/bookTypes'
 
-/**
- * Placeholder book before wallet hydrate — empty prefs so Settings/header
- * never flash seeded defaults, then swap once /api/book/state resolves.
- */
-export function emptyBookState(userId: string): BookState {
+function baseBookState(
+  userId: string,
+  watchedSymbols: string[],
+): BookState {
   const bucket = createBucket({
     userId,
     name: 'Core book',
@@ -15,18 +19,24 @@ export function emptyBookState(userId: string): BookState {
     automation: 'copilot',
     usdcCap: 0n,
     periodDays: 30,
-    companyIds: [],
+    companyIds: companyIdsForSymbols(watchedSymbols),
   })
 
-  // createBucket falls back to demo tickers when companyIds is empty — clear them
-  bucket.allocations = []
+  if (watchedSymbols.length === 0) {
+    // createBucket falls back to demo tickers when companyIds is empty — clear them
+    bucket.allocations = []
+    bucket.permission = {
+      ...bucket.permission,
+      tokenPermissions: [],
+    }
+  }
+
   bucket.status = 'paused'
   bucket.permission = {
     ...bucket.permission,
     usdcCap: 0n,
     expires: new Date(0).toISOString(),
     hash: 'pending_onchain',
-    tokenPermissions: [],
   }
 
   const budget = new BudgetTracker(0n, 0n)
@@ -49,15 +59,31 @@ export function emptyBookState(userId: string): BookState {
     priorities: [],
     capSpendOffset: 0n,
     spendPermission: null,
-    watchedSymbols: [],
+    watchedSymbols,
     quotes: [],
     chartSeries: [],
     filings: [],
-    marketStatus: 'loading',
+    marketStatus: watchedSymbols.length ? 'loading' : 'idle',
     marketAsOf: null,
     marketError: null,
     lastSpendPayload: null,
   }
+}
+
+/**
+ * Placeholder before /api/book/state resolves — empty so Settings never flash
+ * wrong tickers, then swap to server data or defaultBookState.
+ */
+export function emptyBookState(userId: string): BookState {
+  return baseBookState(userId, [])
+}
+
+/** First-time wallet book — default listen set so live prices can load. */
+export function defaultBookState(userId: string): BookState {
+  return baseBookState(
+    userId,
+    normalizeWatchedSymbols([...DEFAULT_WATCHED_SYMBOLS]),
+  )
 }
 
 /** Build checklist from live book/wallet state — never hard-coded demo tasks. */

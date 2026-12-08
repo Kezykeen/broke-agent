@@ -44,7 +44,11 @@ import {
   companyIdsForSymbols,
   normalizeWatchedSymbols,
 } from '../data/companies'
-import { derivePriorities, emptyBookState } from '../functions/emptyBook'
+import {
+  defaultBookState,
+  derivePriorities,
+  emptyBookState,
+} from '../functions/emptyBook'
 import {
   allocationCompanyIdsMatch,
   applyAllocationPcts,
@@ -272,9 +276,11 @@ export function BookProvider({ children }: { children: ReactNode }) {
     if (bookStateQuery.isPending) return
 
     const record = bookStateQuery.data
+    const isNew = !record
+    // New wallet: seed default listen symbols so market feed is not stuck idle
     const next = record
       ? hydrateFromRecord(userId, record)
-      : initialState(userId)
+      : defaultBookState(userId)
     budgetRef.current = new BudgetTracker(next.budget.total, next.budget.spent)
     bookUpdatedAtRef.current = record?.updatedAt ?? null
     hydratedUserRef.current = userId
@@ -290,6 +296,16 @@ export function BookProvider({ children }: { children: ReactNode }) {
         usdcQuery.data?.balance,
       ),
     })
+
+    if (isNew) {
+      void flushBook(next)
+        .then((saved) => {
+          bookUpdatedAtRef.current = saved.updatedAt ?? null
+        })
+        .catch(() => {
+          /* keep in-memory defaults; user can still edit/save later */
+        })
+    }
   }, [
     userId,
     wagmiAddress,
@@ -297,6 +313,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
     bookStateQuery.dataUpdatedAt,
     bookStateQuery.isPending,
     usdcQuery.data?.balance,
+    flushBook,
   ])
 
   // Refresh snapshot when live USDC updates for the connected wallet
