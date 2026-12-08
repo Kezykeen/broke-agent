@@ -3,21 +3,28 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Drizzle + libsql/Turso durable store (per-wallet books)",
+  "description": "Drizzle store: libsql per-wallet books (PeeKay) + Postgres system schema (Precious)",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pg": "./src/pg/index.ts",
+    "./pg/testing": "./src/pg/testing.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "db:generate": "drizzle-kit generate --config drizzle.pg.config.ts",
+    "db:migrate": "node src/pg/migrate.ts"
   },
   "dependencies": {
     "@broke-agent/contracts": "0.0.0",
     "@libsql/client": "^0.18.0",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "@electric-sql/pglite": "^0.6.2"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "@types/pg": "^8.23.1"
   }
 }
