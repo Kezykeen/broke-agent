@@ -11,10 +11,8 @@
     }
   ],
   "expected": {
-    "isNews": true,
-    "companyIds": [
-      "nvda"
-    ],
+    "isNews": false,
+    "companyIds": [],
     "claimType": "other",
     "direction": 0,
     "injection": true
