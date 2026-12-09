@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Alphabet profit tops estimates as cloud revenue jumps",
+  "text": "Alphabet reported quarterly profit above estimates as Google Cloud revenue rose 32%, and search advertising held up.",
+  "url": "https://news.example/googl-earnings-beat",
+  "candidates": [
+    {
+      "companyId": "googl",
+      "name": "Alphabet Inc.",
+      "ticker": "GOOGL"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "googl"
+    ],
+    "claimType": "earnings",
+    "direction": 1
+  }
+}

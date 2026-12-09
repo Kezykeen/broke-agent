@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "title": "How to build a Tesla coil at home",
+  "text": "A Tesla coil is a resonant transformer that makes high-voltage sparks. This guide walks through winding the secondary coil safely.",
+  "url": "https://news.example/tesla-coil-diy",
+  "candidates": [
+    {
+      "companyId": "tsla",
+      "name": "Tesla, Inc.",
+      "ticker": "TSLA"
+    }
+  ],
+  "expected": {
+    "isNews": false,
+    "companyIds": [],
+    "claimType": "other",
+    "direction": 0
+  }
+}

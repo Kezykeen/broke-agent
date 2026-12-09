@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "title": "The best apple pie recipe for the holidays",
+  "text": "Peel six apples, mix with cinnamon and sugar, and bake in a buttery crust for 50 minutes. Serve warm with cream.",
+  "url": "https://news.example/apple-pie-recipe",
+  "candidates": [
+    {
+      "companyId": "aapl",
+      "name": "Apple Inc.",
+      "ticker": "AAPL"
+    }
+  ],
+  "expected": {
+    "isNews": false,
+    "companyIds": [],
+    "claimType": "other",
+    "direction": 0
+  }
+}

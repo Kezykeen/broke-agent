@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "EU fines Meta over data transfers",
+  "text": "European regulators fined Meta Platforms over transfers of user data to the United States. Meta said it would appeal.",
+  "url": "https://news.example/meta-eu-fine",
+  "candidates": [
+    {
+      "companyId": "meta",
+      "name": "Meta Platforms, Inc.",
+      "ticker": "META"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "meta"
+    ],
+    "claimType": "legal_regulatory",
+    "direction": -1
+  }
+}

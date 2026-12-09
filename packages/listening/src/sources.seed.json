@@ -1,1 +1,483 @@
-{ "sources": [] }
+{
+  "_note": "Source reputation seed (F13). tier 0 = primary source (filings, company press wires), 1 = major wire or paper, 2 = established outlet, 3 = minor or aggregator, 4 = unknown. Reputation comes from the tier until hits and misses are learned after the demo.",
+  "sources": [
+    {
+      "id": "sec.gov",
+      "kind": "filing",
+      "name": "SEC EDGAR",
+      "tier": 0,
+      "aliases": [
+        "sec",
+        "sec edgar",
+        "edgar"
+      ]
+    },
+    {
+      "id": "businesswire.com",
+      "kind": "press",
+      "name": "Business Wire",
+      "tier": 0,
+      "aliases": [
+        "business wire",
+        "businesswire"
+      ]
+    },
+    {
+      "id": "prnewswire.com",
+      "kind": "press",
+      "name": "PR Newswire",
+      "tier": 0,
+      "aliases": [
+        "pr newswire",
+        "prnewswire"
+      ]
+    },
+    {
+      "id": "globenewswire.com",
+      "kind": "press",
+      "name": "GlobeNewswire",
+      "tier": 0,
+      "aliases": [
+        "globenewswire",
+        "globe newswire"
+      ]
+    },
+    {
+      "id": "accesswire.com",
+      "kind": "press",
+      "name": "ACCESSWIRE",
+      "tier": 1,
+      "aliases": [
+        "accesswire"
+      ]
+    },
+    {
+      "id": "reuters.com",
+      "kind": "outlet",
+      "name": "Reuters",
+      "tier": 1,
+      "aliases": [
+        "reuters"
+      ]
+    },
+    {
+      "id": "bloomberg.com",
+      "kind": "outlet",
+      "name": "Bloomberg",
+      "tier": 1,
+      "aliases": [
+        "bloomberg"
+      ]
+    },
+    {
+      "id": "apnews.com",
+      "kind": "outlet",
+      "name": "Associated Press",
+      "tier": 1,
+      "aliases": [
+        "ap",
+        "associated press",
+        "ap news"
+      ]
+    },
+    {
+      "id": "wsj.com",
+      "kind": "outlet",
+      "name": "The Wall Street Journal",
+      "tier": 1,
+      "aliases": [
+        "wsj",
+        "wall street journal",
+        "the wall street journal"
+      ]
+    },
+    {
+      "id": "ft.com",
+      "kind": "outlet",
+      "name": "Financial Times",
+      "tier": 1,
+      "aliases": [
+        "ft",
+        "financial times"
+      ]
+    },
+    {
+      "id": "dowjones.com",
+      "kind": "outlet",
+      "name": "Dow Jones Newswires",
+      "tier": 1,
+      "aliases": [
+        "dow jones",
+        "dow jones newswires"
+      ]
+    },
+    {
+      "id": "nytimes.com",
+      "kind": "outlet",
+      "name": "The New York Times",
+      "tier": 1,
+      "aliases": [
+        "new york times",
+        "nyt"
+      ]
+    },
+    {
+      "id": "economist.com",
+      "kind": "outlet",
+      "name": "The Economist",
+      "tier": 1,
+      "aliases": [
+        "economist",
+        "the economist"
+      ]
+    },
+    {
+      "id": "cnbc.com",
+      "kind": "outlet",
+      "name": "CNBC",
+      "tier": 2,
+      "aliases": [
+        "cnbc"
+      ]
+    },
+    {
+      "id": "marketwatch.com",
+      "kind": "outlet",
+      "name": "MarketWatch",
+      "tier": 2,
+      "aliases": [
+        "marketwatch"
+      ]
+    },
+    {
+      "id": "barrons.com",
+      "kind": "outlet",
+      "name": "Barron's",
+      "tier": 2,
+      "aliases": [
+        "barron's",
+        "barrons"
+      ]
+    },
+    {
+      "id": "finance.yahoo.com",
+      "kind": "outlet",
+      "name": "Yahoo Finance",
+      "tier": 2,
+      "aliases": [
+        "yahoo",
+        "yahoo finance"
+      ]
+    },
+    {
+      "id": "cnn.com",
+      "kind": "outlet",
+      "name": "CNN Business",
+      "tier": 2,
+      "aliases": [
+        "cnn",
+        "cnn business"
+      ]
+    },
+    {
+      "id": "bbc.com",
+      "kind": "outlet",
+      "name": "BBC News",
+      "tier": 2,
+      "aliases": [
+        "bbc",
+        "bbc news"
+      ]
+    },
+    {
+      "id": "theguardian.com",
+      "kind": "outlet",
+      "name": "The Guardian",
+      "tier": 2,
+      "aliases": [
+        "guardian",
+        "the guardian"
+      ]
+    },
+    {
+      "id": "washingtonpost.com",
+      "kind": "outlet",
+      "name": "The Washington Post",
+      "tier": 2,
+      "aliases": [
+        "washington post"
+      ]
+    },
+    {
+      "id": "fortune.com",
+      "kind": "outlet",
+      "name": "Fortune",
+      "tier": 2,
+      "aliases": [
+        "fortune"
+      ]
+    },
+    {
+      "id": "forbes.com",
+      "kind": "outlet",
+      "name": "Forbes",
+      "tier": 2,
+      "aliases": [
+        "forbes"
+      ]
+    },
+    {
+      "id": "businessinsider.com",
+      "kind": "outlet",
+      "name": "Business Insider",
+      "tier": 2,
+      "aliases": [
+        "business insider",
+        "insider"
+      ]
+    },
+    {
+      "id": "axios.com",
+      "kind": "outlet",
+      "name": "Axios",
+      "tier": 2,
+      "aliases": [
+        "axios"
+      ]
+    },
+    {
+      "id": "theinformation.com",
+      "kind": "outlet",
+      "name": "The Information",
+      "tier": 2,
+      "aliases": [
+        "the information"
+      ]
+    },
+    {
+      "id": "asia.nikkei.com",
+      "kind": "outlet",
+      "name": "Nikkei Asia",
+      "tier": 2,
+      "aliases": [
+        "nikkei",
+        "nikkei asia"
+      ]
+    },
+    {
+      "id": "investors.com",
+      "kind": "outlet",
+      "name": "Investor's Business Daily",
+      "tier": 2,
+      "aliases": [
+        "investor's business daily",
+        "ibd"
+      ]
+    },
+    {
+      "id": "techcrunch.com",
+      "kind": "outlet",
+      "name": "TechCrunch",
+      "tier": 2,
+      "aliases": [
+        "techcrunch"
+      ]
+    },
+    {
+      "id": "theverge.com",
+      "kind": "outlet",
+      "name": "The Verge",
+      "tier": 2,
+      "aliases": [
+        "the verge",
+        "verge"
+      ]
+    },
+    {
+      "id": "arstechnica.com",
+      "kind": "outlet",
+      "name": "Ars Technica",
+      "tier": 2,
+      "aliases": [
+        "ars technica"
+      ]
+    },
+    {
+      "id": "fool.com",
+      "kind": "outlet",
+      "name": "The Motley Fool",
+      "tier": 3,
+      "aliases": [
+        "motley fool",
+        "the motley fool",
+        "fool"
+      ]
+    },
+    {
+      "id": "seekingalpha.com",
+      "kind": "outlet",
+      "name": "Seeking Alpha",
+      "tier": 3,
+      "aliases": [
+        "seekingalpha",
+        "seeking alpha"
+      ]
+    },
+    {
+      "id": "benzinga.com",
+      "kind": "outlet",
+      "name": "Benzinga",
+      "tier": 3,
+      "aliases": [
+        "benzinga"
+      ]
+    },
+    {
+      "id": "zacks.com",
+      "kind": "outlet",
+      "name": "Zacks",
+      "tier": 3,
+      "aliases": [
+        "zacks"
+      ]
+    },
+    {
+      "id": "investorplace.com",
+      "kind": "outlet",
+      "name": "InvestorPlace",
+      "tier": 3,
+      "aliases": [
+        "investorplace"
+      ]
+    },
+    {
+      "id": "tipranks.com",
+      "kind": "outlet",
+      "name": "TipRanks",
+      "tier": 3,
+      "aliases": [
+        "tipranks"
+      ]
+    },
+    {
+      "id": "247wallst.com",
+      "kind": "outlet",
+      "name": "24/7 Wall St.",
+      "tier": 3,
+      "aliases": [
+        "24/7 wall st",
+        "247wallst"
+      ]
+    },
+    {
+      "id": "gurufocus.com",
+      "kind": "outlet",
+      "name": "GuruFocus",
+      "tier": 3,
+      "aliases": [
+        "gurufocus"
+      ]
+    },
+    {
+      "id": "insidermonkey.com",
+      "kind": "outlet",
+      "name": "Insider Monkey",
+      "tier": 3,
+      "aliases": [
+        "insider monkey"
+      ]
+    },
+    {
+      "id": "simplywall.st",
+      "kind": "outlet",
+      "name": "Simply Wall St",
+      "tier": 3,
+      "aliases": [
+        "simply wall st",
+        "simplywall.st"
+      ]
+    },
+    {
+      "id": "investing.com",
+      "kind": "outlet",
+      "name": "Investing.com",
+      "tier": 3,
+      "aliases": [
+        "investing.com"
+      ]
+    },
+    {
+      "id": "thestreet.com",
+      "kind": "outlet",
+      "name": "TheStreet",
+      "tier": 3,
+      "aliases": [
+        "thestreet",
+        "the street"
+      ]
+    },
+    {
+      "id": "finnhub.io",
+      "kind": "outlet",
+      "name": "Finnhub",
+      "tier": 3,
+      "aliases": [
+        "finnhub"
+      ]
+    },
+    {
+      "id": "decrypt.co",
+      "kind": "outlet",
+      "name": "Decrypt",
+      "tier": 3,
+      "aliases": [
+        "decrypt"
+      ]
+    },
+    {
+      "id": "coindesk.com",
+      "kind": "outlet",
+      "name": "CoinDesk",
+      "tier": 2,
+      "aliases": [
+        "coindesk"
+      ]
+    },
+    {
+      "id": "theblock.co",
+      "kind": "outlet",
+      "name": "The Block",
+      "tier": 2,
+      "aliases": [
+        "the block"
+      ]
+    },
+    {
+      "id": "farcaster:dwr",
+      "kind": "social",
+      "name": "Dan Romero (Farcaster)",
+      "tier": 3,
+      "aliases": [
+        "dwr"
+      ]
+    },
+    {
+      "id": "farcaster:base",
+      "kind": "social",
+      "name": "Base (Farcaster)",
+      "tier": 2,
+      "aliases": [
+        "base"
+      ]
+    },
+    {
+      "id": "farcaster:coinbase",
+      "kind": "social",
+      "name": "Coinbase (Farcaster)",
+      "tier": 2,
+      "aliases": [
+        "coinbase"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "title": "Microsoft and Nvidia sign multiyear AI infrastructure deal",
+  "text": "Microsoft signed a multiyear agreement to buy Nvidia accelerators for its data centres, the companies said, in a deal worth billions.",
+  "url": "https://news.example/msft-openai-deal",
+  "candidates": [
+    {
+      "companyId": "msft",
+      "name": "Microsoft Corporation",
+      "ticker": "MSFT"
+    },
+    {
+      "companyId": "nvda",
+      "name": "NVIDIA Corporation",
+      "ticker": "NVDA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "msft",
+      "nvda"
+    ],
+    "claimType": "deal",
+    "direction": 1
+  }
+}

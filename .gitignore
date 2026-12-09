@@ -28,3 +28,8 @@ dist-ssr
 
 # Local durable data (libsql file DB + legacy JSON)
 /data/
+
+# Local secrets (copy .env.example to .env)
+.env
+.env.*
+!.env.example

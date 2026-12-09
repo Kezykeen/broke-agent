@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "US weighs new export limits on advanced AI chips to China, hitting Nvidia",
+  "text": "The administration is weighing new limits on exports of advanced AI chips, people familiar with the matter said, a move that would restrict Nvidia sales.",
+  "url": "https://news.example/nvda-export-limits",
+  "candidates": [
+    {
+      "companyId": "nvda",
+      "name": "NVIDIA Corporation",
+      "ticker": "NVDA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "nvda"
+    ],
+    "claimType": "legal_regulatory",
+    "direction": -1
+  }
+}

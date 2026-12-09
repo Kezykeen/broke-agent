@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Amazon agrees to buy robotics startup in $1.2 billion deal",
+  "text": "Amazon has agreed to acquire a warehouse robotics startup for $1.2 billion in cash, the companies said, as it pushes to automate fulfilment centres.",
+  "url": "https://news.example/amzn-acquisition",
+  "candidates": [
+    {
+      "companyId": "amzn",
+      "name": "Amazon.com, Inc.",
+      "ticker": "AMZN"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "amzn"
+    ],
+    "claimType": "deal",
+    "direction": 1
+  }
+}

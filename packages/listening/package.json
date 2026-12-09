@@ -10,9 +10,19 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@broke-agent/contracts": "0.0.0"
+    "@broke-agent/contracts": "0.0.0",
+    "@broke-agent/db": "0.0.0",
+    "@broke-agent/inference": "0.0.0",
+    "@broke-agent/research": "0.0.0",
+    "@mozilla/readability": "^0.6.0",
+    "drizzle-orm": "^0.45.4",
+    "linkedom": "^0.18.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

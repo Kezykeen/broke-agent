@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Apple CFO to step down at year end",
+  "text": "Apple said its chief financial officer will step down at the end of the year and be succeeded by the head of financial planning.",
+  "url": "https://news.example/aapl-cfo-departs",
+  "candidates": [
+    {
+      "companyId": "aapl",
+      "name": "Apple Inc.",
+      "ticker": "AAPL"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "aapl"
+    ],
+    "claimType": "leadership",
+    "direction": 0
+  }
+}
