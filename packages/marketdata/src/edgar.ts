@@ -1,4 +1,4 @@
-import type { FilingHit } from './types'
+import type { FilingHit } from './types.ts'
 
 function secUserAgent(): string {
   try {

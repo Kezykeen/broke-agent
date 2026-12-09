@@ -1,19 +1,12 @@
-import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAccount, useConnect, useDisconnect } from 'wagmi'
 import { Button } from '../ui/Button'
-import { useBook } from '../../providers/BookProvider'
 
 export function WalletConnectButton() {
   const { address, isConnected, isConnecting } = useAccount()
   const { connect, connectors, isPending } = useConnect()
   const { disconnect } = useDisconnect()
   const navigate = useNavigate()
-  const { setConnectedAddress } = useBook()
-
-  useEffect(() => {
-    setConnectedAddress(address)
-  }, [address, setConnectedAddress])
 
   if (isConnected && address) {
     return (

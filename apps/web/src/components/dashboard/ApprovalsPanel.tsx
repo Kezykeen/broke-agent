@@ -4,6 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
+import {
+  intentReason,
+  intentStatusDetail,
+  intentStatusLabel,
+} from '../../functions/intentCopy'
 import { useToast } from '../../providers/ToastProvider'
 
 function intentTone(state: string) {
@@ -56,11 +61,11 @@ export function ApprovalsPanel() {
         <Card className="border-warning/30 bg-warning-soft/30">
           <CardContent className="pt-5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-fg-warning">
-              Spend permission
+              Spend limit
             </p>
             <p className="mt-1 text-sm text-fg">
-              Bucket permission is locked or expired. Open Wallet to renew before settling
-              trades.
+              Your spend limit is locked or expired. Open Wallet to renew before
+              approving trades.
             </p>
           </CardContent>
         </Card>
@@ -74,7 +79,7 @@ export function ApprovalsPanel() {
         <CardContent>
           {actionable.length === 0 ? (
             <p className="text-sm text-fg-soft">
-              Book is clear. New suggest-route intents will land here.
+              Nothing waiting. New trade recommendations will show up here.
             </p>
           ) : (
             <ul className="space-y-3">
@@ -99,14 +104,14 @@ export function ApprovalsPanel() {
                           )}
                         </p>
                         <p className="mt-1 text-sm text-fg-soft">
-                          {intent.trace[0]?.replace(/^created:\s*/i, '')}
+                          {intentReason(intent)}
                         </p>
-                        <p className="mt-2 font-mono text-[11px] text-fg-disabled">
-                          {intent.trace.at(-1)}
+                        <p className="mt-2 text-[11px] text-fg-disabled">
+                          {intentStatusDetail(intent)}
                         </p>
                       </div>
                       <Badge tone={intentTone(intent.state)} className="normal-case tracking-normal">
-                        {intent.state}
+                        {intentStatusLabel(intent.state)}
                       </Badge>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -117,7 +122,7 @@ export function ApprovalsPanel() {
                             disabled={busy}
                             onClick={() => {
                               dismissPending(intent.key)
-                              toast.info('Intent dismissed from the queue', 'Dismissed')
+                              toast.info('Recommendation removed', 'Dismissed')
                             }}
                           >
                             Acknowledge
@@ -146,7 +151,7 @@ export function ApprovalsPanel() {
                             disabled={busy}
                             onClick={() => {
                               dismissPending(intent.key)
-                              toast.info('Intent dismissed from the queue', 'Dismissed')
+                              toast.info('Recommendation removed', 'Dismissed')
                             }}
                           >
                             Dismiss
@@ -165,7 +170,7 @@ export function ApprovalsPanel() {
       {inFlight.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>In flight</CardTitle>
+            <CardTitle>Working</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="divide-y divide-border">
@@ -180,12 +185,12 @@ export function ApprovalsPanel() {
                       <p className="font-mono text-sm text-fg">
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-fg-disabled">
-                        {intent.trace.at(-1)}
+                      <p className="mt-0.5 text-[11px] text-fg-disabled">
+                        {intentStatusDetail(intent)}
                       </p>
                     </div>
                     <Badge tone="brand" className="normal-case tracking-normal">
-                      {intent.state}
+                      {intentStatusLabel(intent.state)}
                     </Badge>
                   </li>
                 )
@@ -198,7 +203,7 @@ export function ApprovalsPanel() {
       {settled.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Recently settled</CardTitle>
+            <CardTitle>Recently completed</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="divide-y divide-border">
@@ -213,15 +218,15 @@ export function ApprovalsPanel() {
                       <p className="font-mono text-sm text-fg">
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-fg-disabled">
-                        {intent.trace.at(-1)}
+                      <p className="mt-0.5 text-[11px] text-fg-disabled">
+                        {intentStatusDetail(intent)}
                       </p>
                     </div>
                     <Badge
                       tone={intentTone(intent.state)}
                       className="normal-case tracking-normal"
                     >
-                      {intent.state}
+                      {intentStatusLabel(intent.state)}
                     </Badge>
                   </li>
                 )

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from 'wagmi'
 import { usdcToMicro } from '@broke-agent/x402'
+import { companyIdsForSymbols } from '../data/companies'
 import {
   bucketPermissionFromSpend,
   renewOnChainSpendPermission,
@@ -17,26 +18,29 @@ type ProviderLike = {
 async function getBaseProvider(
   connector: ReturnType<typeof useAccount>['connector'],
 ): Promise<ProviderLike> {
-  if (!connector) throw new Error('Connect Base Account first')
+  if (!connector) throw new Error('Connect your wallet first')
   const provider = (await connector.getProvider()) as ProviderLike | undefined
   if (!provider?.request) {
-    throw new Error('Base Account provider unavailable')
+    throw new Error('Wallet isn’t ready — try again')
   }
   return provider
 }
 
-export function useSpendPermissionActions(_bucketId: string) {
+export function useSpendPermissionActions(
+  _bucketId: string,
+  watchedSymbols: string[] = [],
+) {
   const { address, connector, chainId } = useAccount()
   const walletConfig = useWalletConfig()
   const qc = useQueryClient()
 
   const renew = useMutation({
     mutationFn: async (input: { usdcCapUsdc: number; periodDays: number }) => {
-      if (!address) throw new Error('Connect Base Account first')
+      if (!address) throw new Error('Connect your wallet first')
       const cfg = walletConfig.data
       if (!cfg?.spenderConfigured || !cfg.spender) {
         throw new Error(
-          'Spender not configured — set SPENDER_ADDRESS (or VITE_SPENDER_ADDRESS) for on-chain spend permissions',
+          'Spend limits aren’t available yet — try again later',
         )
       }
       const provider = await getBaseProvider(connector)
@@ -50,14 +54,18 @@ export function useSpendPermissionActions(_bucketId: string) {
         provider: provider as never,
       })) as StoredSpendPermission
 
+      const tokenPermissions = companyIdsForSymbols(watchedSymbols).map(
+        (id) => `trade:${id}`,
+      )
+
       return {
         permission,
-        bucketPermission: bucketPermissionFromSpend(permission, [
-          'trade:nvda',
-          'trade:aapl',
-          'trade:msft',
-          'trade:meta',
-        ]),
+        bucketPermission: bucketPermissionFromSpend(
+          permission,
+          tokenPermissions.length
+            ? tokenPermissions
+            : ['trade:nvda', 'trade:aapl', 'trade:msft', 'trade:meta'],
+        ),
       }
     },
     onSuccess: () => {
@@ -67,7 +75,7 @@ export function useSpendPermissionActions(_bucketId: string) {
 
   const revoke = useMutation({
     mutationFn: async (permission: StoredSpendPermission) => {
-      if (!address) throw new Error('Connect Base Account first')
+      if (!address) throw new Error('Connect your wallet first')
       const provider = await getBaseProvider(connector)
       return revokeOnChainSpendPermission({
         permission: permission as never,

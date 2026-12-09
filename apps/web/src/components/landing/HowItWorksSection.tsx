@@ -53,7 +53,7 @@ export function HowItWorksSection() {
                   Decide, then trade on Base
                 </p>
                 <p className="mt-1 text-sm text-fg-soft">
-                  Rules first. If a trade clears your limits, it can settle — and you can see why.
+                  Rules first. If a trade clears your limits, it can go through — and you can see why.
                 </p>
               </div>
               <LiveDot label="Spend path ready" />

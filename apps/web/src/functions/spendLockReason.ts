@@ -2,11 +2,11 @@ import type { Bucket, WalletSnapshot } from '@broke-agent/contracts'
 
 export type SpendLockReason = {
   locked: boolean
-  label: 'Spend armed' | 'Spend locked'
+  label: 'Spend ready' | 'Spend locked'
   detail: string
 }
 
-/** Why spend is armed or locked — label stays short; detail goes in a tooltip. */
+/** Why spend is ready or locked — label stays short; detail goes in a tooltip. */
 export function spendLockReason(
   bucket: Bucket,
   snapshot: WalletSnapshot,
@@ -15,8 +15,8 @@ export function spendLockReason(
   if (snapshot.authorized) {
     return {
       locked: false,
-      label: 'Spend armed',
-      detail: `${Number(snapshot.allowanceLeft) / 1e6} USDC remaining on the period cap`,
+      label: 'Spend ready',
+      detail: `${Number(snapshot.allowanceLeft) / 1e6} USDC left this period`,
     }
   }
 
@@ -24,7 +24,7 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: 'Bucket is paused — resume it to allow agent spends',
+      detail: 'Spending is paused — renew your limit to allow trades again',
     }
   }
 
@@ -32,7 +32,7 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: 'Bucket is closed',
+      detail: 'This plan is closed',
     }
   }
 
@@ -41,7 +41,7 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: 'Spend permission window expired — renew to continue',
+      detail: 'Your spend limit expired — renew to continue',
     }
   }
 
@@ -49,13 +49,13 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: `Period cap of ${Number(bucket.permission.usdcCap) / 1e6} USDC is used up — renew for a fresh period`,
+      detail: `Your ${Number(bucket.permission.usdcCap) / 1e6} USDC period cap is used up — renew for a fresh period`,
     }
   }
 
   return {
     locked: true,
     label: 'Spend locked',
-    detail: 'Spend permission is not authorized',
+    detail: 'Spend limit is not active — renew in Wallet',
   }
 }

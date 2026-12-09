@@ -1,4 +1,4 @@
-import type { WalletConfigResponse } from '@broke-agent/server'
+import type { WalletConfigResponse } from '@broke-agent/server/types'
 import { apiFetch } from './apiClient'
 
 export function fetchWalletConfig() {

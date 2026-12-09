@@ -1,16 +1,23 @@
-export { handleAppApi } from './http'
-export { handleWalletApi } from './wallet'
-export { handleX402Api } from './x402'
-export type { BookRecord } from './bookStore'
+/**
+ * Browser-safe + shared surface. Heavy HTTP/DB handlers live in `./http`
+ * so Vite client code never pulls Node (`@broke-agent/db`) via this barrel.
+ */
+export {
+  buildAuthMessage,
+  requireWalletAuth,
+  AUTH_TTL_SEC,
+} from './walletAuth.ts'
 export {
   cdpConfigured,
   paymasterUrl,
   appChainId,
   appNetwork,
   spenderAddress,
+  treasuryAddress,
   usdcAddress,
+  rpcUrl,
   x402AllowBudgetSettlement,
-} from './config'
+} from './config.ts'
 export type {
   ApiResult,
   WalletConfigResponse,
@@ -18,4 +25,4 @@ export type {
   X402PayRequest,
   X402PayResponse,
   X402StatusResponse,
-} from './types'
+} from './types.ts'

@@ -8,7 +8,6 @@ import {
   PlaceholderPanel,
   SettingsPanel,
   Sidebar,
-  SpendPanel,
   TradesPanel,
   WalletConnectButton,
   WalletPanel,
@@ -16,7 +15,9 @@ import {
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useBook } from '../providers/BookProvider'
+import { useWalletConfig } from '../hooks/useWalletConfig'
 import {
   analyticsChildren,
   appPath,
@@ -24,7 +25,7 @@ import {
   navMain,
   type AppSection,
 } from '../data/dashboardNav'
-import { formatUsdc } from '../functions/formatMicroUsdc'
+import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
 import { cn } from '../lib/cn'
 
@@ -33,7 +34,10 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [analyticsOpen, setAnalyticsOpen] = useState(true)
-  const { bucket, budget, snapshot, marketStatus, refreshMarket } = useBook()
+  const { bucket, snapshot, marketStatus, refreshMarket, bookHydrating } =
+    useBook()
+  const walletConfig = useWalletConfig()
+  const networkLabel = formatNetworkLabel(walletConfig.data?.network)
 
   const section: AppSection | null = !sectionParam
     ? null
@@ -106,16 +110,6 @@ export function DashboardPage() {
             active={active}
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
-            budgetLeft={formatUsdc(budget.remaining)}
-            budgetTotal={formatUsdc(budget.total)}
-            budgetPct={
-              budget.total > 0n
-                ? Math.min(
-                    100,
-                    Number((budget.remaining * 1000n) / budget.total) / 10,
-                  )
-                : 0
-            }
             riskLabel={bucket.risk}
           />
         </aside>
@@ -144,16 +138,6 @@ export function DashboardPage() {
                 analyticsOpen={analyticsOpen}
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
-                budgetLeft={formatUsdc(budget.remaining)}
-                budgetTotal={formatUsdc(budget.total)}
-                budgetPct={
-                  budget.total > 0n
-                    ? Math.min(
-                        100,
-                        Number((budget.remaining * 1000n) / budget.total) / 10,
-                      )
-                    : 0
-                }
                 riskLabel={bucket.risk}
               />
             </aside>
@@ -174,29 +158,34 @@ export function DashboardPage() {
             </Button>
             <div className="min-w-0 flex-1">
               <p className="truncate font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                App · Base Sepolia · {bucket.automation}
+                App · {networkLabel} · {bucket.automation}
               </p>
             </div>
-            <Badge
-              tone={
-                marketStatus === 'live'
-                  ? 'success'
+            {bookHydrating || marketStatus === 'loading' ? (
+              <Skeleton
+                className="hidden h-[22px] w-[5.75rem] sm:block"
+                aria-label="Loading live prices"
+              />
+            ) : (
+              <Badge
+                tone={
+                  marketStatus === 'live'
+                    ? 'success'
+                    : marketStatus === 'error'
+                      ? 'danger'
+                      : 'warning'
+                }
+                className="hidden cursor-pointer sm:inline-flex"
+                onClick={() => void refreshMarket()}
+                title="Refresh live prices"
+              >
+                {marketStatus === 'live'
+                  ? 'Live prices'
                   : marketStatus === 'error'
-                    ? 'danger'
-                    : 'warning'
-              }
-              className="hidden cursor-pointer sm:inline-flex"
-              onClick={() => void refreshMarket()}
-              title="Refresh Yahoo / SEC feed"
-            >
-              {marketStatus === 'live'
-                ? 'Yahoo live'
-                : marketStatus === 'loading'
-                  ? 'Feed…'
-                  : marketStatus === 'error'
-                    ? 'Feed error'
-                    : 'Feed idle'}
-            </Badge>
+                    ? 'Prices unavailable'
+                    : 'Prices idle'}
+              </Badge>
+            )}
             <SpendStatusBadge spend={spend} className="hidden sm:inline-flex" />
             <WalletConnectButton />
           </header>
@@ -231,14 +220,17 @@ export function DashboardPage() {
               )}
               {active === 'approvals' && <ApprovalsPanel />}
               {active === 'wallet' && <WalletPanel />}
-              {active === 'spend' && <SpendPanel />}
               {active === 'signals' && <IdeasPanel />}
               {active === 'execution' && <TradesPanel />}
               {active === 'settings' && <SettingsPanel />}
               {(active === 'research' || active === 'listening') && (
                 <PlaceholderPanel
                   title={title}
-                  note="Owned by Precious / Alex — PeeKay only consumes their scores and clusters."
+                  note={
+                    active === 'research'
+                      ? 'Research scores will show up here when they are ready.'
+                      : 'News signals will show up here when they are ready.'
+                  }
                 />
               )}
             </div>

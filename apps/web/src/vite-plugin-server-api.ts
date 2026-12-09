@@ -47,6 +47,7 @@ function apiMiddleware(): Connect.NextHandleFunction {
           parsed.pathname.replace(/\/+$/, '') || parsed.pathname,
           parsed.searchParams,
           bodyText,
+          req.headers as Record<string, string | string[] | undefined>,
         )
         if (res.writableEnded) return
         res.statusCode = result.status

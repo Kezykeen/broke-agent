@@ -14,8 +14,7 @@ export function PlaceholderPanel({
       </CardHeader>
       <CardContent>
         <p className="text-sm text-fg-soft">
-          {note ??
-            'This view is ready for live feeds. Head back to Overview for the full snapshot.'}
+          {note ?? 'Nothing here yet. Head back to Overview for your full snapshot.'}
         </p>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {[1, 2, 3].map((n) => (

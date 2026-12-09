@@ -1,10 +1,9 @@
-import { LayoutDashboard, Radio, Receipt, Settings, Wallet } from 'lucide-react'
+import { LayoutDashboard, Radio, Settings, Wallet } from 'lucide-react'
 
 export const APP_SECTIONS = [
   'overview',
   'approvals',
   'wallet',
-  'spend',
   'settings',
   'signals',
   'execution',
@@ -26,7 +25,6 @@ export const navMain = [
   { id: 'overview' as const, label: 'Overview', icon: LayoutDashboard },
   { id: 'approvals' as const, label: 'Approvals', icon: Radio },
   { id: 'wallet' as const, label: 'Wallet', icon: Wallet },
-  { id: 'spend' as const, label: 'Data spend', icon: Receipt },
   { id: 'settings' as const, label: 'Settings', icon: Settings },
 ]
 

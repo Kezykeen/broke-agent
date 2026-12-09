@@ -42,21 +42,20 @@ export function normalizeSymbol(raw: string): string | null {
   return symbol
 }
 
+/** Normalize + dedupe + cap. Empty input stays empty (no silent defaults). */
 export function normalizeWatchedSymbols(
   symbols: readonly string[] | null | undefined,
 ): string[] {
   const out: string[] = []
   const seen = new Set<string>()
-  const source =
-    symbols && symbols.length > 0 ? symbols : DEFAULT_WATCHED_SYMBOLS
-  for (const raw of source) {
+  for (const raw of symbols ?? []) {
     const symbol = normalizeSymbol(String(raw))
     if (!symbol || seen.has(symbol)) continue
     seen.add(symbol)
     out.push(symbol)
     if (out.length >= MAX_WATCHED_SYMBOLS) break
   }
-  return out.length > 0 ? out : [...DEFAULT_WATCHED_SYMBOLS]
+  return out
 }
 
 /** Map Yahoo tickers → book company ids. */

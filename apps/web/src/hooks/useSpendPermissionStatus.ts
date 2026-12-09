@@ -19,7 +19,7 @@ export function useSpendPermissionStatus(
     ),
     enabled: Boolean(isConnected && address && stored),
     queryFn: async () => {
-      if (!stored) throw new Error('no stored spend permission')
+      if (!stored) throw new Error('No spend limit on file')
       const status = await readSpendPermissionStatus(stored)
       return { permission: stored, status }
     },

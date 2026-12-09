@@ -19,8 +19,17 @@ export default defineConfig({
         rootDir,
         '../../packages/marketdata/src/http.ts',
       ),
-      '@broke-agent/server': path.resolve(rootDir, '../../packages/server/src/index.ts'),
+      // Prefer leaf entries — barrel `@broke-agent/server` pulls Node db into the browser.
+      '@broke-agent/server/auth': path.resolve(
+        rootDir,
+        '../../packages/server/src/walletAuth.ts',
+      ),
+      '@broke-agent/server/types': path.resolve(
+        rootDir,
+        '../../packages/server/src/types.ts',
+      ),
       '@broke-agent/server/http': path.resolve(rootDir, '../../packages/server/src/http.ts'),
+      '@broke-agent/server': path.resolve(rootDir, '../../packages/server/src/index.ts'),
       '@broke-agent/db': path.resolve(rootDir, '../../packages/db/src/index.ts'),
     },
     dedupe: ['react', 'react-dom'],

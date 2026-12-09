@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeBookRecord, type BookRecord } from './books'
+import { writeBookRecord, type BookRecord } from './books.ts'
 
 let migratedLegacy = false
 
@@ -40,7 +40,7 @@ export async function migrateLegacyBookFiles(): Promise<void> {
         return v
       }) as BookRecord
       if (!parsed?.userId || !parsed.bucket || !parsed.budget) continue
-      const { readBookRecord } = await import('./books')
+      const { readBookRecord } = await import('./books.ts')
       const existing = await readBookRecord(parsed.userId)
       if (existing) continue
       await writeBookRecord(parsed.userId, {
