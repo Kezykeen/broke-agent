@@ -32,11 +32,16 @@ function opensSentence(text: string, start: number): boolean {
   return SENTENCE_START.test(text.slice(0, start));
 }
 
-interface Needle { companyId: string; text: string; guardLeft: boolean; guardRight: boolean; ambiguous: boolean }
+interface Needle { companyId: string; text: string; guardLeft: boolean; guardRight: boolean; ambiguous: boolean; capitalOnly: boolean }
 
 export interface MatcherOptions {
   /** Aliases (or tickers) that are also everyday words, per company id. */
   ambiguous?: Record<string, string[]>;
+  /**
+   * Aliases that count only when not written all in lowercase, but may open a sentence
+   * (company names that are everyday words, such as Apple: headlines start with them).
+   */
+  capitalOnly?: Record<string, string[]>;
 }
 
 export function aliasesOf(c: Company): string[] {
@@ -48,6 +53,7 @@ function buildNeedles(companies: Company[], opts: MatcherOptions): Needle[] {
   const seen = new Set<string>();
   for (const c of companies) {
     const ambiguous = new Set((opts.ambiguous?.[c.id] ?? []).map((a) => fold(a.trim())));
+    const capitalOnly = new Set((opts.capitalOnly?.[c.id] ?? []).map((a) => fold(a.trim())));
     for (const raw of aliasesOf(c)) {
       const text = fold(raw.trim());
       const key = `${c.id}\u0000${text}`;
@@ -56,7 +62,7 @@ function buildNeedles(companies: Company[], opts: MatcherOptions): Needle[] {
       needles.push({
         companyId: c.id, text,
         guardLeft: isWordChar(text[0]), guardRight: isWordChar(text[text.length - 1]),
-        ambiguous: ambiguous.has(text),
+        ambiguous: ambiguous.has(text), capitalOnly: capitalOnly.has(text),
       });
     }
   }
@@ -94,6 +100,10 @@ export function buildMatcher(companies: Company[], opts: MatcherOptions = {}): (
         const end = start + n.text.length;
         if (n.guardLeft && start > 0 && isWordChar(hay[start - 1])) continue;
         if (n.guardRight && end < hay.length && isWordChar(hay[end])) continue;
+        if (n.capitalOnly && !n.ambiguous) {
+          const original = text.slice(start, end);
+          if (original === original.toLowerCase()) continue;
+        }
         if (n.ambiguous) {
           const original = text.slice(start, end);
           if (original === original.toLowerCase()) continue;

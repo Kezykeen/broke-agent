@@ -12,3 +12,4 @@ export { PRICE_MOVE_PCT, priceWatch, slotOf } from './watch.ts';
 export { handleDataApi, type DataApiResult, type Paywall } from './dataApi.ts';
 export { backtest, type BacktestResult } from './backtest.ts';
 export { BudgetExhausted, spendCall } from './sources/alphaVantage.ts';
+export { cikForTicker, recentFilings, type Filing } from './sources/edgar.ts';
