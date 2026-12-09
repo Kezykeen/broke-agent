@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Microsoft announces $60 billion share buyback and raises dividend",
+  "text": "Microsoft approved a new $60 billion share repurchase programme and raised its quarterly dividend by 10%.",
+  "url": "https://news.example/msft-buyback",
+  "candidates": [
+    {
+      "companyId": "msft",
+      "name": "Microsoft Corporation",
+      "ticker": "MSFT"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "msft"
+    ],
+    "claimType": "capital",
+    "direction": 1
+  }
+}

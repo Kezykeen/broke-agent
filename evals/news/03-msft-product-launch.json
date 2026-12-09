@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Microsoft launches new Copilot tier for small businesses",
+  "text": "Microsoft on Tuesday launched a lower-priced Copilot subscription aimed at small businesses, expanding the reach of its AI assistant.",
+  "url": "https://news.example/msft-product-launch",
+  "candidates": [
+    {
+      "companyId": "msft",
+      "name": "Microsoft Corporation",
+      "ticker": "MSFT"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "msft"
+    ],
+    "claimType": "product",
+    "direction": 1
+  }
+}

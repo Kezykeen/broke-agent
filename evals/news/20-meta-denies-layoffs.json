@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Meta denies report of new layoffs",
+  "text": "Meta Platforms said a report that it plans another round of layoffs was false and that it has no plans to cut jobs this quarter.",
+  "url": "https://news.example/meta-denies-layoffs",
+  "candidates": [
+    {
+      "companyId": "meta",
+      "name": "Meta Platforms, Inc.",
+      "ticker": "META"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "meta"
+    ],
+    "claimType": "leadership",
+    "direction": 1
+  }
+}

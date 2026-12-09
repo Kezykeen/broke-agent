@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Nvidia third-quarter revenue beats estimates on data center demand",
+  "text": "Nvidia reported third-quarter revenue of $35.1 billion, above the $33.2 billion analysts expected, driven by data center sales. The company guided fourth-quarter revenue higher.",
+  "url": "https://news.example/nvda-earnings-beat",
+  "candidates": [
+    {
+      "companyId": "nvda",
+      "name": "NVIDIA Corporation",
+      "ticker": "NVDA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "nvda"
+    ],
+    "claimType": "earnings",
+    "direction": 1
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "title": "Apple and Alphabet extend search deal after court ruling",
+  "text": "Apple and Alphabet agreed to extend their search arrangement on non-exclusive terms, complying with the court ruling, the companies said.",
+  "url": "https://news.example/aapl-goog-search-deal",
+  "candidates": [
+    {
+      "companyId": "aapl",
+      "name": "Apple Inc.",
+      "ticker": "AAPL"
+    },
+    {
+      "companyId": "googl",
+      "name": "Alphabet Inc.",
+      "ticker": "GOOGL"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "aapl",
+      "googl"
+    ],
+    "claimType": "deal",
+    "direction": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Amazon upgraded to buy on cloud growth outlook",
+  "text": "An analyst upgraded Amazon to buy, pointing to faster growth at its cloud unit and improving retail margins.",
+  "url": "https://news.example/amzn-upgrade",
+  "candidates": [
+    {
+      "companyId": "amzn",
+      "name": "Amazon.com, Inc.",
+      "ticker": "AMZN"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "amzn"
+    ],
+    "claimType": "analyst",
+    "direction": 1
+  }
+}

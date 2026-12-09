@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Tesla recalls 120,000 vehicles over seat belt warning fault",
+  "text": "Tesla is recalling about 120,000 vehicles because a software fault can stop the seat belt warning from sounding, the regulator said.",
+  "url": "https://news.example/tsla-recall",
+  "candidates": [
+    {
+      "companyId": "tsla",
+      "name": "Tesla, Inc.",
+      "ticker": "TSLA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "tsla"
+    ],
+    "claimType": "product",
+    "direction": -1
+  }
+}

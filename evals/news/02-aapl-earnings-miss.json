@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Apple iPhone sales fall short of forecasts as China demand slows",
+  "text": "Apple said iPhone revenue fell 6% in the quarter, missing analyst estimates, as sales in China declined. Shares fell in after-hours trading.",
+  "url": "https://news.example/aapl-earnings-miss",
+  "candidates": [
+    {
+      "companyId": "aapl",
+      "name": "Apple Inc.",
+      "ticker": "AAPL"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "aapl"
+    ],
+    "claimType": "earnings",
+    "direction": -1
+  }
+}

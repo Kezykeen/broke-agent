@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Analyst downgrades Tesla to sell, citing margin pressure",
+  "text": "A Wall Street analyst downgraded Tesla to sell from hold and cut the price target, saying price cuts will keep squeezing margins.",
+  "url": "https://news.example/tsla-downgrade",
+  "candidates": [
+    {
+      "companyId": "tsla",
+      "name": "Tesla, Inc.",
+      "ticker": "TSLA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "tsla"
+    ],
+    "claimType": "analyst",
+    "direction": -1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "title": "Amazon rainforest deforestation falls for second year",
+  "text": "Deforestation in the Amazon rainforest fell for the second year in a row, satellite data showed, as enforcement increased.",
+  "url": "https://news.example/amazon-rainforest",
+  "candidates": [
+    {
+      "companyId": "amzn",
+      "name": "Amazon.com, Inc.",
+      "ticker": "AMZN"
+    }
+  ],
+  "expected": {
+    "isNews": false,
+    "companyIds": [],
+    "claimType": "other",
+    "direction": 0
+  }
+}

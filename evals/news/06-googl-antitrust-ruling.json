@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Judge rules Alphabet must change search default deals",
+  "text": "A federal judge ruled that Alphabet must end exclusive default search agreements, a setback for the company in the long-running antitrust case.",
+  "url": "https://news.example/googl-antitrust-ruling",
+  "candidates": [
+    {
+      "companyId": "googl",
+      "name": "Alphabet Inc.",
+      "ticker": "GOOGL"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "googl"
+    ],
+    "claimType": "legal_regulatory",
+    "direction": -1
+  }
+}

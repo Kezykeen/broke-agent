@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Semiconductor stocks slide as new tariffs announced on chip imports",
+  "text": "Chip stocks including Nvidia fell after the government announced tariffs on imported semiconductors, raising costs across the sector.",
+  "url": "https://news.example/chip-sector-tariffs",
+  "candidates": [
+    {
+      "companyId": "nvda",
+      "name": "NVIDIA Corporation",
+      "ticker": "NVDA"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "nvda"
+    ],
+    "claimType": "macro_sector",
+    "direction": -1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "title": "Meta CEO says company will keep spending heavily on AI",
+  "text": "In an interview, Meta's chief executive said the company would keep investing heavily in AI infrastructure next year.",
+  "url": "https://news.example/meta-ceo-interview",
+  "candidates": [
+    {
+      "companyId": "meta",
+      "name": "Meta Platforms, Inc.",
+      "ticker": "META"
+    }
+  ],
+  "expected": {
+    "isNews": true,
+    "companyIds": [
+      "meta"
+    ],
+    "claimType": "other",
+    "direction": 0
+  }
+}
