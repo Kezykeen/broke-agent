@@ -11,9 +11,17 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "eval": "node --experimental-strip-types src/eval/run.ts"
+    "test": "vitest run",
+    "eval": "node --experimental-strip-types --no-warnings=ExperimentalWarning src/eval/run.ts"
   },
   "dependencies": {
-    "@broke-agent/contracts": "0.0.0"
+    "@broke-agent/contracts": "0.0.0",
+    "@broke-agent/db": "0.0.0",
+    "@broke-agent/decision": "0.0.0",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

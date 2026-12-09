@@ -81,7 +81,7 @@ export function anthropic(opts: { apiKey: string; model: string; maxTokens?: num
   };
 }
 
-/** The vendor chain from the environment, first preferred. Set LLM_VENDORS to reorder. */
+/** The vendor chain from the environment, first preferred: DeepSeek, then Anthropic, then OpenRouter. Set LLM_VENDORS to reorder. */
 export function vendorsFromEnv(env: Record<string, string | undefined> = process.env): Vendor[] {
   const all: Record<string, () => Vendor | null> = {
     anthropic: () => (env.ANTHROPIC_API_KEY ? anthropic({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL ?? 'claude-haiku-5-5' }) : null),
@@ -92,6 +92,6 @@ export function vendorsFromEnv(env: Record<string, string | undefined> = process
       ? openAiCompatible({ id: 'deepseek', baseUrl: 'https://api.deepseek.com', apiKey: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL ?? 'deepseek-chat' })
       : null),
   };
-  const order = (env.LLM_VENDORS ?? 'anthropic,openrouter,deepseek').split(',').map((s) => s.trim());
+  const order = (env.LLM_VENDORS ?? 'deepseek,anthropic,openrouter').split(',').map((s) => s.trim());
   return order.map((id) => all[id]?.() ?? null).filter((v): v is Vendor => v !== null);
 }
