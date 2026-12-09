@@ -12,18 +12,19 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "worker": "node src/main.ts",
-    "cli": "node src/cli.ts"
+    "worker": "node --experimental-strip-types --no-warnings=ExperimentalWarning src/main.ts",
+    "cli": "node --experimental-strip-types --no-warnings=ExperimentalWarning src/cli.ts"
   },
   "dependencies": {
     "@broke-agent/contracts": "0.0.0",
     "@broke-agent/db": "0.0.0",
     "@broke-agent/decision": "0.0.0",
+    "@broke-agent/executor": "0.0.0",
+    "@broke-agent/inference": "0.0.0",
+    "@broke-agent/listening": "0.0.0",
     "@broke-agent/research": "0.0.0",
     "drizzle-orm": "^0.45.4",
-    "pg-boss": "^12.41.0",
-    "@broke-agent/executor": "0.0.0",
-    "@broke-agent/listening": "0.0.0"
+    "pg-boss": "^12.41.0"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

@@ -4,3 +4,4 @@ export { runDecisions, markToQuote, spentAgainstCap, NEWS_MAX_AGE_HOURS, type De
 export { defaultWalletState, enqueueDecisions, registerWorkers, setupQueues } from './workers.ts';
 export { alreadyDone, withRun } from './runs.ts';
 export { serveDataApi } from './dataServer.ts';
+export { enqueueEvent, listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';

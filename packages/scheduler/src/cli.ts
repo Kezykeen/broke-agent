@@ -16,6 +16,13 @@
 //   backtest <SYMBOL> <from> <to> [budgetUsd]               research-only replay vs DCA (F11)
 //   data <prices|fundamentals> <SYMBOL>                     what /data/* would return (F14)
 //   show <table> [limit]              print rows from a table
+//
+// Alex's listening commands (need DEEPSEEK_API_KEY for analyse; FINNHUB_API_KEY, NEYNAR_API_KEY optional):
+//   collect                           one news.collect pass: feeds to raw_items, prints triggers
+//   analyse <companyId>               one event-style analysis run for a stock: clusters and news scores
+//   news-run                          collect, then analyse every tradable stock (news.run without pg-boss)
+//   news <companyId>                  the latest news score and clusters, as PeeKay's decision log reads them
+//   explain <companyId>               explain_decision on the stock's latest decision trace
 import { desc, sql } from 'drizzle-orm';
 import * as schema from '@broke-agent/db/pg';
 import { openSystemDb } from '@broke-agent/db/pg';
@@ -24,7 +31,9 @@ import {
   handleDataApi, priceWatch, updatePrices,
 } from '@broke-agent/research';
 import type { ClaimType } from '@broke-agent/contracts';
+import { analyse, createNewsReadApi, handleCollect, handleNewsRun } from '@broke-agent/listening';
 import { runDecisions } from './decisionsRun.ts';
+import { listeningDeps } from './listeningWorkers.ts';
 import { defaultWalletState } from './workers.ts';
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -66,7 +75,18 @@ try {
     }
     case 'decisions': {
       const now = new Date();
-      print(await runDecisions(db, { runId: `cli@${now.toISOString()}`, asOf: now, companyId: args[0] }, { walletState: defaultWalletState }));
+      print(await runDecisions(db, { runId: `cli@${now.toISOString()}`, asOf: now, companyId: args[0] }, { walletState: defaultWalletState, infer: listeningDeps(db).infer }));
+      break;
+    }
+    case 'collect': print(await handleCollect(db, listeningDeps(db), `cli-collect@${new Date().toISOString()}`)); break;
+    case 'analyse': print(await analyse(db, listeningDeps(db), args[0], `cli-analyse:${args[0]}@${new Date().toISOString()}`)); break;
+    case 'news-run': print(await handleNewsRun(db, listeningDeps(db), `cli-news@${new Date().toISOString()}`)); break;
+    case 'news': print(await createNewsReadApi(db).latestNewsForStock(args[0])); break;
+    case 'explain': {
+      const [score] = await db.select().from(schema.stockScores).where(sql`${schema.stockScores.companyId} = ${args[0]}`).orderBy(desc(schema.stockScores.asOf)).limit(1);
+      if (!score) throw new Error(`no stock_scores row for ${args[0]}; run decisions first`);
+      const trace = (score.trace as { detail: string }[]).map((t) => t.detail);
+      print(await listeningDeps(db).infer('explain_decision', { trace, action: score.action, companyId: args[0] }, { runId: 'cli-explain', caller: 'app' }));
       break;
     }
     case 'backtest': print(await backtest(db, { symbol: args[0], from: args[1], to: args[2], budgetUsd: Number(args[3] ?? 1000) })); break;
@@ -80,7 +100,7 @@ try {
       break;
     }
     default:
-      console.log('usage: cli <universe|backfill|prices|research|watch|quote|check|demo-bucket|decisions|backtest|data|show> [args]  (see src/cli.ts)');
+      console.log('usage: cli <universe|backfill|prices|research|watch|quote|check|demo-bucket|decisions|backtest|data|show|collect|analyse|news-run|news|explain> [args]  (see src/cli.ts)');
   }
 } finally {
   await close();

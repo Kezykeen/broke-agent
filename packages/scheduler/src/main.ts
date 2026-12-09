@@ -1,5 +1,5 @@
 // The worker process: applies migrations, starts pg-boss, creates every queue
-// and schedule, and works Precious's queues. Optionally serves /data/*.
+// and schedule, and works Precious's and Alex's queues. Optionally serves /data/*.
 //
 //   POSTGRES_URL=postgres://... DATA_API_PORT=8787 yarn workspace @broke-agent/scheduler worker
 //
@@ -8,6 +8,7 @@
 import { PgBoss } from 'pg-boss';
 import { getPostgresUrl, openSystemDb } from '@broke-agent/db/pg';
 import { serveDataApi } from './dataServer.ts';
+import { listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
 import { registerWorkers, setupQueues } from './workers.ts';
 
 const { db, close } = await openSystemDb();
@@ -15,7 +16,9 @@ const boss = new PgBoss(getPostgresUrl());
 boss.on('error', (err) => console.error('[pg-boss]', err));
 await boss.start();
 await setupQueues(boss);
-await registerWorkers(boss, db);
+const deps = listeningDeps(db);
+await registerWorkers(boss, db, { infer: deps.infer });   // decisions.run gets real explain_decision reasons
+await registerListeningWorkers(boss, db, deps);           // Alex: news.collect, news.run, news.event
 
 const port = Number(process.env.DATA_API_PORT);
 const server = port ? serveDataApi(db, port) : null;
