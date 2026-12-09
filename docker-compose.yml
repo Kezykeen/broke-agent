@@ -1,0 +1,27 @@
+# Local Postgres for the system tables (packages/db/src/pg), with pgvector.
+#   docker compose up -d db
+#   POSTGRES_URL=postgres://broke:broke@localhost:5434/broke_agent
+# Port 5434, so it does not clash with a Postgres already installed on 5432 or 5433.
+# Migrations run on first open (openSystemDb) or with `yarn workspace @broke-agent/db db:migrate`;
+# migration 0001 runs CREATE EXTENSION vector.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: broke-agent-db
+    environment:
+      POSTGRES_USER: broke
+      POSTGRES_PASSWORD: broke
+      POSTGRES_DB: broke_agent
+    ports:
+      - "5434:5432"
+    volumes:
+      - broke-agent-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U broke -d broke_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  broke-agent-pg:

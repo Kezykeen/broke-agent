@@ -13,9 +13,9 @@
 //     say "only rows dated before asOf" (no look-ahead).
 import {
   boolean, date, doublePrecision, index, integer, jsonb, numeric,
-  pgTable, primaryKey, serial, text, timestamp,
+  pgTable, primaryKey, serial, text, timestamp, vector,
 } from 'drizzle-orm/pg-core';
-import type { ClaimType, ResearchMetrics } from '@broke-agent/contracts';
+import { EMBEDDING_DIMS, type ClaimType, type ResearchMetrics } from '@broke-agent/contracts';
 
 const big = (name: string) => numeric(name, { precision: 78, scale: 0, mode: 'bigint' });
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
@@ -294,3 +294,119 @@ export const dataCache = pgTable('data_cache', {
   fetchedAt: ts('fetched_at').notNull(),
   expiresAt: ts('expires_at').notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Listening and inference (Alex, PRD I5). Alex writes these; claim_clusters
+// and news_scores above stay the published output (I6).
+//
+// Embeddings are pgvector vector(512) columns (the extension is created by
+// migration 0001; PGlite loads it via @electric-sql/pglite-pgvector). Joining a
+// cluster compares a handful of open centroids in code; the HNSW index serves
+// similarity search over past claims (similarClaims in listening).
+// ---------------------------------------------------------------------------
+
+/** Source reputation (F13): seeded from listening's sources.seed.json, then every new domain or account seen. */
+export const sources = pgTable('sources', {
+  id: text('id').primaryKey(),                      // 'reuters.com', 'sec.gov', 'farcaster:dwr'
+  kind: text('kind').$type<'filing' | 'press' | 'outlet' | 'social'>().notNull(),
+  name: text('name').notNull(),
+  tier: integer('tier').notNull(),                  // 0 primary, 1 major wire, 2 established, 3 minor, 4 unknown
+  reputation: doublePrecision('reputation').notNull(), // 0 to 1, from the tier for now
+  seeded: boolean('seeded').notNull().default(false),
+  firstSeenAt: ts('first_seen_at').notNull(),
+  hits: integer('hits').notNull().default(0),
+  misses: integer('misses').notNull().default(0),
+});
+
+/** One stored item per story copy (F1 to F4). Unique by canonical URL and by content hash. */
+export const rawItems = pgTable('raw_items', {
+  id: text('id').primaryKey(),
+  collector: text('collector').notNull(),           // 'finnhub' | 'sec_8k' | 'neynar'
+  sourceId: text('source_id').notNull(),
+  externalId: text('external_id').notNull(),
+  url: text('url').notNull(),
+  canonicalUrl: text('canonical_url').notNull().unique(),
+  publisher: text('publisher').notNull(),
+  title: text('title').notNull(),
+  text: text('text').notNull(),
+  contentHash: text('content_hash').notNull().unique(),
+  minhash: jsonb('minhash').$type<number[]>(),
+  originGroupId: text('origin_group_id').notNull(),
+  companyIds: jsonb('company_ids').$type<string[]>().notNull(),
+  publishedAt: ts('published_at').notNull(),
+  fetchedAt: ts('fetched_at').notNull(),
+}, (t) => [index('raw_items_published_idx').on(t.publishedAt), index('raw_items_origin_idx').on(t.originGroupId)]);
+
+/** Each collector's cursor, so a run only asks for what is new. */
+export const collectorCursors = pgTable('collector_cursors', {
+  collector: text('collector').primaryKey(),
+  cursor: text('cursor'),
+  updatedAt: ts('updated_at').notNull(),
+});
+
+/**
+ * One row per item and company once analysed: the inference results, the
+ * claim embedding and the cluster it joined. status says why an item has no
+ * cluster ('not_news', 'off_topic', 'rejected' when a quote check failed).
+ */
+export const clusterItems = pgTable('cluster_items', {
+  itemId: text('item_id').notNull().references(() => rawItems.id),
+  companyId: text('company_id').notNull(),
+  status: text('status').$type<'clustered' | 'not_news' | 'off_topic' | 'rejected' | 'stale'>().notNull(),
+  clusterId: text('cluster_id'),
+  claim: text('claim'),
+  claimType: text('claim_type'),
+  direction: integer('direction'),
+  confidence: doublePrecision('confidence'),
+  quote: text('quote'),
+  contentQuality: doublePrecision('content_quality'),
+  injectionFlag: boolean('injection_flag').notNull().default(false),
+  embedding: vector('embedding', { dimensions: EMBEDDING_DIMS }),   // pgvector
+  note: text('note'),
+  analysedAt: ts('analysed_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.itemId, t.companyId] }),
+  index('cluster_items_cluster_idx').on(t.clusterId),
+  index('cluster_items_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+]);
+
+/** Clustering state kept apart from claim_clusters, so decide()'s input snapshot never carries vectors. */
+export const clusterState = pgTable('cluster_state', {
+  clusterId: text('cluster_id').primaryKey(),
+  companyId: text('company_id').notNull(),
+  claimType: text('claim_type').notNull(),
+  direction: integer('direction').notNull(),
+  centroid: vector('centroid', { dimensions: EMBEDDING_DIMS }).notNull(),
+  n: integer('n').notNull(),
+  firstSeen: ts('first_seen').notNull(),
+  lastItemAt: ts('last_item_at').notNull(),
+  contradictedAt: ts('contradicted_at'),            // set once when a primary source settles against it
+  closedAt: ts('closed_at'),
+}, (t) => [index('cluster_state_company_idx').on(t.companyId, t.lastItemAt)]);
+
+/** infer() result cache. key = sha256 of JCS({ task, version, input }). */
+export const llmCache = pgTable('llm_cache', {
+  key: text('key').primaryKey(),
+  task: text('task').notNull(),
+  output: jsonb('output').notNull(),
+  createdAt: ts('created_at').notNull(),
+});
+
+/** One row per vendor tried (or cache hit) for every infer() call. */
+export const llmCalls = pgTable('llm_calls', {
+  id: serial('id').primaryKey(),
+  runId: text('run_id').notNull(),
+  task: text('task').notNull(),
+  caller: text('caller').notNull(),
+  vendor: text('vendor'),
+  model: text('model'),
+  attempts: integer('attempts').notNull(),
+  inputTokens: integer('input_tokens').notNull(),
+  outputTokens: integer('output_tokens').notNull(),
+  costMicroUsd: big('cost_micro_usd'),              // null: unpriced, not free
+  costSource: text('cost_source').$type<'reported' | 'estimated' | 'unpriced' | 'not_billed' | 'cache'>().notNull(),
+  cacheHit: boolean('cache_hit').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  errorKind: text('error_kind'),
+  at: ts('at').notNull(),
+}, (t) => [index('llm_calls_at_idx').on(t.at)]);
