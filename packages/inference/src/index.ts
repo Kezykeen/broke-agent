@@ -15,7 +15,7 @@ import { memoryStore, type InferStore } from './store.ts';
 import { tasks } from './tasks/index.ts';
 import { vendorsFromEnv, type Vendor } from './vendors.ts';
 
-export { cosine, embed, embedFromEnv, hashEmbedding, localEmbed, voyageEmbed, VOYAGE_MODEL } from './embed.ts';
+export { cosine, embed, embedFromEnv, hashEmbedding, localEmbed, voyageBaseUrl, voyageEmbed, VOYAGE_MODEL } from './embed.ts';
 export { CLAIM_TYPES, MAX_ARTICLE_CHARS, tasks, UNTRUSTED_NOTE, type TaskDef } from './tasks/index.ts';
 export { complete } from './complete.ts';
 export * from './errors.ts';

@@ -33,11 +33,20 @@ export function cosine(a: number[], b: number[]): number {
   return na > 0 && nb > 0 ? dot / Math.sqrt(na * nb) : 0;
 }
 
-export function voyageEmbed(apiKey: string, fetchFn: typeof fetch = fetch): Embed {
+/**
+ * Voyage is part of MongoDB. Keys from the Voyage dashboard (pa-...) use api.voyageai.com;
+ * model API keys from MongoDB Atlas (al-...) use ai.mongodb.com. VOYAGE_BASE_URL overrides both.
+ */
+export function voyageBaseUrl(apiKey: string, override?: string): string {
+  if (override?.trim()) return override.trim().replace(/\/+$/, '');
+  return apiKey.startsWith('al-') ? 'https://ai.mongodb.com/v1' : 'https://api.voyageai.com/v1';
+}
+
+export function voyageEmbed(apiKey: string, fetchFn: typeof fetch = fetch, baseUrl = voyageBaseUrl(apiKey)): Embed {
   return async (texts) => {
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += BATCH) {
-      const res = await fetchFn('https://api.voyageai.com/v1/embeddings', {
+      const res = await fetchFn(`${baseUrl}/embeddings`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({ input: texts.slice(i, i + BATCH), model: VOYAGE_MODEL, output_dimension: EMBEDDING_DIMS, input_type: 'document' }),
@@ -56,7 +65,7 @@ export const localEmbed: Embed = async (texts) => texts.map((t) => hashEmbedding
 /** voyage-4-lite when VOYAGE_API_KEY is set, else the local stand-in. */
 export function embedFromEnv(env: Record<string, string | undefined> = process.env): Embed & { model: string } {
   const key = env.VOYAGE_API_KEY?.trim();
-  const fn = key ? voyageEmbed(key) : localEmbed;
+  const fn = key ? voyageEmbed(key, fetch, voyageBaseUrl(key, env.VOYAGE_BASE_URL)) : localEmbed;
   return Object.assign(fn, { model: key ? VOYAGE_MODEL : 'local-hash' });
 }
 

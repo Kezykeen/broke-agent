@@ -3,7 +3,7 @@ import { createTestDb } from '@broke-agent/db/pg/testing';
 import { llmCache, llmCalls } from '@broke-agent/db/pg';
 import type { TaskInput } from '@broke-agent/contracts';
 import { cacheKey, createInfer, detectInjection, hashEmbedding, InferError, memoryStore, pgStore, tasks, vendorsFromEnv, type Vendor } from '../src/index.ts';
-import { cosine } from '../src/embed.ts';
+import { cosine, voyageBaseUrl, voyageEmbed } from '../src/embed.ts';
 
 /** A vendor that answers from a list, recording what it was sent. */
 function scripted(id: string, answers: (string | Error)[], tokens = { in: 1000, out: 100 }): Vendor & { sent: unknown[][] } {
@@ -132,5 +132,15 @@ describe('embeddings', () => {
     expect(a).toHaveLength(512);
     expect(cosine(a, hashEmbedding('Nvidia beat revenue estimates'))).toBeCloseTo(1, 10);
     expect(cosine(a, hashEmbedding('Apple names a new chief operating officer'))).toBeLessThan(0.5);
+  });
+
+  it('sends Voyage keys to Voyage and MongoDB Atlas keys to MongoDB', async () => {
+    expect(voyageBaseUrl('pa-abc')).toBe('https://api.voyageai.com/v1');
+    expect(voyageBaseUrl('al-abc')).toBe('https://ai.mongodb.com/v1');
+    expect(voyageBaseUrl('pa-abc', 'https://proxy.example/v1/')).toBe('https://proxy.example/v1');
+    const urls: string[] = [];
+    const fakeFetch = (async (url: string) => { urls.push(url); return new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 0] }] })); }) as unknown as typeof fetch;
+    expect(await voyageEmbed('al-abc', fakeFetch)(['x'])).toEqual([[1, 0]]);
+    expect(urls).toEqual(['https://ai.mongodb.com/v1/embeddings']);
   });
 });
