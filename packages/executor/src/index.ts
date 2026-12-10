@@ -1,3 +1,7 @@
+/**
+ * Browser-safe executor surface. On-chain settle / float / DB token resolve
+ * live in `./onchain` so Vite client never pulls `@broke-agent/db` or Node crypto.
+ */
 export { canTransition, isTerminal, transitionIntent } from './intentMachine.ts'
 export { createOrderIntent, type CreateIntentInput } from './createIntent.ts'
 export { getWalletSnapshot, type SnapshotInput } from './walletSnapshot.ts'
@@ -16,22 +20,3 @@ export {
   sharesForUsdc,
   spotUsdc,
 } from './prices.ts'
-export {
-  createOnchainSettlement,
-  bindSettlement,
-  type SettleContext,
-  type OnchainSettlementDeps,
-} from './settleOnchain.ts'
-export {
-  createDbOnchainSettlement,
-  bindDbSettlement,
-} from './settleDb.ts'
-export { readChainUsdcBalance } from './chainBalance.ts'
-export { reportFloatStatus, maybeTopUpFloat, type FloatStatus } from './float.ts'
-export {
-  executionNetwork,
-  executionRpcUrl,
-  executionUsdc,
-  spenderAddress,
-  swapRouterAddress,
-} from './chainEnv.ts'

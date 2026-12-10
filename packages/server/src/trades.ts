@@ -1,10 +1,10 @@
 import {
   applyTradeToBucket,
   approveForExecution,
-  bindDbSettlement,
   executeIntent,
   type SettlementAdapter,
 } from '@broke-agent/executor'
+import { bindDbSettlement } from '@broke-agent/executor/onchain'
 import { buckets, getPgDb } from '@broke-agent/db/pg'
 import {
   getOrderIntentByKey,

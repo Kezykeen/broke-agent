@@ -8,12 +8,11 @@ import {
   writeBookRecord,
 } from '@broke-agent/db'
 import { buckets, orderIntents, type SystemDb } from '@broke-agent/db/pg'
+import { executeIntent, getWalletSnapshot } from '@broke-agent/executor'
 import {
   createDbOnchainSettlement,
-  executeIntent,
-  getWalletSnapshot,
   readChainUsdcBalance,
-} from '@broke-agent/executor'
+} from '@broke-agent/executor/onchain'
 import type { PgBoss } from 'pg-boss'
 import { spentAgainstCap, type DecisionsDeps } from './decisionsRun.ts'
 import { alreadyDone, withRun } from './runs.ts'
@@ -214,7 +213,7 @@ export async function registerExecutionWorkers(
         key,
         async () => {
           const { reportFloatStatus, maybeTopUpFloat } = await import(
-            '@broke-agent/executor'
+            '@broke-agent/executor/onchain'
           )
           const status = await reportFloatStatus()
           const topped = await maybeTopUpFloat(status)

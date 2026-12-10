@@ -21,6 +21,10 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@broke-agent/contracts': path.resolve(rootDir, '../../packages/contracts/src/index.ts'),
         '@broke-agent/x402': path.resolve(rootDir, '../../packages/x402/src/index.ts'),
+        '@broke-agent/executor/onchain': path.resolve(
+          rootDir,
+          '../../packages/executor/src/onchain.ts',
+        ),
         '@broke-agent/executor': path.resolve(rootDir, '../../packages/executor/src/index.ts'),
         '@broke-agent/marketdata': path.resolve(rootDir, '../../packages/marketdata/src/index.ts'),
         '@broke-agent/marketdata/http': path.resolve(
