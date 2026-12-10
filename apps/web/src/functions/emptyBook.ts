@@ -91,25 +91,37 @@ export function derivePriorities(input: {
   connected: boolean
   spendOnChain: boolean
   pendingApprovals: number
-}): { id: string; label: string; done: boolean }[] {
+}): {
+  id: string
+  label: string
+  done: boolean
+  doneLabel: string
+  href: 'wallet' | 'approvals' | null
+}[] {
   return [
     {
       id: 'connect',
-      label: 'Connect Base Account',
+      label: 'Connect wallet',
+      doneLabel: 'Wallet connected',
       done: input.connected,
+      href: null,
     },
     {
       id: 'spend',
       label: 'Renew your spend limit',
+      doneLabel: 'Spend limit active',
       done: input.spendOnChain,
+      href: 'wallet',
     },
     {
       id: 'approvals',
       label:
         input.pendingApprovals > 0
           ? `Review ${input.pendingApprovals} open approval${input.pendingApprovals === 1 ? '' : 's'}`
-          : 'No open approvals',
+          : 'Review open approvals',
+      doneLabel: 'No approvals waiting',
       done: input.pendingApprovals === 0,
+      href: 'approvals',
     },
   ]
 }

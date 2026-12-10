@@ -4,6 +4,11 @@ import type { HistorySeries, LiveQuote, ResearchMetrics } from './types.ts'
 const UA =
   'BrokeAgent/0.1 (https://github.com/broke-agent; market-data; contact@broke.agent)'
 
+type YahooTradingWindow = {
+  start?: number
+  end?: number
+}
+
 type YahooChartResponse = {
   chart?: {
     result?: Array<{
@@ -21,6 +26,11 @@ type YahooChartResponse = {
         instrumentType?: string
         marketState?: string
         regularMarketTime?: number
+        currentTradingPeriod?: {
+          pre?: YahooTradingWindow
+          regular?: YahooTradingWindow
+          post?: YahooTradingWindow
+        }
       }
       timestamp?: number[]
       indicators?: {
@@ -29,6 +39,31 @@ type YahooChartResponse = {
     }>
     error?: { description?: string } | null
   }
+}
+
+/** Chart meta often omits marketState — derive from session windows. */
+function marketStateFromMeta(
+  meta: NonNullable<
+    NonNullable<YahooChartResponse['chart']>['result']
+  >[number]['meta'],
+): string {
+  const raw = meta?.marketState?.trim()
+  if (raw && raw.toUpperCase() !== 'UNKNOWN') return raw.toUpperCase()
+
+  const period = meta?.currentTradingPeriod
+  if (!period) return 'CLOSED'
+
+  const now = Math.floor(Date.now() / 1000)
+  const inWindow = (w?: YahooTradingWindow) =>
+    w?.start != null &&
+    w.end != null &&
+    now >= w.start &&
+    now < w.end
+
+  if (inWindow(period.regular)) return 'REGULAR'
+  if (inWindow(period.pre)) return 'PRE'
+  if (inWindow(period.post)) return 'POST'
+  return 'CLOSED'
 }
 
 async function sleep(ms: number) {
@@ -97,7 +132,7 @@ export async function fetchYahooQuote(symbol: string): Promise<LiveQuote> {
     previousClose,
     changePct,
     currency: meta.currency ?? 'USD',
-    marketState: meta.marketState ?? 'UNKNOWN',
+    marketState: marketStateFromMeta(meta),
     asOf,
     source: 'yahoo',
   }

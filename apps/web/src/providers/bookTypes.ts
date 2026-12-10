@@ -21,7 +21,13 @@ export type BookState = {
   scores: StockScore[]
   budget: BudgetSnapshot
   snapshot: WalletSnapshot
-  priorities: { id: string; label: string; done: boolean }[]
+  priorities: {
+    id: string
+    label: string
+    done: boolean
+    doneLabel: string
+    href: 'wallet' | 'approvals' | null
+  }[]
   /** Live Yahoo marks */
   quotes: LiveQuote[]
   /** Chart series ending at live NAV ($k) */
