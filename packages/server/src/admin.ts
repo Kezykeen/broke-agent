@@ -94,7 +94,8 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
       j.lastError = typeof out === 'string' ? out : (out?.message ?? out?.error ?? (out ? JSON.stringify(out) : null))
       if (j.lastError) j.lastError = j.lastError.slice(0, 400)
     }
-    return { available: true, queues: [...byName.values()] }
+    const started = await rows(db, sql`select max(started_on) as t from pgboss.job`)
+    return { available: true, lastStartedAt: iso(started[0]?.t), queues: [...byName.values()] }
   } catch {
     // No pgboss schema yet: the worker has never started against this database.
     return { available: false, note: 'No job queue found. Start the worker: yarn workspace @broke-agent/scheduler worker', queues: [...byName.values()] }
@@ -202,6 +203,10 @@ export function warningsFor(o: AdminOverview, now: Date): string[] {
   const w: string[] = []
   const age = (at: string | null) => ageMinutes(at, now)
   if (!o.jobs.available) w.push('The worker has never run against this database, so no scheduled jobs are running.')
+  else {
+    const idle = age(o.jobs.lastStartedAt ?? null)
+    if (idle === null || idle > 20) w.push(`The worker looks stopped: no job has started for ${idle === null ? 'a long time' : `${idle} minutes`}.`)
+  }
   for (const j of o.jobs.queues) {
     const failed = j.last24h.failed ?? 0
     if (failed) w.push(`${j.name}: ${failed} failed in the last 24h${j.lastError ? ` (last error: ${j.lastError.slice(0, 120)})` : ''}.`)

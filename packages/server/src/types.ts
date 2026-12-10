@@ -71,7 +71,8 @@ export interface JobSummary {
 
 export interface AdminOverview {
   generatedAt: string
-  jobs: { available: boolean; note?: string; queues: JobSummary[] }
+  /** lastStartedAt: when any job last started; the worker is alive if this is recent (news.collect runs every 10 min). */
+  jobs: { available: boolean; note?: string; lastStartedAt?: string | null; queues: JobSummary[] }
   runs: { id: string; job: string; key: string; status: string; startedAt: string; finishedAt: string | null; durationSec: number | null; error: string | null; stats: unknown }[]
   pipeline: {
     news: {

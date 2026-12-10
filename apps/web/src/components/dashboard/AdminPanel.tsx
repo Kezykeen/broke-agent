@@ -86,6 +86,13 @@ const TABLE_HEAD = 'font-mono text-[10px] uppercase tracking-wider text-fg-soft'
 function HealthTab({ o, now }: { o: AdminOverview; now: number }) {
   const failingJobs = o.jobs.queues.filter((j) => (j.last24h.failed ?? 0) > 0).length
   const llm = o.spend.llm
+  const lastStart = o.jobs.lastStartedAt ?? null
+  const idleMin = lastStart ? (now - Date.parse(lastStart)) / 60_000 : null
+  const workerState: { label: string; hint?: string; tone?: 'danger' | 'warning' } = !o.jobs.available
+    ? { label: 'Never started', tone: 'danger' }
+    : idleMin !== null && idleMin <= 20
+      ? { label: 'Running', hint: `last job ${ago(lastStart, now)}` }
+      : { label: 'Stopped', hint: `last job ${ago(lastStart, now)}`, tone: 'warning' }
   return (
     <div className="space-y-5">
       <Card>
@@ -103,7 +110,7 @@ function HealthTab({ o, now }: { o: AdminOverview; now: number }) {
         </CardContent>
       </Card>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-        <Stat label="Worker" tip="Whether the background worker (pg-boss) has ever run against this database. Without it no scheduled job runs." value={o.jobs.available ? 'Running' : 'Not started'} tone={o.jobs.available ? undefined : 'danger'} />
+        <Stat label="Worker" tip="The background process (yarn workspace @broke-agent/scheduler worker) that runs every scheduled job. Running = a job started in the last 20 minutes. One-off CLI commands do not count." value={workerState.label} hint={workerState.hint} tone={workerState.tone} />
         <Stat label="Jobs failing" tip="Job queues with at least one failed run in the last 24 hours. Details on the Jobs tab." value={failingJobs} tone={failingJobs ? 'danger' : undefined} />
         <Stat label="Last news" tip="When the newest article was stored. news.collect should add items every 10 minutes during the day." value={ago(o.pipeline.news.lastFetchedAt, now)} />
         <Stat label="Last price mark" tip="When prices.watch last read token prices. It runs every 15 minutes." value={ago(o.pipeline.research.lastMarkAt, now)} />
