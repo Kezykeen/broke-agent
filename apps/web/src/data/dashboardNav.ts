@@ -1,4 +1,4 @@
-import { LayoutDashboard, Radio, Settings, Wallet } from 'lucide-react'
+import { LayoutDashboard, Radio, Settings, ShieldCheck, Wallet } from 'lucide-react'
 
 export const APP_SECTIONS = [
   'overview',
@@ -9,6 +9,7 @@ export const APP_SECTIONS = [
   'execution',
   'research',
   'listening',
+  'admin',
 ] as const
 
 export type AppSection = (typeof APP_SECTIONS)[number]
@@ -27,6 +28,9 @@ export const navMain = [
   { id: 'wallet' as const, label: 'Wallet', icon: Wallet },
   { id: 'settings' as const, label: 'Settings', icon: Settings },
 ]
+
+/** Shown only to wallets in ADMIN_WALLETS (packages/server/src/adminWallets.ts). */
+export const adminNavItem = { id: 'admin' as const, label: 'Admin', icon: ShieldCheck }
 
 export const analyticsChildren = [
   { id: 'signals' as const, label: 'Ideas' },

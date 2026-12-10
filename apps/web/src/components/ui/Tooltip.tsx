@@ -8,7 +8,7 @@ type TooltipProps = {
   /** Prefer showing above the trigger when space is tight in headers */
   side?: 'top' | 'bottom'
   /** Keep the panel inside the viewport near the right edge */
-  align?: 'center' | 'end'
+  align?: 'center' | 'start' | 'end'
 }
 
 export function Tooltip({
@@ -32,7 +32,9 @@ export function Tooltip({
           side === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
           align === 'end'
             ? 'right-0'
-            : 'left-1/2 -translate-x-1/2',
+            : align === 'start'
+              ? 'left-0'
+              : 'left-1/2 -translate-x-1/2',
         )}
       >
         {content}

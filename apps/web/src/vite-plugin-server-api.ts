@@ -29,6 +29,8 @@ function isAppApi(url: string): boolean {
     path.startsWith('/api/research/') ||
     path === '/api/scores' ||
     path.startsWith('/api/scores/') ||
+    path === '/api/admin' ||
+    path.startsWith('/api/admin/') ||
     path === '/api/trades' ||
     path.startsWith('/api/trades/')
   )

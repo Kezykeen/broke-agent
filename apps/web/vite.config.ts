@@ -36,6 +36,10 @@ export default defineConfig(({ mode }) => {
           rootDir,
           '../../packages/server/src/walletAuth.ts',
         ),
+        '@broke-agent/server/admin-wallets': path.resolve(
+          rootDir,
+          '../../packages/server/src/adminWallets.ts',
+        ),
         '@broke-agent/server/types': path.resolve(
           rootDir,
           '../../packages/server/src/types.ts',

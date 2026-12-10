@@ -3,6 +3,7 @@ import { Activity, ChevronDown } from 'lucide-react'
 import { Logo } from '../brand/Logo'
 import { Badge } from '../ui/Badge'
 import {
+  adminNavItem,
   analyticsChildren,
   appPath,
   navMain,
@@ -16,12 +17,14 @@ export function Sidebar({
   setAnalyticsOpen,
   onNavigate,
   riskLabel,
+  isAdmin = false,
 }: {
   active: AppSection
   analyticsOpen: boolean
   setAnalyticsOpen: (v: boolean) => void
   onNavigate?: () => void
   riskLabel: string
+  isAdmin?: boolean
 }) {
   return (
     <div className="flex h-full flex-col">
@@ -113,7 +116,7 @@ export function Sidebar({
           </div>
         </div>
 
-        {navMain.slice(1).map((item) => {
+        {[...navMain.slice(1), ...(isAdmin ? [adminNavItem] : [])].map((item) => {
           const Icon = item.icon
           const isActive = active === item.id
           return (
