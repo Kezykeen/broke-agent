@@ -217,7 +217,11 @@ export function DashboardPage() {
               )}
             >
               {active === 'overview' && (
-                <OverviewPanel onOpenApprovals={() => go('approvals')} />
+                <OverviewPanel
+                  onOpenApprovals={() => go('approvals')}
+                  onOpenWallet={() => go('wallet')}
+                  onOpenIdeas={() => go('signals')}
+                />
               )}
               {active === 'approvals' && <ApprovalsPanel />}
               {active === 'wallet' && <WalletPanel />}

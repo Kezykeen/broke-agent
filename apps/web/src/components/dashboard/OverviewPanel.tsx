@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, Circle } from 'lucide-react'
 import {
   CartesianGrid,
   Line,
@@ -12,16 +12,26 @@ import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
+import { OverviewRecommendationsEmpty } from './OverviewRecommendationsEmpty'
 import { QuoteCardsSkeleton } from './QuoteCardsSkeleton'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { formatBookNav } from '../../functions/emptyBook'
+import { formatMarketState } from '../../functions/formatMarketState'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { intentStatusDetail, intentStatusLabel } from '../../functions/intentCopy'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
 
-export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => void }) {
+export function OverviewPanel({
+  onOpenApprovals,
+  onOpenWallet,
+  onOpenIdeas,
+}: {
+  onOpenApprovals?: () => void
+  onOpenWallet?: () => void
+  onOpenIdeas?: () => void
+}) {
   const {
     bucket,
     snapshot,
@@ -42,6 +52,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
 
   const pending = intents.filter((i) => i.state === 'created' && i.route === 'suggest')
   const doneCount = priorities.filter((p) => p.done).length
+  const allReady = priorities.length > 0 && doneCount === priorities.length
+  const openPriorities = priorities.filter((p) => !p.done)
   const bookUsdc = Number(bucket.usdcTotal) / 1_000_000
   const portfolioSeries = chartSeries
   const chartMax = Math.ceil(Math.max(...portfolioSeries.map((p) => p.value), 1) / 5) * 5
@@ -134,15 +146,15 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                   ${q.price.toFixed(2)}
                 </p>
                 <p className="mt-0.5 truncate font-mono text-[10px] text-fg-disabled">
-                  {q.marketState}
+                  {formatMarketState(q.marketState)}
                 </p>
               </CardContent>
             </Card>
           ))}
         </div>
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-        <Card>
+      <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr] lg:items-stretch">
+        <Card className="flex h-full flex-col">
           <CardHeader className="flex flex-row items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
@@ -249,70 +261,132 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle>Needs your OK</CardTitle>
-            <p className="font-mono text-xs text-fg-soft">
+        <Card className="flex h-full flex-col">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+            <div className="min-w-0">
+              <CardTitle>{allReady ? "You're set" : 'Needs your OK'}</CardTitle>
+              <p className="mt-0.5 text-xs text-fg-soft">
+                {allReady
+                  ? 'Wallet, spend limit, and approvals are clear.'
+                  : 'Finish these before the agent can act.'}
+              </p>
+            </div>
+            <p
+              className={cn(
+                'shrink-0 font-mono text-xs tabular-nums',
+                allReady ? 'text-brand' : 'text-fg-soft',
+              )}
+            >
               {doneCount}/{priorities.length}
             </p>
           </CardHeader>
-          <CardContent>
-            <ul className="space-y-0.5">
-              {priorities.map((item) => (
-                <li key={item.id}>
-                  <div className="flex w-full items-start gap-3 rounded-[8px] px-2 py-2.5">
-                    <span
+          <CardContent className="flex flex-1 flex-col pt-0">
+            <ul className="space-y-0.5" aria-label="Setup checklist">
+              {openPriorities.map((item) => {
+                const go =
+                  item.href === 'wallet'
+                    ? onOpenWallet
+                    : item.href === 'approvals'
+                      ? onOpenApprovals
+                      : undefined
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      disabled={!go}
+                      onClick={() => go?.()}
                       className={cn(
-                        'mt-0.5 grid size-5 shrink-0 place-items-center rounded-[5px] border',
-                        item.done
-                          ? 'border-brand bg-brand text-on-brand'
-                          : 'border-border-strong bg-transparent',
-                      )}
-                      aria-hidden
-                    >
-                      {item.done && <Check className="size-3" strokeWidth={3} />}
-                    </span>
-                    <span
-                      className={cn(
-                        'text-sm',
-                        item.done ? 'text-fg-soft line-through' : 'text-fg',
+                        'flex w-full items-start gap-3 rounded-[8px] px-2 py-2 text-left transition-colors',
+                        go
+                          ? 'hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]'
+                          : 'cursor-default',
                       )}
                     >
-                      {item.label}
-                    </span>
-                  </div>
-                </li>
-              ))}
+                      <span
+                        className="mt-0.5 grid size-5 shrink-0 place-items-center text-fg-disabled"
+                        aria-hidden
+                      >
+                        <Circle className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm text-fg">{item.label}</span>
+                        {go && (
+                          <span className="mt-0.5 block font-mono text-[10px] text-fg-disabled">
+                            Open {item.href}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+              {priorities
+                .filter((p) => p.done)
+                .map((item) => (
+                  <li key={item.id}>
+                    <div className="flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5">
+                      <span
+                        className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-softest text-brand"
+                        aria-hidden
+                      >
+                        <Check className="size-3" strokeWidth={3} />
+                      </span>
+                      <span className="text-sm text-fg-soft">{item.doneLabel}</span>
+                    </div>
+                  </li>
+                ))}
             </ul>
-            {pending[0] && (
-              <div className="mt-4 rounded-[10px] border border-brand/25 bg-brand-softest/50 px-3 py-3">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-brand">
-                  Next approval
-                </p>
-                <p className="mt-1 font-mono text-sm text-fg">
-                  {pending[0].action.toUpperCase()}{' '}
-                  {companyById(pending[0].companyId)?.ticker ?? pending[0].companyId}
-                  {pending[0].usdcAmount != null && (
-                    <span className="text-fg-soft">
-                      {' '}
-                      · {formatUsdc(pending[0].usdcAmount)} USDC
-                    </span>
-                  )}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    size="sm"
-                    disabled={busyKey === pending[0].key}
-                    onClick={() => void approveIntent(pending[0]!.key)}
-                  >
-                    {busyKey === pending[0].key ? 'Settling…' : 'Approve'}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={onOpenApprovals}>
-                    Open book
-                  </Button>
+
+            <div className="mt-auto space-y-3 pt-4">
+              {pending[0] ? (
+                <div className="rounded-[10px] border border-brand/25 bg-brand-softest/50 px-3 py-3">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-brand">
+                    Next approval
+                  </p>
+                  <p className="mt-1 font-mono text-sm text-fg">
+                    {pending[0].action.toUpperCase()}{' '}
+                    {companyById(pending[0].companyId)?.ticker ??
+                      pending[0].companyId}
+                    {pending[0].usdcAmount != null && (
+                      <span className="text-fg-soft">
+                        {' '}
+                        · {formatUsdc(pending[0].usdcAmount)} USDC
+                      </span>
+                    )}
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={busyKey === pending[0].key}
+                      onClick={() => void approveIntent(pending[0]!.key)}
+                    >
+                      {busyKey === pending[0].key ? 'Settling…' : 'Approve'}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={onOpenApprovals}>
+                      Open book
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
+              ) : allReady ? (
+                <div className="rounded-[10px] border border-border/80 bg-surface-sunken/50 px-3 py-3">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-disabled">
+                    What happens next
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-fg-soft">
+                    The agent watches your list and proposes trades when scores
+                    clear the gate. You still approve each suggest.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={onOpenIdeas}>
+                      Open Ideas
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={onOpenApprovals}>
+                      Approvals
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -343,10 +417,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
         <Card
           className={cn(
-            'flex flex-col',
-            bookHydrating
-              ? 'h-[158px] shrink-0 self-start overflow-hidden'
-              : 'h-full',
+            'flex h-full flex-col',
+            bookHydrating && 'min-h-[158px] overflow-hidden',
           )}
         >
           <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -438,7 +510,7 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
               </Badge>
             )}
           </CardHeader>
-          <CardContent className="flex min-h-[5.75rem] flex-1 flex-col">
+          <CardContent className="flex flex-1 flex-col">
             {bookHydrating ? (
               <ul
                 className="divide-y divide-border"
@@ -459,9 +531,7 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                 ))}
               </ul>
             ) : intents.length === 0 ? (
-              <p className="text-sm text-fg-soft">
-                No recommendations yet — they appear when scores propose a trade.
-              </p>
+              <OverviewRecommendationsEmpty onOpenIdeas={onOpenIdeas} />
             ) : (
               <ul className="divide-y divide-border">
                 {intents.slice(0, 5).map((intent) => {
@@ -485,7 +555,8 @@ export function OverviewPanel({ onOpenApprovals }: { onOpenApprovals?: () => voi
                             ? 'success'
                             : intent.state === 'created'
                               ? 'warning'
-                              : intent.state === 'rejected' || intent.state === 'failed'
+                              : intent.state === 'rejected' ||
+                                  intent.state === 'failed'
                                 ? 'danger'
                                 : 'brand'
                         }
