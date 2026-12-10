@@ -54,6 +54,15 @@ import {
 import type { BookState } from './bookTypes'
 import { BookContext, type BookContextValue } from './bookContext'
 
+/** Prefer chain remaining, but never above the book’s current period cap (stale status). */
+function allowanceFromChain(
+  bucketCap: bigint,
+  remainingSpend: bigint,
+): bigint {
+  if (remainingSpend < 0n) return 0n
+  return remainingSpend > bucketCap ? bucketCap : remainingSpend
+}
+
 function snapshotFor(
   bucket: Bucket,
   trades: readonly Trade[],
@@ -69,14 +78,18 @@ function snapshotFor(
     usdcBalance,
   })
   if (!chainAllowance) return local
+  const allowanceLeft = allowanceFromChain(
+    bucket.permission.usdcCap,
+    chainAllowance.allowanceLeft,
+  )
   return {
     ...local,
-    allowanceLeft: chainAllowance.allowanceLeft,
+    allowanceLeft,
     // Chain remainingSpend is SoT when a signed permission exists
     authorized:
       bucket.status === 'active' &&
       chainAllowance.authorized &&
-      chainAllowance.allowanceLeft > 0n,
+      allowanceLeft > 0n,
   }
 }
 
@@ -319,21 +332,6 @@ export function BookProvider({ children }: { children: ReactNode }) {
     usdcQuery.data?.balance,
     flushBook,
   ])
-
-  // Refresh snapshot when live USDC updates for the connected wallet
-  useEffect(() => {
-    const balance = usdcQuery.data?.balance
-    if (balance == null) return
-    setState((prev) => ({
-      ...prev,
-      snapshot: snapshotFor(
-        prev.bucket,
-        prev.trades,
-        prev.capSpendOffset ?? 0n,
-        balance,
-      ),
-    }))
-  }, [usdcQuery.data?.balance])
 
   // Apply react-query market bootstrap into book state
   useEffect(() => {
@@ -624,6 +622,32 @@ export function BookProvider({ children }: { children: ReactNode }) {
         }
         stateRef.current = next
         setState(next)
+        // Seed status cache so Spend left doesn’t briefly keep a prior remainingSpend.
+        if (wagmiAddress) {
+          queryClient.setQueryData(
+            queryKeys.wallet.spendPermission(
+              wagmiAddress,
+              result.permission.permissionHash ??
+                result.permission.signature?.slice(0, 18),
+            ),
+            {
+              permission: result.permission,
+              status: {
+                remainingSpend: result.bucketPermission.usdcCap,
+                isActive: true,
+                isRevoked: false,
+                isExpired: false,
+                isApprovedOnchain: true,
+                nextPeriodStart: new Date(),
+                currentPeriod: {
+                  start: 0,
+                  end: 0,
+                  spend: 0n,
+                },
+              },
+            },
+          )
+        }
         await flushBook(next)
         toast.success(
           `${input.usdcCapUsdc} USDC for ${input.periodDays} days is ready`,
@@ -640,7 +664,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setBusyKey(null)
       }
     },
-    [flushBook, spendActions.renew, toast, usdcQuery.data?.balance],
+    [
+      flushBook,
+      queryClient,
+      spendActions.renew,
+      toast,
+      usdcQuery.data?.balance,
+      wagmiAddress,
+    ],
   )
 
   const pauseSpendPermission = useCallback(async () => {
