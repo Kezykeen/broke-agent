@@ -225,17 +225,25 @@ export function BookProvider({ children }: { children: ReactNode }) {
       if (id === 'anon') {
         throw new Error('Connect a wallet before saving')
       }
-      const headers = await authHeaders()
       const payload = {
         ...durableFromBook(book),
         userId: id,
         watchedSymbols: normalizeWatchedSymbols(book.watchedSymbols),
       }
-      const record = await putBookState(
-        payload,
-        headers,
-        bookUpdatedAtRef.current,
-      )
+      const attempt = async () => {
+        const headers = await authHeaders()
+        return putBookState(payload, headers, bookUpdatedAtRef.current)
+      }
+      let record: Awaited<ReturnType<typeof putBookState>>
+      try {
+        record = await attempt()
+      } catch (err) {
+        // Base Account ERC-1271 / stale sessionStorage signature — resign once.
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!/signature|401|auth/i.test(msg)) throw err
+        clearWalletAuth()
+        record = await attempt()
+      }
       bookUpdatedAtRef.current = record.updatedAt ?? null
       queryClient.setQueryData(queryKeys.book.state(id), record)
       return record
@@ -622,6 +630,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
           'Spend limit renewed',
         )
       } catch (err) {
+        console.error('[renewSpendPermission]', err)
         toast.error(
           humanizeError(err, 'Could not renew spend limit'),
           'Renew failed',

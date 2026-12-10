@@ -25,7 +25,7 @@ export function WalletSpendCard({
   spenderReady: boolean;
   capUsdc: string;
   periodDays: string;
-  expiresLabel: string;
+  expiresLabel: string | null;
   busyKey: string | null;
   connected: boolean;
   planActive: boolean;
@@ -108,9 +108,11 @@ export function WalletSpendCard({
         </div>
 
         <p className="font-mono text-[11px] text-fg-disabled mt-4">
-          {spend.locked
-            ? `Locked · was set to expire ${expiresLabel}`
-            : `Active until ${expiresLabel}`}
+          {!expiresLabel
+            ? 'No on-chain limit yet — renew to set expiry'
+            : spend.locked
+              ? `Locked · was set to expire ${expiresLabel}`
+              : `Active until ${expiresLabel}`}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">

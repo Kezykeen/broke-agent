@@ -1,7 +1,45 @@
-import { verifyMessage } from 'viem'
+import { createPublicClient, http, verifyMessage } from 'viem'
+import { base, baseSepolia } from 'viem/chains'
+import { appNetwork, rpcUrl } from './config.ts'
 
 const AUTH_TTL_SEC = 15 * 60
 const DOMAIN = 'Broke-Agent'
+
+/** EOA ecrecover + ERC-1271 (Base Account smart wallets). */
+async function verifyWalletSignature(input: {
+  address: `0x${string}`
+  message: string
+  signature: `0x${string}`
+}): Promise<boolean> {
+  try {
+    if (
+      await verifyMessage({
+        address: input.address,
+        message: input.message,
+        signature: input.signature,
+      })
+    ) {
+      return true
+    }
+  } catch {
+    /* fall through to on-chain ERC-1271 */
+  }
+
+  try {
+    const chain = appNetwork() === 'base' ? base : baseSepolia
+    const client = createPublicClient({
+      chain,
+      transport: http(rpcUrl()),
+    })
+    return await client.verifyMessage({
+      address: input.address,
+      message: input.message,
+      signature: input.signature,
+    })
+  } catch {
+    return false
+  }
+}
 
 export type WalletAuthHeaders = {
   address?: string
@@ -68,16 +106,11 @@ export async function requireWalletAuth(
   }
 
   const message = buildAuthMessage(addr, ts)
-  let ok = false
-  try {
-    ok = await verifyMessage({
-      address: addr as `0x${string}`,
-      message,
-      signature: signature as `0x${string}`,
-    })
-  } catch {
-    ok = false
-  }
+  const ok = await verifyWalletSignature({
+    address: addr as `0x${string}`,
+    message,
+    signature: signature as `0x${string}`,
+  })
   if (!ok) {
     return { status: 401, error: 'Invalid wallet signature' }
   }

@@ -5,6 +5,7 @@ import { WalletPlanCard } from './WalletPlanCard'
 import { WalletSpendCard } from './WalletSpendCard'
 import { useBook } from '../../providers/BookProvider'
 import { spendLockReason } from '../../functions/spendLockReason'
+import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
 import { useToast } from '../../providers/ToastProvider'
 
@@ -21,6 +22,7 @@ export function WalletPanel() {
     busyKey,
     chainUsdcBalance,
     spendPermissionOnChain,
+    spendPermission,
     bookHydrating,
   } = useBook()
   const walletConfig = useWalletConfig()
@@ -54,15 +56,23 @@ export function WalletPanel() {
   ])
 
   const spend = spendLockReason(bucket, snapshot)
-  const expiresLabel = new Date(bucket.permission.expires).toLocaleString(
-    undefined,
-    {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    },
-  )
+  const expiresSource = spendPermission
+    ? expiresIsoFromSpendPermission(spendPermission)
+    : bucket.permission.expires
+  const expiresAt = Date.parse(expiresSource)
+  const hasRealExpiry =
+    Number.isFinite(expiresAt) &&
+    expiresAt > 0 &&
+    bucket.permission.hash !== 'pending_onchain'
+  const expiresLabel = hasRealExpiry
+    ? new Date(expiresAt).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null
 
   return (
     <div className="space-y-4 animate-fade-in">
