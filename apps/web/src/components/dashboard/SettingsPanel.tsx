@@ -49,16 +49,16 @@ export function SettingsPanel() {
               className={cn(
                 'relative flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-[background,color,box-shadow] duration-200',
                 active
-                  ? 'bg-brand-softest text-fg shadow-signal'
-                  : 'text-fg-soft hover:bg-surface-sunken hover:text-fg',
+                  ? 'bg-brand-softest text-fg ring-1 ring-border-brand/50'
+                  : 'text-fg-soft hover:bg-surface-sunken/60 hover:text-fg',
               )}
             >
               <span
                 className={cn(
                   'grid size-7 shrink-0 place-items-center rounded-[7px] border transition-colors duration-200',
                   active
-                    ? 'border-brand/40 bg-brand text-on-brand'
-                    : 'border-border bg-bg text-fg-soft',
+                    ? 'border-brand/35 bg-[color-mix(in_srgb,var(--brand)_22%,var(--bg))] text-brand'
+                    : 'border-border bg-bg text-fg-disabled',
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />

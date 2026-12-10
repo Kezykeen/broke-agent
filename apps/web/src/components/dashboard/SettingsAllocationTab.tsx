@@ -1,25 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, RotateCcw, Scale } from 'lucide-react'
-import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Skeleton } from '../ui/Skeleton'
-import { LiveDot } from '../shared/LiveDot'
 import { cn } from '../../lib/cn'
+import { allocationTone } from '../../data/allocationTones'
 import { companyById } from '../../data/companies'
-import { formatUsdc } from '../../functions/formatMicroUsdc'
 import {
   equalAllocationPcts,
   normalizeAllocationPcts,
 } from '../../functions/syncBucketAllocations'
 import { useBook } from '../../providers/BookProvider'
-
-const STACK_COLORS = [
-  'var(--brand)',
-  'color-mix(in srgb, var(--brand) 72%, white)',
-  'color-mix(in srgb, var(--brand) 48%, #5eead4)',
-  'color-mix(in srgb, var(--brand) 36%, #93c5fd)',
-  'color-mix(in srgb, var(--brand) 28%, #c4b5fd)',
-]
 
 export function SettingsAllocationTab() {
   const {
@@ -38,6 +28,7 @@ export function SettingsAllocationTab() {
 
   const [draft, setDraft] = useState<number[]>(serverPcts)
   const [saving, setSaving] = useState(false)
+  const [focusIndex, setFocusIndex] = useState<number | null>(0)
 
   useEffect(() => {
     setDraft(serverPcts)
@@ -53,7 +44,7 @@ export function SettingsAllocationTab() {
     ...row,
     pct: draft[i] ?? row.pct,
     company: companyById(row.companyId),
-    color: STACK_COLORS[i % STACK_COLORS.length]!,
+    color: allocationTone(i),
   }))
 
   function setAt(index: number, next: number) {
@@ -90,269 +81,338 @@ export function SettingsAllocationTab() {
 
   const disabled = saving || busyKey != null || bookHydrating
   const empty = bucket.allocations.length === 0
+  const focused = focusIndex != null ? rows[focusIndex] : null
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-3">
-      {/* Summary rail — compact on mobile, side column on desktop */}
-      <section className="relative flex shrink-0 flex-col overflow-hidden rounded-[12px] border border-border bg-surface lg:w-[min(100%,280px)] lg:self-stretch">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-80"
-          style={{
-            background:
-              'radial-gradient(ellipse 80% 60% at 0% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 55%)',
-          }}
-          aria-hidden
-        />
-        <div className="relative flex flex-1 flex-col gap-3 p-3 sm:p-3.5">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <LiveDot label="Target weights" />
-              <Badge tone={balanced ? 'success' : 'warning'}>
-                {sum}% / 100%
-              </Badge>
-            </div>
-            <h2 className="text-base font-semibold tracking-tight text-fg">
-              Portfolio mix
-            </h2>
-            <p className="text-xs text-fg-soft">
-              Weights follow your watch list and save with this wallet.
+    <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-border bg-surface">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 90% 55% at 0% -10%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 52%), radial-gradient(ellipse 55% 40% at 100% 100%, color-mix(in srgb, #0052ff 7%, transparent), transparent 55%)',
+        }}
+        aria-hidden
+      />
+
+      <header className="relative flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border/80 px-3 py-3.5 sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-disabled">
+              Target weights
             </p>
-          </div>
-
-          {!empty && (
-            <>
-              <div
-                className="flex h-3 overflow-hidden rounded-full bg-neutral-tertiary lg:h-2.5"
-                role="img"
-                aria-label={`Allocation stack totaling ${sum} percent`}
-              >
-                {rows.map((row, i) => (
-                  <div
-                    key={row.companyId}
-                    className="h-full transition-[width] duration-500 ease-out first:rounded-l-full last:rounded-r-full"
-                    style={{
-                      width: `${Math.max(row.pct, 0)}%`,
-                      background: row.color,
-                      opacity: row.pct <= 0 ? 0 : 1,
-                      transitionDelay: `${i * 40}ms`,
-                    }}
-                    title={`${row.company?.ticker ?? row.companyId} ${row.pct}%`}
-                  />
-                ))}
-              </div>
-
-              <ul className="flex flex-wrap gap-x-3 gap-y-1.5 lg:flex-col lg:flex-1 lg:gap-2">
-                {rows.map((row) => (
-                  <li
-                    key={`legend-${row.companyId}`}
-                    className="inline-flex items-center gap-2 font-mono text-[11px] text-fg-soft lg:rounded-[8px] lg:border lg:border-border/70 lg:bg-bg/30 lg:px-2.5 lg:py-2"
-                  >
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ background: row.color }}
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 truncate text-fg">
-                      {row.company?.ticker ?? row.companyId}
-                    </span>
-                    <span className="tabular-nums text-fg">{row.pct}%</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-            <p
+            <span
               className={cn(
-                'font-mono text-[10px]',
-                balanced ? 'text-brand' : 'text-fg-danger',
+                'rounded-full px-2 py-0.5 font-mono text-[10px] tabular-nums',
+                balanced
+                  ? 'bg-brand-softest text-brand'
+                  : 'bg-surface-sunken text-fg-warning',
               )}
             >
-              {empty
-                ? 'No lines yet'
-                : balanced
-                  ? dirty
-                    ? 'Ready to save'
-                    : 'Synced'
-                  : `${sum}% total`}
-            </p>
-            {connectedAddress && (
-              <p className="font-mono text-[10px] text-fg-disabled">
-                {watchedSymbols.length} listen · {bucket.name}
-              </p>
-            )}
+              {sum}% / 100%
+            </span>
           </div>
-        </div>
-      </section>
-
-      {/* Editor fills remaining space */}
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[12px] border border-border bg-surface p-3 sm:p-3.5">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-2">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-fg-soft">
-            Weight editor
+          <h2 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">
+            Portfolio mix
+          </h2>
+          <p className="max-w-lg text-xs leading-relaxed text-fg-soft">
+            How new cash splits across your listen list. Adjust, then save when
+            the stack is whole.
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={disabled || empty}
-              onClick={equalize}
-            >
-              <Scale className="size-3.5" aria-hidden />
-              Equal
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={disabled || !dirty}
-              onClick={reset}
-            >
-              <RotateCcw className="size-3.5" aria-hidden />
-              Reset
-            </Button>
-            <Button
-              size="sm"
-              disabled={disabled || !balanced || !dirty}
-              onClick={() => void save()}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
         </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled || empty}
+            onClick={equalize}
+          >
+            <Scale className="size-3.5" aria-hidden />
+            Equal
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled || !dirty}
+            onClick={reset}
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+            Reset
+          </Button>
+          <Button
+            size="sm"
+            disabled={disabled || !balanced || !dirty}
+            onClick={() => void save()}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </header>
 
+      <div className="relative flex min-h-0 flex-1 flex-col gap-5 p-3 sm:gap-6 sm:p-5">
         {bookHydrating ? (
           <div
-            className="grid flex-1 grid-cols-1 gap-2 p-0.5 sm:grid-cols-2"
+            className="flex flex-1 flex-col gap-5"
             role="status"
             aria-label="Loading allocations"
           >
-            {Array.from({ length: 4 }, (_, i) => (
-              <div
-                key={i}
-                className="flex flex-col justify-center rounded-[10px] border border-border bg-surface-sunken/40 px-3 py-2.5"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Skeleton className="size-8 rounded-[8px]" />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <Skeleton className="h-3.5 w-14" />
-                    <Skeleton className="h-2.5 w-24" />
-                  </div>
-                  <Skeleton className="h-6 w-10" />
-                </div>
-                <Skeleton className="mt-3 h-1.5 w-full rounded-full" />
-              </div>
-            ))}
+            <Skeleton className="h-24 w-full rounded-[12px]" />
+            <div className="space-y-3">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-[8px]" />
+              ))}
+            </div>
           </div>
         ) : empty ? (
-          <div className="grid flex-1 place-items-center rounded-[10px] border border-dashed border-border px-4 py-12 text-center">
+          <div className="grid flex-1 place-items-center border border-dashed border-border px-4 py-16 text-center">
             <p className="text-sm text-fg-soft">
               No allocation lines yet — pick listen names in Preferences first.
             </p>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {/* pt/px give hover border room so top row isn’t clipped */}
-            <div className="grid h-full min-h-[12rem] grid-cols-1 gap-2 p-0.5 sm:grid-cols-2 sm:auto-rows-fr">
-              {rows.map((row, index) => (
-                <article
-                  key={row.companyId}
-                  className={cn(
-                    'flex min-h-0 flex-col justify-center rounded-[10px] border bg-surface-sunken/40 px-3 py-2.5',
-                    'transition-[border-color,background,box-shadow] duration-200',
-                    'hover:border-brand/45 hover:bg-brand-softest/25 hover:shadow-signal',
-                    row.pct > 0 ? 'border-border' : 'border-dashed border-border',
+          <>
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-disabled">
+                    Composition
+                  </p>
+                  {focused && (
+                    <p className="mt-1 text-sm text-fg">
+                      <span className="font-mono font-medium">
+                        {focused.company?.ticker ?? focused.companyId}
+                      </span>
+                      <span className="text-fg-soft">
+                        {' '}
+                        · {focused.company?.name}
+                      </span>
+                      <span
+                        className="ml-2 font-mono tabular-nums"
+                        style={{ color: focused.color }}
+                      >
+                        {focused.pct}%
+                      </span>
+                    </p>
                   )}
-                  style={{ transitionDelay: `${Math.min(index, 4) * 20}ms` }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="grid size-8 shrink-0 place-items-center rounded-[8px] font-mono text-[10px] text-on-brand"
-                      style={{ background: row.color }}
-                      aria-hidden
-                    >
-                      {(row.company?.ticker ?? row.companyId).slice(0, 2)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate font-mono text-[12px] text-fg">
-                          {row.company?.ticker ?? row.companyId}
-                          <span className="ml-1.5 font-sans text-[11px] text-fg-soft">
-                            {row.company?.name}
-                          </span>
-                        </p>
-                        <p className="shrink-0 font-mono text-xl tabular-nums tracking-tight text-fg">
-                          {row.pct}
-                          <span className="text-xs text-fg-soft">%</span>
-                        </p>
-                      </div>
-                      <p className="font-mono text-[9px] text-fg-disabled">
-                        cash {formatUsdc(row.cashLeft)} · tok{' '}
-                        {formatUsdc(row.tokenHeld, 4)}
-                      </p>
-                    </div>
-                  </div>
+                </div>
+                <p className="font-mono text-[10px] text-fg-disabled">
+                  click a band to focus
+                </p>
+              </div>
 
-                  <div className="mt-3 flex items-center gap-2">
+              <div
+                className="relative flex h-[4.5rem] overflow-hidden rounded-[14px] bg-surface-sunken/90 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--fg)_5%,transparent)] sm:h-[5.5rem]"
+                role="img"
+                aria-label={`Allocation stack totaling ${sum} percent`}
+              >
+                {rows.map((row, i) => {
+                  const active = focusIndex === i
+                  return (
                     <button
+                      key={row.companyId}
                       type="button"
                       disabled={disabled || row.pct <= 0}
-                      onClick={() => nudge(index, -1)}
+                      onClick={() => setFocusIndex(i)}
                       className={cn(
-                        'grid size-7 shrink-0 place-items-center rounded-[7px] border border-border bg-bg',
-                        'text-fg-soft transition-colors hover:border-border-strong hover:text-fg',
-                        'disabled:opacity-40',
+                        'group/seg relative h-full min-w-0 overflow-hidden transition-[width,filter,opacity,transform] duration-300 ease-out',
+                        'focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[color-mix(in_srgb,var(--fg)_35%,transparent)]',
+                        'active:brightness-110',
+                        active
+                          ? 'z-[1] opacity-100 brightness-110'
+                          : 'opacity-90 hover:opacity-100 hover:brightness-105',
+                        row.pct <= 0 && 'pointer-events-none',
                       )}
-                      aria-label={`Decrease ${row.company?.ticker ?? row.companyId}`}
+                      style={{
+                        width: `${Math.max(row.pct, 0)}%`,
+                        background: row.color,
+                        transitionDelay: `${i * 35}ms`,
+                      }}
+                      title={`${row.company?.ticker ?? row.companyId} ${row.pct}%`}
                     >
-                      <Minus className="size-3" />
-                    </button>
-                    <label className="relative min-w-0 flex-1">
-                      <span className="sr-only">
-                        Allocation percent for{' '}
-                        {row.company?.ticker ?? row.companyId}
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={row.pct}
-                        disabled={disabled}
-                        onChange={(e) => setAt(index, Number(e.target.value))}
-                        className={cn(
-                          'h-1.5 w-full cursor-pointer appearance-none rounded-full bg-neutral-tertiary',
-                          '[&::-webkit-slider-thumb]:size-3.5 [&::-webkit-slider-thumb]:appearance-none',
-                          '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-brand',
-                          '[&::-webkit-slider-thumb]:shadow-signal [&::-moz-range-thumb]:size-3.5',
-                          '[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-brand',
-                          'disabled:opacity-50',
-                        )}
-                        style={{
-                          background: `linear-gradient(to right, ${row.color} 0%, ${row.color} ${row.pct}%, var(--neutral-tertiary, #1c1f2a) ${row.pct}%, var(--neutral-tertiary, #1c1f2a) 100%)`,
-                        }}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={disabled || row.pct >= 100}
-                      onClick={() => nudge(index, 1)}
-                      className={cn(
-                        'grid size-7 shrink-0 place-items-center rounded-[7px] border border-border bg-bg',
-                        'text-fg-soft transition-colors hover:border-border-strong hover:text-fg',
-                        'disabled:opacity-40',
+                      {row.pct >= 14 && (
+                        <span
+                          className={cn(
+                            'absolute inset-x-2.5 bottom-2.5 truncate font-mono text-[11px] font-medium tracking-wide text-fg/90 transition-opacity',
+                            active ? 'opacity-100' : 'opacity-70 group-hover/seg:opacity-90',
+                          )}
+                        >
+                          {row.company?.ticker ?? row.companyId}
+                          <span className="ml-1.5 tabular-nums opacity-80">
+                            {row.pct}%
+                          </span>
+                        </span>
                       )}
-                      aria-label={`Increase ${row.company?.ticker ?? row.companyId}`}
-                    >
-                      <Plus className="size-3" />
                     </button>
+                  )
+                })}
+                {sum < 100 && (
+                  <div
+                    className="relative h-full bg-[repeating-linear-gradient(-45deg,transparent,transparent_5px,color-mix(in_srgb,var(--fg)_5%,transparent)_5px,color-mix(in_srgb,var(--fg)_5%,transparent)_6px)]"
+                    style={{ width: `${100 - sum}%` }}
+                    aria-hidden
+                  >
+                    <span className="absolute inset-x-2 bottom-2.5 font-mono text-[10px] text-fg-disabled">
+                      open
+                    </span>
                   </div>
-                </article>
-              ))}
-            </div>
-          </div>
+                )}
+              </div>
+            </section>
+
+            <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
+              {rows.map((row, index) => {
+                const active = focusIndex === index
+                return (
+                  <li
+                    key={row.companyId}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setFocusIndex(index)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setFocusIndex(index)
+                      }
+                    }}
+                    className={cn(
+                      'grid cursor-pointer grid-cols-[minmax(0,9rem)_minmax(0,1fr)_4.5rem] items-center gap-3 rounded-[10px] px-2 py-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_5rem] sm:gap-5 sm:px-3',
+                      'transition-[background,transform] duration-200 ease-out',
+                      'hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]',
+                      'active:scale-[0.997]',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--fg)_30%,transparent)]',
+                      active &&
+                        'bg-[color-mix(in_srgb,var(--fg)_5.5%,transparent)]',
+                    )}
+                    onFocusCapture={() => setFocusIndex(index)}
+                    onPointerEnter={() => setFocusIndex(index)}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          'size-2.5 shrink-0 rounded-full transition-transform duration-200',
+                          active && 'scale-125',
+                        )}
+                        style={{ background: row.color }}
+                        aria-hidden
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-[13px] font-medium tracking-tight text-fg">
+                          {row.company?.ticker ?? row.companyId}
+                        </p>
+                        <p className="truncate text-[11px] text-fg-disabled">
+                          {row.company?.name ?? row.companyId}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex min-w-0 items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        disabled={disabled || row.pct <= 0}
+                        onClick={() => nudge(index, -1)}
+                        className={cn(
+                          'grid size-7 shrink-0 place-items-center rounded-md text-fg-disabled',
+                          'transition-colors hover:bg-surface-sunken hover:text-fg',
+                          'disabled:opacity-25',
+                        )}
+                        aria-label={`Decrease ${row.company?.ticker ?? row.companyId}`}
+                      >
+                        <Minus className="size-3" />
+                      </button>
+                      <label className="relative min-w-0 flex-1">
+                        <span className="sr-only">
+                          Allocation percent for{' '}
+                          {row.company?.ticker ?? row.companyId}
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={row.pct}
+                          disabled={disabled}
+                          onChange={(e) => setAt(index, Number(e.target.value))}
+                          className={cn(
+                            'h-1.5 w-full cursor-pointer appearance-none rounded-full',
+                            '[&::-webkit-slider-thumb]:size-3.5 [&::-webkit-slider-thumb]:appearance-none',
+                            '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg',
+                            '[&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:active:scale-110',
+                            '[&::-moz-range-thumb]:size-3.5 [&::-moz-range-thumb]:rounded-full',
+                            '[&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-fg',
+                            'disabled:opacity-50',
+                          )}
+                          style={{
+                            background: `linear-gradient(to right, ${row.color} 0%, ${row.color} ${row.pct}%, color-mix(in srgb, var(--fg) 7%, transparent) ${row.pct}%, color-mix(in srgb, var(--fg) 7%, transparent) 100%)`,
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={disabled || row.pct >= 100}
+                        onClick={() => nudge(index, 1)}
+                        className={cn(
+                          'grid size-7 shrink-0 place-items-center rounded-md text-fg-disabled',
+                          'transition-colors hover:bg-surface-sunken hover:text-fg',
+                          'disabled:opacity-25',
+                        )}
+                        aria-label={`Increase ${row.company?.ticker ?? row.companyId}`}
+                      >
+                        <Plus className="size-3" />
+                      </button>
+                    </div>
+
+                    <p
+                      className={cn(
+                        'justify-self-end font-mono text-2xl tabular-nums tracking-tight sm:text-[1.75rem]',
+                        row.pct === 0 && 'text-fg-disabled',
+                      )}
+                      style={
+                        row.pct === 0
+                          ? undefined
+                          : {
+                              color: active
+                                ? row.color
+                                : 'var(--fg)',
+                            }
+                      }
+                    >
+                      {row.pct}
+                      <span className="text-sm text-fg-disabled">%</span>
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+              <p
+                className={cn(
+                  'text-xs',
+                  balanced
+                    ? dirty
+                      ? 'text-brand'
+                      : 'text-fg-soft'
+                    : 'text-fg-warning',
+                )}
+              >
+                {balanced
+                  ? dirty
+                    ? 'Unsaved changes — save to sync this wallet'
+                    : 'Synced with this wallet'
+                  : `Total is ${sum}% — adjust until 100%`}
+              </p>
+              {connectedAddress && (
+                <p className="font-mono text-[10px] text-fg-disabled">
+                  {watchedSymbols.length} listen · {bucket.name}
+                </p>
+              )}
+            </footer>
+          </>
         )}
-      </section>
+      </div>
     </div>
   )
 }

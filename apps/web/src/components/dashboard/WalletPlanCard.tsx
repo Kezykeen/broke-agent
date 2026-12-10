@@ -5,17 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Skeleton } from '../ui/Skeleton'
+import { allocationTone } from '../../data/allocationTones'
 import { AUTO_OPTIONS, RISK_OPTIONS } from '../../data/walletPlanOptions'
 import { companyById } from '../../data/companies'
-import { cn } from '../../lib/cn'
-
-const BAR_TONES = [
-  'bg-brand',
-  'bg-[#0052ff]',
-  'bg-[#6ea8ff]',
-  'bg-brand/60',
-  'bg-[#003ec9]',
-] as const
 
 export function WalletPlanCard({
   name,
@@ -86,11 +78,11 @@ export function WalletPlanCard({
                 {allocations.map((a, i) => (
                   <div
                     key={a.companyId}
-                    className={cn(
-                      'h-full min-w-0 transition-[width]',
-                      BAR_TONES[i % BAR_TONES.length],
-                    )}
-                    style={{ width: `${Math.max(a.pct, 0)}%` }}
+                    className="h-full min-w-0 transition-[width]"
+                    style={{
+                      width: `${Math.max(a.pct, 0)}%`,
+                      background: allocationTone(i),
+                    }}
                     title={`${companyById(a.companyId)?.ticker ?? a.companyId} ${a.pct}%`}
                   />
                 ))}
@@ -98,16 +90,15 @@ export function WalletPlanCard({
               <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {allocations.map((a, i) => {
                   const c = companyById(a.companyId)
+                  const tone = allocationTone(i)
                   return (
                     <li
                       key={a.companyId}
-                      className="flex items-center gap-3 rounded-[10px] border border-border bg-surface-sunken/50 px-3 py-2.5"
+                      className="flex items-center gap-3 rounded-[10px] bg-surface-sunken/40 px-3 py-2.5 transition-colors hover:bg-surface-sunken/70"
                     >
                       <span
-                        className={cn(
-                          'size-2.5 shrink-0 rounded-full',
-                          BAR_TONES[i % BAR_TONES.length],
-                        )}
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ background: tone }}
                         aria-hidden
                       />
                       <span className="min-w-0 flex-1">
@@ -118,7 +109,10 @@ export function WalletPlanCard({
                           {c?.name ?? '—'}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-base font-semibold tabular-nums text-brand">
+                      <span
+                        className="shrink-0 font-mono text-base font-semibold tabular-nums"
+                        style={{ color: tone }}
+                      >
                         {a.pct}%
                       </span>
                     </li>
