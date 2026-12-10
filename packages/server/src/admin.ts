@@ -225,6 +225,25 @@ export function warningsFor(o: AdminOverview, now: Date): string[] {
   return w
 }
 
+/**
+ * drizzle wraps every database error as "Failed query: <sql>", which hides why it
+ * failed. Show the underlying reason, with a hint for the usual connection problems.
+ */
+export function describeDbError(err: unknown): string {
+  const e = err as { message?: string; code?: string; cause?: { message?: string; code?: string } }
+  const code = e.cause?.code ?? e.code
+  const reason = e.cause?.message || e.message || String(err)
+  const hints: Record<string, string> = {
+    ECONNREFUSED: 'the database refused the connection. Is POSTGRES_URL pointing at localhost?',
+    ENOTFOUND: 'the database host was not found. Check the host in POSTGRES_URL.',
+    ETIMEDOUT: 'the database did not answer in time. Check the host and that it accepts outside connections.',
+    '28P01': 'the database rejected the username or password in POSTGRES_URL.',
+    '3D000': 'the database name in POSTGRES_URL does not exist.',
+  }
+  const hint = (code && hints[code]) || (/POSTGRES_URL is not set/.test(reason) ? 'POSTGRES_URL is not set for this deployment.' : /SSL|ssl/.test(reason) ? 'the database needs SSL: add ?sslmode=require to POSTGRES_URL.' : null)
+  return `Database error${code ? ` (${code})` : ''}: ${reason}${hint ? `. Likely cause: ${hint}` : ''}`
+}
+
 function json(status: number, body: unknown): ApiResult {
   return { status, body: JSON.parse(stringifyJson(body)) }
 }
@@ -248,7 +267,7 @@ export async function handleAdminApi(
     try {
       return json(200, { ok: true, ...(await adminOverview(getPgDb() as unknown as SystemDb)) })
     } catch (err) {
-      return json(500, { error: (err as Error).message })
+      return json(500, { error: describeDbError(err) })
     }
   }
   return json(404, { error: `unknown admin route ${path}` })

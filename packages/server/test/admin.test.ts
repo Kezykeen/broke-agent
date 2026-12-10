@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { privateKeyToAccount } from 'viem/accounts'
 import { createTestDb } from '@broke-agent/db/pg/testing'
 import { collectorCursors, llmCalls, orderIntents, rawItems, runs, type SystemDb } from '@broke-agent/db/pg'
-import { adminOverview, handleAdminApi, warningsFor } from '../src/admin.ts'
+import { adminOverview, describeDbError, handleAdminApi, warningsFor } from '../src/admin.ts'
 import { ADMIN_WALLETS, isAdminWallet } from '../src/adminWallets.ts'
 import { buildAuthMessage } from '../src/walletAuth.ts'
 
@@ -34,6 +34,12 @@ describe('admin access', () => {
     expect((await handleAdminApi('GET', '/api/admin/overview', q, undefined, {}))!.status).toBe(401)
     const res = await handleAdminApi('GET', '/api/admin/overview', q, undefined, await signedHeaders(stranger))
     expect(res).toMatchObject({ status: 403, body: { code: 'NOT_ADMIN' } })
+  })
+
+  it('explains database errors instead of drizzle\'s bare "Failed query"', () => {
+    const wrapped = Object.assign(new Error('Failed query: select 1'), { cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5434'), { code: 'ECONNREFUSED' }) })
+    expect(describeDbError(wrapped)).toBe('Database error (ECONNREFUSED): connect ECONNREFUSED 127.0.0.1:5434. Likely cause: the database refused the connection. Is POSTGRES_URL pointing at localhost?')
+    expect(describeDbError(new Error('POSTGRES_URL is not set (a postgres:// connection string)'))).toMatch(/not set for this deployment/)
   })
 
   it('ignores routes outside /api/admin and refuses writes', async () => {
