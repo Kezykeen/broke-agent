@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Swap executor, intent state machine, walletSnapshot (I12-I15)",
+  "description": "Swap executor, intent state machine, walletSnapshot, on-chain settle (I12-I15)",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -13,6 +13,10 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@broke-agent/contracts": "0.0.0"
+    "@base-org/account": "^2.5.1",
+    "@broke-agent/contracts": "0.0.0",
+    "@broke-agent/db": "0.0.0",
+    "drizzle-orm": "^0.45.4",
+    "viem": "^2.58.10"
   }
 }

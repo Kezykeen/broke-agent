@@ -1,14 +1,17 @@
-export { books, type BookRow } from './schema.ts'
+export { walletBooks } from './pg/schema.ts'
 export {
-  getDb,
-  getDatabaseUrl,
   ensureDbSchema,
-  type AppDb,
-} from './client.ts'
-export {
   readBookRecord,
   writeBookRecord,
   normalizeUserId,
   type BookRecord,
+  type BookRow,
 } from './books.ts'
-export { migrateLegacyBookFiles } from './migrateLegacy.ts'
+export {
+  syncBucketToPostgres,
+  latestStockScoresForBucket,
+  latestOrderIntentsForBucket,
+  getOrderIntentByKey,
+  persistOrderIntentState,
+  orderIntentFromRow,
+} from './bucketSync.ts'

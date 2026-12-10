@@ -15,6 +15,13 @@
       "when": 1796785351976,
       "tag": "0001_listening",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0002_wallet_books",
+      "breakpoints": true
     }
   ]
 }

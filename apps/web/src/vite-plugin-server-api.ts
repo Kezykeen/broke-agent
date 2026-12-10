@@ -22,7 +22,15 @@ function isAppApi(url: string): boolean {
     path === '/api/wallet' ||
     path.startsWith('/api/wallet/') ||
     path === '/api/x402' ||
-    path.startsWith('/api/x402/')
+    path.startsWith('/api/x402/') ||
+    path === '/api/news' ||
+    path.startsWith('/api/news/') ||
+    path === '/api/research' ||
+    path.startsWith('/api/research/') ||
+    path === '/api/scores' ||
+    path.startsWith('/api/scores/') ||
+    path === '/api/trades' ||
+    path.startsWith('/api/trades/')
   )
 }
 

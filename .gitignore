@@ -26,7 +26,7 @@ dist-ssr
 # Local scratch clone of the old inference repo (not the workspace package)
 /inference/
 
-# Local durable data (libsql file DB + legacy JSON)
+# Local durable data (PGlite / scratch)
 /data/
 
 # Local secrets (copy .env.example to .env)

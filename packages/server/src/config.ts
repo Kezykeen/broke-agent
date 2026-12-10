@@ -30,14 +30,6 @@ export function spenderAddress(): `0x${string}` | null {
   return isAddress(raw) ? raw : null
 }
 
-/** Receives on-chain USDC deposits that fund the data budget ledger. */
-export function treasuryAddress(): `0x${string}` | null {
-  const raw = env('TREASURY_ADDRESS') ?? env('VITE_TREASURY_ADDRESS')
-  if (isAddress(raw)) return raw
-  // Safe default: same as spender when set (agent wallet / ops wallet)
-  return spenderAddress()
-}
-
 export function paymasterUrl(): string | null {
   return env('PAYMASTER_URL') ?? env('VITE_PAYMASTER_URL') ?? null
 }

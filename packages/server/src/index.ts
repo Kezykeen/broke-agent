@@ -13,7 +13,6 @@ export {
   appChainId,
   appNetwork,
   spenderAddress,
-  treasuryAddress,
   usdcAddress,
   rpcUrl,
   x402AllowBudgetSettlement,

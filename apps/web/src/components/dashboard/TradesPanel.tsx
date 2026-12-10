@@ -1,11 +1,18 @@
+import { useNavigate } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { PanelEmptyState } from '../shared/PanelEmptyState'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
+import { appPath } from '../../data/dashboardNav'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 
 export function TradesPanel() {
+  const navigate = useNavigate()
   const { trades, intents } = useBook()
+  const pending = intents.filter(
+    (i) => i.state === 'created' && i.route === 'suggest',
+  ).length
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -21,9 +28,28 @@ export function TradesPanel() {
         </CardHeader>
         <CardContent>
           {trades.length === 0 ? (
-            <p className="text-sm text-fg-soft">
-              No trades yet. Approve a recommendation in Approvals to place one.
-            </p>
+            <PanelEmptyState
+              visual="trades"
+              title="No trades completed yet"
+              body="Filled orders show up here with size and price. Approve a recommendation first — every trade stays inside your spend limit."
+              steps={
+                pending > 0
+                  ? [
+                      `You have ${pending} open approval${pending === 1 ? '' : 's'} waiting`,
+                      'Open Approvals and confirm what looks right',
+                      'Completed fills will land on this list',
+                    ]
+                  : [
+                      'Ideas and news feed recommendations into Approvals',
+                      'Confirm a trade when you’re ready',
+                      'Settled fills appear here with Base receipt details',
+                    ]
+              }
+              actionLabel={pending > 0 ? 'Review Approvals' : 'Open Ideas'}
+              onAction={() =>
+                navigate(appPath(pending > 0 ? 'approvals' : 'signals'))
+              }
+            />
           ) : (
             <ul className="divide-y divide-border">
               {trades.map((trade) => {
@@ -39,7 +65,8 @@ export function TradesPanel() {
                         </p>
                         <p className="mt-1 font-mono text-[11px] text-fg-disabled">
                           {formatUsdc(trade.amountIn)} USDC ·{' '}
-                          {formatUsdc(trade.amountOut, 4)} shares · @ {trade.price}
+                          {formatUsdc(trade.amountOut, 4)} shares · @{' '}
+                          {trade.price}
                         </p>
                       </div>
                       <Badge tone="success">Completed</Badge>

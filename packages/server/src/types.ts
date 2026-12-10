@@ -10,8 +10,6 @@ export type WalletConfigResponse = {
   usdc: `0x${string}`
   spender: `0x${string}` | null
   spenderConfigured: boolean
-  treasury: `0x${string}` | null
-  treasuryConfigured: boolean
   paymasterUrl: string | null
   asOf: string
 }

@@ -1,13 +1,14 @@
 # @broke-agent/db
 
-Two stores:
+One Postgres store (`POSTGRES_URL`):
 
-- `src/` (PeeKay): libsql per-wallet books, read through `DATABASE_URL`.
-- `src/pg/` (Precious and Alex): the Postgres system schema, read through `POSTGRES_URL`.
+- `src/books.ts` — per-wallet books (`wallet_books`), also exported from `@broke-agent/db`.
+- `src/bucketSync.ts` — upserts UI buckets into relational `buckets` / `bucket_allocations` so `decisions.run` sees plans.
+- `src/pg/` — system schema (research, listening, inference), exported from `@broke-agent/db/pg`.
 
 ## Postgres with pgvector
 
-The system schema needs the pgvector extension. Listening stores claim embeddings and cluster centroids as `vector(512)` and searches them with an HNSW cosine index. Migration `0001_listening` runs `CREATE EXTENSION IF NOT EXISTS vector`.
+The system schema needs the pgvector extension. Listening stores claim embeddings and cluster centroids as `vector(512)` and searches them with an HNSW cosine index. Migration `0001_listening` runs `CREATE EXTENSION IF NOT EXISTS vector`. Wallet books (`0002_wallet_books`) do not need pgvector.
 
 ### Local server (Docker)
 
@@ -25,7 +26,7 @@ $env:POSTGRES_URL = "postgres://broke:broke@localhost:5434/broke_agent"
 yarn workspace @broke-agent/db db:migrate
 ```
 
-The container uses the `pgvector/pgvector:pg17` image on port 5434, so it doesn't clash with a Postgres already installed on 5432 or 5433. Data lives in the `broke-agent-pg` volume. `openSystemDb()` also applies migrations whenever the worker or CLI opens the database.
+The container uses the `pgvector/pgvector:pg17` image on port 5434, so it doesn't clash with a Postgres already installed on 5432 or 5433. Data lives in the `broke-agent-pg` volume. `openSystemDb()` also applies migrations whenever the worker or CLI opens the database. Book API cold starts also `CREATE TABLE IF NOT EXISTS wallet_books`.
 
 ### Hosted Postgres
 

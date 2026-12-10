@@ -1,5 +1,5 @@
-// Entry point: import from '@broke-agent/db/pg'. The default '@broke-agent/db'
-// entry stays PeeKay's libsql books store, unchanged.
+// Entry point: import from '@broke-agent/db/pg'.
+// Default '@broke-agent/db' is wallet books on the same Postgres.
 export * from './schema.ts';
 export { closePgDb, getPgDb, getPostgresUrl, type PgSchema, type SystemDb } from './client.ts';
 export { MIGRATIONS_DIR } from './paths.ts';

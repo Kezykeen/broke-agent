@@ -4,8 +4,9 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   ApprovalsPanel,
   IdeasPanel,
+  ListeningPanel,
   OverviewPanel,
-  PlaceholderPanel,
+  ResearchPanel,
   SettingsPanel,
   Sidebar,
   TradesPanel,
@@ -223,16 +224,8 @@ export function DashboardPage() {
               {active === 'signals' && <IdeasPanel />}
               {active === 'execution' && <TradesPanel />}
               {active === 'settings' && <SettingsPanel />}
-              {(active === 'research' || active === 'listening') && (
-                <PlaceholderPanel
-                  title={title}
-                  note={
-                    active === 'research'
-                      ? 'Research scores will show up here when they are ready.'
-                      : 'News signals will show up here when they are ready.'
-                  }
-                />
-              )}
+              {active === 'research' && <ResearchPanel />}
+              {active === 'listening' && <ListeningPanel />}
             </div>
           </main>
         </div>

@@ -3,7 +3,6 @@ import {
   appChainId,
   appNetwork,
   spenderAddress,
-  treasuryAddress,
   usdcAddress,
 } from './config.ts'
 import type { ApiResult, WalletConfigResponse } from './types.ts'
@@ -30,7 +29,6 @@ export async function handleWalletApi(
 
   if (path === '/api/wallet/config') {
     const spender = spenderAddress()
-    const treasury = treasuryAddress()
     const body: WalletConfigResponse = {
       ok: true,
       network: appNetwork(),
@@ -38,8 +36,6 @@ export async function handleWalletApi(
       usdc: usdcAddress(),
       spender,
       spenderConfigured: Boolean(spender),
-      treasury,
-      treasuryConfigured: Boolean(treasury),
       paymasterUrl: paymasterUrl(),
       asOf: new Date().toISOString(),
     }

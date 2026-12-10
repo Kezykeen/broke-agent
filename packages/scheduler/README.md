@@ -4,7 +4,7 @@ Person 2's part of Broke-Agent: every number in the system, and the one function
 
 | Package | What is in it |
 | --- | --- |
-| `packages/db` → `@broke-agent/db/pg` | Postgres schema (20 tables), migrations in `migrations-pg/`, `openSystemDb()`, PGlite test database. PeeKay's libsql `books` store at `@broke-agent/db` is untouched. |
+| `packages/db` → `@broke-agent/db/pg` | Postgres schema + migrations in `migrations-pg/`, `openSystemDb()`, PGlite test database. Wallet books live on the same Postgres via `@broke-agent/db`. |
 | `packages/decision` | `decide()`, `engineConfig()`, RFC 8785 canonical JSON and intent keys, explanations. Pure: no I/O. |
 | `packages/research` | Universe, backfill, nightly prices, SQL metrics, R, event sensitivity, `checkCluster()`, `getQuote()`, price watch, `/data/*`, backtest. |
 | `packages/scheduler` | pg-boss job graph, `decisions.run`, the worker process, the `/data/*` server and a CLI. |

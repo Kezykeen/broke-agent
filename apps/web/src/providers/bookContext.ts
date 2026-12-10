@@ -28,13 +28,13 @@ export type BookContextValue = BookState & {
   approveIntent: (key: string) => Promise<void>
   dismissPending: (key: string) => void
   runDataSpend: (kind: 'quote' | 'metrics') => Promise<void>
-  /** On-chain USDC transfer to treasury, then server credits data budget. */
-  fundDataBudget: (usdc: number) => Promise<void>
   busyKey: string | null
   chainUsdcBalance: bigint | null
   spendPermissionOnChain: boolean
   x402SettlementLast: 'cdp' | 'offchain-budget' | null
   bookHydrating: boolean
+  /** Wallet personal_sign headers for authenticated /api calls. */
+  authHeaders: () => Promise<Record<string, string>>
 }
 
 export const BookContext = createContext<BookContextValue | null>(null)

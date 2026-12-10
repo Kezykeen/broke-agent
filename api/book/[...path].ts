@@ -9,7 +9,7 @@ import {
   type VercelRes,
 } from '../_lib/respond.js'
 
-/** Durable book state on Vercel — /api/book/state + /api/book/budget/deposit */
+/** Durable book state on Vercel — /api/book/state */
 export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     // Dynamic import: packages are ESM; Vercel may wrap api/* as CJS (ERR_REQUIRE_ESM).

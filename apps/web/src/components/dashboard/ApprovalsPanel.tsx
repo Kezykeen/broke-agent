@@ -1,8 +1,11 @@
+import { useNavigate } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { PanelEmptyState } from '../shared/PanelEmptyState'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
+import { appPath } from '../../data/dashboardNav'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import {
   intentReason,
@@ -21,6 +24,7 @@ function intentTone(state: string) {
 }
 
 export function ApprovalsPanel() {
+  const navigate = useNavigate()
   const {
     intents,
     approveIntent,
@@ -78,9 +82,18 @@ export function ApprovalsPanel() {
         </CardHeader>
         <CardContent>
           {actionable.length === 0 ? (
-            <p className="text-sm text-fg-soft">
-              Nothing waiting. New trade recommendations will show up here.
-            </p>
+            <PanelEmptyState
+              visual="approvals"
+              title="Nothing waiting on you"
+              body="When research and news clear your plan’s bar, trade recommendations land here for a yes or no — nothing spends without your OK."
+              steps={[
+                'Keep a listen list and spend limit active',
+                'Watch Ideas for scores that clear your gate',
+                'Approvals appear here before any fill',
+              ]}
+              actionLabel="Open Ideas"
+              onAction={() => navigate(appPath('signals'))}
+            />
           ) : (
             <ul className="space-y-3">
               {actionable.map((intent) => {

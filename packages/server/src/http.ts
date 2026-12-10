@@ -1,5 +1,7 @@
 import { handleMarketApi } from '@broke-agent/marketdata'
 import { handleBookStateApi } from './bookState.ts'
+import { handleInsightsApi } from './news.ts'
+import { handleTradesApi } from './trades.ts'
 import { handleWalletApi } from './wallet.ts'
 import { handleX402Api } from './x402.ts'
 import type { ApiResult } from './types.ts'
@@ -16,7 +18,7 @@ export type {
 
 /**
  * Unified HTTP router for Vite middleware and Vercel serverless.
- * Book state, market data, wallet config, and x402 pay.
+ * Book, market, wallet, x402, news, research, scores.
  */
 export async function handleAppApi(
   method: string,
@@ -46,6 +48,32 @@ export async function handleAppApi(
   }
   if (path.startsWith('/api/x402')) {
     return handleX402Api(method, path, searchParams, bodyText, headers)
+  }
+  if (path.startsWith('/api/trades')) {
+    const result = await handleTradesApi(
+      method,
+      path,
+      searchParams,
+      bodyText,
+      headers,
+    )
+    if (result) return result
+    return { status: 404, body: { error: `unknown trades route ${path}` } }
+  }
+  if (
+    path.startsWith('/api/news') ||
+    path.startsWith('/api/research') ||
+    path.startsWith('/api/scores')
+  ) {
+    const result = await handleInsightsApi(
+      method,
+      path,
+      searchParams,
+      bodyText,
+      headers,
+    )
+    if (result) return result
+    return { status: 404, body: { error: `unknown insights route ${path}` } }
   }
 
   return { status: 404, body: { error: `unknown api route ${path}` } }

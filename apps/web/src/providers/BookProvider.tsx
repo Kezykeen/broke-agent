@@ -8,14 +8,11 @@ import {
   type ReactNode,
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAccount, useWalletClient } from 'wagmi'
-import { erc20Abi } from 'viem'
+import { useAccount } from 'wagmi'
 import type { Bucket, Trade, X402Receipt } from '@broke-agent/contracts'
 import {
-  applyTradeToBucket,
   approveForExecution,
   dismissIntent,
-  executeIntent,
   getWalletSnapshot,
   sharesForUsdc,
   spentAgainstCap,
@@ -31,12 +28,12 @@ import { useSpendPermissionActions } from '../hooks/useSpendPermissionActions'
 import { useSpendPermissionStatus } from '../hooks/useSpendPermissionStatus'
 import { useUsdcBalance } from '../hooks/useUsdcBalance'
 import {
-  depositBookBudget,
   durableFromBook,
   fetchBookState,
   putBookState,
   type BookDurableRecord,
 } from '../lib/bookApi'
+import { executeTradeOnchain } from '../lib/tradesApi'
 import { clearWalletAuth, getWalletAuthHeaders } from '../lib/walletAuth'
 import { queryKeys } from '../lib/queryKeys'
 import { useToast } from './ToastProvider'
@@ -154,7 +151,6 @@ function hydrateFromRecord(
 
 export function BookProvider({ children }: { children: ReactNode }) {
   const { address: wagmiAddress, connector } = useAccount()
-  const { data: walletClient } = useWalletClient()
   const queryClient = useQueryClient()
   const usdcQuery = useUsdcBalance()
   const paidFetchMutation = usePaidFetchMutation()
@@ -796,49 +792,51 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }
 
       const working = approveForExecution(found)
-
       setState((prev) => ({
         ...prev,
         intents: prev.intents.map((i) => (i.key === key ? working : i)),
       }))
-
-      // Book fill until tokenized stock router ships — never invent 0x hashes
-      const result = await executeIntent(working, {
-        delayMs: 260,
-        requireOnchain: false,
-        onProgress: (intent) => {
-          setState((prev) => ({
-            ...prev,
-            intents: prev.intents.map((i) => (i.key === key ? intent : i)),
-          }))
-        },
-      })
-
-      const prev = stateRef.current
-      const trades = result.trade ? [result.trade, ...prev.trades] : prev.trades
-      let bucket =
-        result.trade && result.intent.state === 'confirmed'
-          ? applyTradeToBucket(prev.bucket, result.trade)
-          : prev.bucket
-      if (prev.quotes.length) bucket = markBucketNav(bucket, prev.quotes)
-      const next: BookState = {
-        ...prev,
-        bucket,
-        intents: prev.intents.map((i) => (i.key === key ? result.intent : i)),
-        trades,
-        snapshot: snapshotFor(
-          bucket,
-          trades,
-          prev.capSpendOffset,
-          usdcQuery.data?.balance,
+      // Persist approval first so the server sees route: execute
+      const approvedBook: BookState = {
+        ...stateRef.current,
+        intents: stateRef.current.intents.map((i) =>
+          i.key === key ? working : i,
         ),
       }
+      stateRef.current = approvedBook
+      await flushBook(approvedBook)
+
+      const headers = await authHeaders()
+      const result = await executeTradeOnchain(
+        { userId: approvedBook.userId, intentKey: key },
+        headers,
+      )
+
+      const next = hydrateFromRecord(approvedBook.userId, result.record)
+      if (approvedBook.quotes.length) {
+        next.bucket = markBucketNav(next.bucket, approvedBook.quotes)
+        next.quotes = approvedBook.quotes
+        next.chartSeries = approvedBook.chartSeries
+        next.filings = approvedBook.filings
+        next.marketStatus = approvedBook.marketStatus
+        next.marketAsOf = approvedBook.marketAsOf
+      }
+      next.snapshot = snapshotFor(
+        next.bucket,
+        next.trades,
+        next.capSpendOffset,
+        usdcQuery.data?.balance,
+      )
+      bookUpdatedAtRef.current = result.record.updatedAt ?? null
       stateRef.current = next
       setState(next)
-      await flushBook(next)
-      if (result.intent.state === 'confirmed') {
-        toast.success('Trade completed', 'Done')
-      } else if (result.intent.state === 'failed' || result.intent.state === 'rejected') {
+
+      if (result.intent.state === 'confirmed' && result.settlement === 'onchain') {
+        toast.success('Trade completed on Base', 'Done')
+      } else if (
+        result.intent.state === 'failed' ||
+        result.intent.state === 'rejected'
+      ) {
         toast.error('This trade could not be completed', 'Trade stopped')
       }
     } catch (err) {
@@ -847,6 +845,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       setBusyKey(null)
     }
   }, [
+    authHeaders,
     flushBook,
     spendActions.walletConfig.data?.spenderConfigured,
     spendStatusQuery.data?.status,
@@ -937,73 +936,6 @@ export function BookProvider({ children }: { children: ReactNode }) {
     [address, authHeaders, flushBook, paidFetchMutation, toast],
   )
 
-  const fundDataBudget = useCallback(
-    async (usdc: number) => {
-      if (!wagmiAddress) throw new Error('Connect a wallet first')
-      if (!walletClient) throw new Error('Wallet is not ready')
-      const cfg = spendActions.walletConfig.data
-      if (!cfg?.treasuryConfigured || !cfg.treasury) {
-        throw new Error(
-          'Deposits are unavailable right now — try again later',
-        )
-      }
-      setBusyKey('fund')
-      try {
-        const amount = usdcToMicro(usdc)
-        const txHash = await walletClient.writeContract({
-          address: cfg.usdc,
-          abi: erc20Abi,
-          functionName: 'transfer',
-          args: [cfg.treasury, amount],
-          chain: walletClient.chain,
-          account: wagmiAddress,
-        })
-        const headers = await authHeaders()
-        const result = await depositBookBudget(
-          { userId: wagmiAddress.toLowerCase(), txHash, amountUsdc: usdc },
-          headers,
-        )
-        const record = result.record
-        bookUpdatedAtRef.current = record.updatedAt ?? null
-        queryClient.setQueryData(
-          queryKeys.book.state(wagmiAddress.toLowerCase()),
-          record,
-        )
-        const next = hydrateFromRecord(wagmiAddress.toLowerCase(), record)
-        budgetRef.current = new BudgetTracker(
-          next.budget.total,
-          next.budget.spent,
-        )
-        stateRef.current = next
-        setState({
-          ...next,
-          snapshot: snapshotFor(
-            next.bucket,
-            next.trades,
-            next.capSpendOffset,
-            usdcQuery.data?.balance,
-          ),
-        })
-        toast.success(`+${usdc} USDC deposited`, 'Deposit complete')
-        void usdcQuery.refetch()
-      } catch (err) {
-        toast.error(humanizeError(err, 'Deposit failed'), 'Deposit failed')
-        throw err
-      } finally {
-        setBusyKey(null)
-      }
-    },
-    [
-      authHeaders,
-      queryClient,
-      spendActions.walletConfig.data,
-      toast,
-      usdcQuery,
-      wagmiAddress,
-      walletClient,
-    ],
-  )
-
   const pendingApprovals = state.intents.filter(
     (i) => i.state === 'created' && i.route === 'suggest',
   ).length
@@ -1031,12 +963,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
       approveIntent,
       dismissPending,
       runDataSpend,
-      fundDataBudget,
       busyKey,
       chainUsdcBalance: usdcQuery.data?.balance ?? null,
       spendPermissionOnChain: Boolean(spendStatusQuery.data?.status?.isActive),
       x402SettlementLast,
       bookHydrating: Boolean(wagmiAddress) && !bookReady,
+      authHeaders,
     }),
     [
       state,
@@ -1054,8 +986,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       approveIntent,
       dismissPending,
       runDataSpend,
-      fundDataBudget,
       busyKey,
+      authHeaders,
       usdcQuery.data?.balance,
       spendStatusQuery.data?.status?.isActive,
       x402SettlementLast,

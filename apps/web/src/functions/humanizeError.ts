@@ -9,7 +9,7 @@ export function humanizeError(err: unknown, fallback: string): string {
   if (/network|fetch|failed to fetch|timeout|502|503|504/.test(lower)) {
     return 'Network issue — check your connection and try again'
   }
-  if (/spender|treasury|not configured/.test(lower)) {
+  if (/spender|not configured/.test(lower)) {
     return 'This action isn’t available right now. Try again later.'
   }
   if (/conflict|409|stale|updated elsewhere/.test(lower)) {
@@ -17,7 +17,7 @@ export function humanizeError(err: unknown, fallback: string): string {
   }
   // Already user-facing messages we throw ourselves
   if (
-    /connect|wallet|spend|limit|cash|shares|recommendation|deposit|watch list|allocation|plan/i.test(
+    /connect|wallet|spend|limit|cash|shares|recommendation|watch list|allocation|plan/i.test(
       msg,
     )
   ) {

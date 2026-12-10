@@ -16,3 +16,22 @@ export {
   sharesForUsdc,
   spotUsdc,
 } from './prices.ts'
+export {
+  createOnchainSettlement,
+  bindSettlement,
+  type SettleContext,
+  type OnchainSettlementDeps,
+} from './settleOnchain.ts'
+export {
+  createDbOnchainSettlement,
+  bindDbSettlement,
+} from './settleDb.ts'
+export { readChainUsdcBalance } from './chainBalance.ts'
+export { reportFloatStatus, maybeTopUpFloat, type FloatStatus } from './float.ts'
+export {
+  executionNetwork,
+  executionRpcUrl,
+  executionUsdc,
+  spenderAddress,
+  swapRouterAddress,
+} from './chainEnv.ts'

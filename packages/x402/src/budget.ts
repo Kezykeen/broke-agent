@@ -44,11 +44,6 @@ export class BudgetTracker implements Budget {
     this.#spent += amount
   }
 
-  topUp(amount: MicroUsdc): void {
-    if (amount < 0n) throw new Error('amount must be >= 0')
-    this.#total += amount
-  }
-
   setTotal(total: MicroUsdc): void {
     if (total < this.#spent) throw new Error('total cannot be below spent')
     this.#total = total

@@ -1,5 +1,4 @@
-// Postgres connection for the system tables. Reads POSTGRES_URL, which is kept
-// apart from DATABASE_URL (PeeKay's libsql/Turso books store).
+// Postgres connection for system tables and wallet books. Reads POSTGRES_URL.
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import pg from 'pg';

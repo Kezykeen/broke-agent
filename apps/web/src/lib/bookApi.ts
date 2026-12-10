@@ -100,22 +100,3 @@ export async function putBookState(
   const parsed = parseBook<BookStateResponse>(raw)
   return parsed.record
 }
-
-export async function depositBookBudget(
-  input: { userId: string; txHash: string; amountUsdc: number },
-  authHeaders: AuthHeaders,
-): Promise<{ creditedMicro: string; record: BookDurableRecord }> {
-  const res = await fetch('/api/book/budget/deposit', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...authHeaders,
-    },
-    body: JSON.stringify(input),
-  })
-  const raw = await res.text()
-  const body = raw ? parseBook<Record<string, unknown>>(raw) : {}
-  if (!res.ok) throw new ApiError(res.status, body)
-  return body as { creditedMicro: string; record: BookDurableRecord }
-}

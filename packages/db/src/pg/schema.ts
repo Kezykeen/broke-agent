@@ -1,7 +1,4 @@
-// Postgres schema for the whole system (Precious, PRD F12).
-//
-// Kept apart from ../schema.ts, which is PeeKay's libsql `books` table, so the
-// two stores can live side by side until the books move to Postgres.
+// Postgres schema for the whole system (research, listening, wallet books).
 //
 // Conventions:
 //   - companyId is the lowercase ticker with '.' as '-', e.g. 'nvda', 'brk-b'
@@ -410,3 +407,15 @@ export const llmCalls = pgTable('llm_calls', {
   errorKind: text('error_kind'),
   at: ts('at').notNull(),
 }, (t) => [index('llm_calls_at_idx').on(t.at)]);
+
+/**
+ * Per-wallet durable book (prefs, fills, budget, spend permission).
+ * `payload` is JSON with bigint encoded as {__bigint:"…"}.
+ * Named wallet_books so it stays clear of the relational `buckets` tables.
+ */
+export const walletBooks = pgTable('wallet_books', {
+  userId: text('user_id').primaryKey(),
+  payload: text('payload').notNull(),
+  watchedSymbols: text('watched_symbols').notNull().default('[]'),
+  updatedAt: text('updated_at').notNull(),
+});

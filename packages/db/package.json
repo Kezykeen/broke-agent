@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Drizzle store: libsql per-wallet books (PeeKay) + Postgres system schema (Precious)",
+  "description": "Drizzle + Postgres (system schema, wallet books) via POSTGRES_URL",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,7 +20,6 @@
     "@broke-agent/contracts": "0.0.0",
     "@electric-sql/pglite": "^0.6.2",
     "@electric-sql/pglite-pgvector": "^0.1.3",
-    "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },

@@ -5,7 +5,7 @@
 // Every queue uses pg-boss's 'stately' policy: at most one job waiting and one
 // running per singleton key, so a slow run never piles up copies of itself.
 
-export type Owner = 'precious' | 'alex' | 'peekay';
+export type Owner = 'research' | 'listening' | 'execution'
 
 export interface JobSpec {
   owner: Owner;
@@ -15,16 +15,16 @@ export interface JobSpec {
 }
 
 export const JOBS = {
-  'universe.build':   { owner: 'precious', cron: '0 6 * * 0', note: 'Sundays 06:00 UTC: refresh the token list and ranks' },
-  'prices.update':    { owner: 'precious', cron: '30 21 * * 1-5', note: '21:30 UTC Mon-Fri, after the US close; enqueues research.compute' },
-  'research.compute': { owner: 'precious', note: 'after prices.update: metrics, event sensitivity, R' },
-  'prices.watch':     { owner: 'precious', cron: '*/15 * * * *', note: 'every 15 min: token_marks; price moves become news.event' },
-  'decisions.run':    { owner: 'precious', cron: '45 11 * * 1-5', note: 'after news.run (11:45 UTC fallback until news.run enqueues it); enqueues trades.execute' },
-  'news.collect':     { owner: 'alex', cron: '*/10 * * * *', note: 'every 10 min: poll free feeds' },
-  'news.run':         { owner: 'alex', cron: '0 11 * * 1-5', note: '11:00 UTC daily sweep; ends by enqueueing decisions.run' },
-  'news.event':       { owner: 'alex', note: 'event run for one stock; ends by enqueueing decisions.run with companyId' },
-  'trades.execute':   { owner: 'peekay', cron: '35 9 * * 1-5', tz: 'America/New_York', note: '09:35 New York time, 5 min after the open' },
-  'ops.topup_float':  { owner: 'peekay', cron: '0 * * * *', note: 'hourly x402 float top-up' },
+  'universe.build':   { owner: 'research', cron: '0 6 * * 0', note: 'Sundays 06:00 UTC: refresh the token list and ranks' },
+  'prices.update':    { owner: 'research', cron: '30 21 * * 1-5', note: '21:30 UTC Mon-Fri, after the US close; enqueues research.compute' },
+  'research.compute': { owner: 'research', note: 'after prices.update: metrics, event sensitivity, R' },
+  'prices.watch':     { owner: 'research', cron: '*/15 * * * *', note: 'every 15 min: token_marks; price moves become news.event' },
+  'decisions.run':    { owner: 'research', cron: '45 11 * * 1-5', note: 'after news.run (11:45 UTC fallback until news.run enqueues it); enqueues trades.execute' },
+  'news.collect':     { owner: 'listening', cron: '*/10 * * * *', note: 'every 10 min: poll free feeds' },
+  'news.run':         { owner: 'listening', cron: '0 11 * * 1-5', note: '11:00 UTC daily sweep; ends by enqueueing decisions.run' },
+  'news.event':       { owner: 'listening', note: 'event run for one stock; ends by enqueueing decisions.run with companyId' },
+  'trades.execute':   { owner: 'execution', cron: '35 9 * * 1-5', tz: 'America/New_York', note: '09:35 New York time, 5 min after the open' },
+  'ops.topup_float':  { owner: 'execution', cron: '0 * * * *', note: 'hourly x402 float top-up' },
 } as const satisfies Record<string, JobSpec>;
 
 export type JobName = keyof typeof JOBS;

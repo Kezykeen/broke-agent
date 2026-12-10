@@ -28,6 +28,26 @@
       "memory": 256,
       "maxDuration": 20,
       "includeFiles": "{api/_lib/**,packages/**}"
+    },
+    "api/news/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20,
+      "includeFiles": "{api/_lib/**,packages/**}"
+    },
+    "api/research/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20,
+      "includeFiles": "{api/_lib/**,packages/**}"
+    },
+    "api/scores/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 20,
+      "includeFiles": "{api/_lib/**,packages/**}"
+    },
+    "api/trades/[...path].ts": {
+      "memory": 256,
+      "maxDuration": 60,
+      "includeFiles": "{api/_lib/**,packages/**}"
     }
   }
 }

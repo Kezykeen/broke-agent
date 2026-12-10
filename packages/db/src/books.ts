@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm'
-import { ensureDbSchema, getDb } from './client.ts'
-import { books } from './schema.ts'
+import { eq, sql } from 'drizzle-orm'
+import type { Bucket } from '@broke-agent/contracts'
+import { syncBucketToPostgres } from './bucketSync.ts'
+import { getPgDb } from './pg/client.ts'
+import { walletBooks } from './pg/schema.ts'
 
 export type BookRecord = {
   userId: string
@@ -16,6 +18,8 @@ export type BookRecord = {
   updatedAt: string
 }
 
+export type BookRow = typeof walletBooks.$inferSelect
+
 function stringifyPayload(value: unknown): string {
   return JSON.stringify(value, (_k, v) =>
     typeof v === 'bigint' ? { __bigint: v.toString() } : v,
@@ -24,7 +28,12 @@ function stringifyPayload(value: unknown): string {
 
 function parsePayload<T>(raw: string): T {
   return JSON.parse(raw, (_k, v) => {
-    if (v && typeof v === 'object' && '__bigint' in v && Object.keys(v).length === 1) {
+    if (
+      v &&
+      typeof v === 'object' &&
+      '__bigint' in v &&
+      Object.keys(v).length === 1
+    ) {
       return BigInt((v as { __bigint: string }).__bigint)
     }
     return v
@@ -41,13 +50,34 @@ export function normalizeUserId(userId: string): string {
   return id
 }
 
+let schemaReady = false
+
+/** Idempotent bootstrap for serverless cold starts (also covered by db:migrate). */
+export async function ensureDbSchema(): Promise<void> {
+  if (schemaReady) return
+  const db = getPgDb()
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS wallet_books (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      payload TEXT NOT NULL,
+      watched_symbols TEXT NOT NULL DEFAULT '[]',
+      updated_at TEXT NOT NULL
+    )
+  `)
+  schemaReady = true
+}
+
 export async function readBookRecord(
   userId: string,
 ): Promise<BookRecord | null> {
   await ensureDbSchema()
   const id = normalizeUserId(userId)
-  const db = getDb()
-  const rows = await db.select().from(books).where(eq(books.userId, id)).limit(1)
+  const db = getPgDb()
+  const rows = await db
+    .select()
+    .from(walletBooks)
+    .where(eq(walletBooks.userId, id))
+    .limit(1)
   const row = rows[0]
   if (!row) return null
   const record = parsePayload<BookRecord>(row.payload)
@@ -87,9 +117,9 @@ export async function writeBookRecord(
     updatedAt: new Date().toISOString(),
   }
 
-  const db = getDb()
+  const db = getPgDb()
   await db
-    .insert(books)
+    .insert(walletBooks)
     .values({
       userId: id,
       payload: stringifyPayload(next),
@@ -97,13 +127,26 @@ export async function writeBookRecord(
       updatedAt: next.updatedAt,
     })
     .onConflictDoUpdate({
-      target: books.userId,
+      target: walletBooks.userId,
       set: {
         payload: stringifyPayload(next),
         watchedSymbols: JSON.stringify(watchedSymbols),
         updatedAt: next.updatedAt,
       },
     })
+
+  // Keep relational buckets in sync so decisions.run sees UI plans.
+  try {
+    const bucket = next.bucket as Bucket
+    if (bucket && typeof bucket === 'object' && typeof bucket.id === 'string') {
+      await syncBucketToPostgres({
+        ...bucket,
+        userId: id,
+      })
+    }
+  } catch (err) {
+    console.error('[db] bucket sync failed', err)
+  }
 
   return next
 }

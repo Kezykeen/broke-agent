@@ -5,3 +5,4 @@ export { defaultWalletState, enqueueDecisions, registerWorkers, setupQueues } fr
 export { alreadyDone, withRun } from './runs.ts';
 export { serveDataApi } from './dataServer.ts';
 export { enqueueEvent, listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
+export { liveWalletState, registerExecutionWorkers } from './executionWorkers.ts';

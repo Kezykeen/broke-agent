@@ -17,8 +17,8 @@
     "@broke-agent/db": "0.0.0",
     "@broke-agent/marketdata": "0.0.0",
     "@broke-agent/server": "0.0.0",
-    "@libsql/client": "^0.18.0",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "typescript": "~7.0.2",

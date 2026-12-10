@@ -31,7 +31,7 @@ export async function enqueueDecisions(boss: PgBoss, data: DecisionsRunData = {}
   return boss.send('decisions.run', data, { singletonKey: keys.decisions(new Date(), data.companyId, data.trigger) });
 }
 
-/** Default walletState until PeeKay's live one is wired in: his snapshot, with spend from our intents. */
+/** Fallback walletState when live chain snapshot is unavailable: permission + spend from intents. */
 export const defaultWalletState: DecisionsDeps['walletState'] = async (bucket, { db }) =>
   getWalletSnapshot({ bucket, spentAgainstCap: await spentAgainstCap(db, bucket.id) });
 

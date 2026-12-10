@@ -1,7 +1,9 @@
+import {
+  latestOrderIntentsForBucket,
+  latestStockScoresForBucket,
+} from '@broke-agent/db'
 import { readBookRecord, writeBookRecord, type BookRecord } from './bookStore.ts'
-import { verifyUsdcDeposit } from './budgetDeposit.ts'
 import { parseJson, stringifyJson } from './serialize.ts'
-import { treasuryAddress } from './config.ts'
 import { requireWalletAuth } from './walletAuth.ts'
 import type { ApiResult } from './types.ts'
 
@@ -18,7 +20,6 @@ function headersOf(
 
 /**
  * /api/book/state — durable per-wallet book (not market data).
- * /api/book/budget/deposit — credit budget after verified on-chain USDC transfer.
  *
  * Auth: wallet personal_sign headers (x-broke-*).
  * Writes: optimistic concurrency via body.updatedAt / If-Match-style check.
@@ -32,72 +33,6 @@ export async function handleBookStateApi(
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   const hdrs = headersOf(headers)
-
-  if (path === '/api/book/budget/deposit') {
-    if (method !== 'POST') return json(405, { error: 'method not allowed' })
-    let body: { userId?: string; txHash?: string; amountUsdc?: number }
-    try {
-      body = parseJson(bodyText || '{}')
-    } catch {
-      return json(400, { error: 'invalid JSON body' })
-    }
-    const userId = (body.userId ?? searchParams.get('userId') ?? '').toLowerCase()
-    if (!userId) return json(400, { error: 'userId required' })
-    const auth = await requireWalletAuth(hdrs, userId)
-    if ('error' in auth) return json(auth.status, { error: auth.error, code: 'AUTH' })
-
-    if (!treasuryAddress()) {
-      return json(503, {
-        error: 'Treasury not configured',
-        code: 'TREASURY_UNAVAILABLE',
-        hint: 'Set TREASURY_ADDRESS (or SPENDER_ADDRESS) to receive USDC deposits',
-      })
-    }
-    if (!body.txHash) return json(400, { error: 'txHash required' })
-    const minAmount = BigInt(Math.round((body.amountUsdc ?? 0) * 1_000_000))
-    if (minAmount <= 0n) {
-      return json(400, { error: 'amountUsdc must be > 0' })
-    }
-
-    try {
-      const { amountMicro } = await verifyUsdcDeposit({
-        txHash: body.txHash,
-        payer: auth.address,
-        minAmountMicro: minAmount,
-      })
-      const existing = await readBookRecord(auth.address)
-      if (!existing) {
-        return json(404, {
-          error: 'book not found — open the app once to create a book first',
-          code: 'BOOK_NOT_FOUND',
-        })
-      }
-      const budget = existing.budget as {
-        total: bigint
-        spent: bigint
-        remaining: bigint
-      }
-      const nextBudget = {
-        ...budget,
-        total: BigInt(budget.total) + amountMicro,
-        remaining: BigInt(budget.remaining) + amountMicro,
-      }
-      const record = await writeBookRecord(auth.address, {
-        ...existing,
-        budget: nextBudget,
-      })
-      return json(200, {
-        ok: true,
-        creditedMicro: amountMicro.toString(),
-        record,
-      })
-    } catch (err) {
-      return json(400, {
-        error: err instanceof Error ? err.message : 'deposit verification failed',
-        code: 'DEPOSIT_INVALID',
-      })
-    }
-  }
 
   if (path !== '/api/book/state') return null
 
@@ -120,6 +55,28 @@ export async function handleBookStateApi(
           code: 'BOOK_NOT_FOUND',
           userId,
         })
+      }
+      // Prefer live scores + intents from Postgres when the worker has run.
+      try {
+        const bucketId = (record.bucket as { id?: string } | null)?.id
+        if (bucketId) {
+          const [liveScores, liveIntents] = await Promise.all([
+            latestStockScoresForBucket(bucketId),
+            latestOrderIntentsForBucket(bucketId),
+          ])
+          if (liveScores.length || liveIntents.length) {
+            return json(200, {
+              ok: true,
+              record: {
+                ...record,
+                ...(liveScores.length ? { scores: liveScores } : {}),
+                ...(liveIntents.length ? { intents: liveIntents } : {}),
+              },
+            })
+          }
+        }
+      } catch {
+        /* DB overlays optional on cold start */
       }
       return json(200, { ok: true, record })
     } catch (err) {
