@@ -16,8 +16,8 @@ function isAddress(value: string | undefined): value is `0x${string}` {
 }
 
 export function executionNetwork(): 'base-sepolia' | 'base' {
-  const raw = (env('APP_NETWORK') ?? env('VITE_APP_NETWORK') ?? 'base-sepolia').toLowerCase()
-  return raw === 'base' || raw === 'mainnet' ? 'base' : 'base-sepolia'
+  const raw = (env('APP_NETWORK') ?? env('VITE_APP_NETWORK') ?? 'base').toLowerCase()
+  return raw === 'base-sepolia' || raw === 'sepolia' ? 'base-sepolia' : 'base'
 }
 
 export function executionChain() {

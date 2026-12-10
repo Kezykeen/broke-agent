@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useAccount } from 'wagmi'
+import { useAccount, useSwitchChain } from 'wagmi'
+import { base } from 'wagmi/chains'
 import { usdcToMicro } from '@broke-agent/x402'
 import { companyIdsForSymbols } from '../data/companies'
 import {
@@ -31,6 +32,7 @@ export function useSpendPermissionActions(
   watchedSymbols: string[] = [],
 ) {
   const { address, connector, chainId } = useAccount()
+  const { switchChainAsync } = useSwitchChain()
   const walletConfig = useWalletConfig()
   const qc = useQueryClient()
 
@@ -43,12 +45,22 @@ export function useSpendPermissionActions(
           'Spend limits aren’t available yet — try again later',
         )
       }
-      const targetChainId = chainId ?? cfg.chainId
       // Base Account (keys.coinbase.com) refuses spend grants on Sepolia for many wallets.
-      if (targetChainId === 84532 || cfg.network === 'base-sepolia') {
+      if (cfg.network === 'base-sepolia' || cfg.chainId === 84532) {
         throw new Error(
-          'Spend limits need Base mainnet — switch the app to Base and try again',
+          'Spend limits need Base mainnet — restart the app with APP_NETWORK=base',
         )
+      }
+      const targetChainId =
+        cfg.chainId === 84532 ? (84532 as const) : base.id
+      if (chainId !== targetChainId) {
+        try {
+          await switchChainAsync({ chainId: targetChainId })
+        } catch {
+          throw new Error(
+            'Switch your wallet to Base mainnet, then try renew again',
+          )
+        }
       }
       const provider = await getBaseProvider(connector)
       let permission: StoredSpendPermission
