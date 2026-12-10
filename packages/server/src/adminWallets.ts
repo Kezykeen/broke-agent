@@ -1,0 +1,16 @@
+// Wallets allowed to see the admin page (/app/admin) and call /api/admin/*.
+// Browser-safe: no Node or database imports, so the web app imports this same
+// list to decide whether to show the Admin nav item. The server is what
+// enforces it: every /api/admin call also needs a valid wallet signature from
+// one of these addresses.
+//
+// Add addresses lowercase or checksummed; they are compared lowercase.
+export const ADMIN_WALLETS: readonly string[] = [
+  // '0xYourWalletAddress',
+]
+
+export function isAdminWallet(address: string | null | undefined): boolean {
+  if (!address) return false
+  const a = address.trim().toLowerCase()
+  return ADMIN_WALLETS.some((w) => w.trim().toLowerCase() === a)
+}

@@ -26,6 +26,11 @@ export const queryKeys = {
     all: ['x402'] as const,
     status: () => [...queryKeys.x402.all, 'status'] as const,
   },
+  admin: {
+    all: ['admin'] as const,
+    overview: (userId: string) =>
+      [...queryKeys.admin.all, 'overview', userId.toLowerCase()] as const,
+  },
   insights: {
     all: ['insights'] as const,
     newsWatch: (symbols: string[]) =>

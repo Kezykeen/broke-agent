@@ -1,3 +1,4 @@
+export { AdminPanel } from './AdminPanel'
 export { ApprovalsPanel } from './ApprovalsPanel'
 export { IdeasPanel } from './IdeasPanel'
 export { ListeningPanel } from './ListeningPanel'

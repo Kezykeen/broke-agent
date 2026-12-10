@@ -10,10 +10,12 @@
     ".": "./src/index.ts",
     "./http": "./src/http.ts",
     "./auth": "./src/walletAuth.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./admin-wallets": "./src/adminWallets.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@broke-agent/contracts": "0.0.0",
@@ -21,8 +23,12 @@
     "@broke-agent/executor": "0.0.0",
     "@broke-agent/listening": "0.0.0",
     "@broke-agent/marketdata": "0.0.0",
+    "@broke-agent/scheduler": "0.0.0",
     "@broke-agent/x402": "0.0.0",
     "drizzle-orm": "^0.45.4",
     "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

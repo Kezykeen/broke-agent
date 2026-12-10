@@ -7,6 +7,7 @@ export {
   requireWalletAuth,
   AUTH_TTL_SEC,
 } from './walletAuth.ts'
+export { ADMIN_WALLETS, isAdminWallet } from './adminWallets.ts'
 export {
   cdpConfigured,
   paymasterUrl,

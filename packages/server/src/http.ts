@@ -1,4 +1,5 @@
 import { handleMarketApi } from '@broke-agent/marketdata'
+import { handleAdminApi } from './admin.ts'
 import { handleBookStateApi } from './bookState.ts'
 import { handleInsightsApi } from './news.ts'
 import { handleTradesApi } from './trades.ts'
@@ -74,6 +75,11 @@ export async function handleAppApi(
     )
     if (result) return result
     return { status: 404, body: { error: `unknown insights route ${path}` } }
+  }
+
+  if (path.startsWith('/api/admin')) {
+    const result = await handleAdminApi(method, path, searchParams, bodyText, headers)
+    if (result) return result
   }
 
   return { status: 404, body: { error: `unknown api route ${path}` } }

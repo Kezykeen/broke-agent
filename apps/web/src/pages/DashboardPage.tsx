@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
+  AdminPanel,
   ApprovalsPanel,
   IdeasPanel,
   ListeningPanel,
@@ -19,7 +20,9 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { useBook } from '../providers/BookProvider'
 import { useWalletConfig } from '../hooks/useWalletConfig'
+import { isAdminWallet } from '@broke-agent/server/admin-wallets'
 import {
+  adminNavItem,
   analyticsChildren,
   appPath,
   isAppSection,
@@ -35,8 +38,9 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [analyticsOpen, setAnalyticsOpen] = useState(true)
-  const { bucket, snapshot, marketStatus, refreshMarket, bookHydrating } =
+  const { bucket, snapshot, marketStatus, refreshMarket, bookHydrating, userId } =
     useBook()
+  const isAdmin = isAdminWallet(userId)
   const walletConfig = useWalletConfig()
   const networkLabel = formatNetworkLabel(walletConfig.data?.network)
 
@@ -79,6 +83,7 @@ export function DashboardPage() {
     const all = [
       ...navMain,
       ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
+      adminNavItem,
     ]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
   }, [active])
@@ -89,6 +94,11 @@ export function DashboardPage() {
     return <Navigate to={appPath('overview')} replace />
   }
   if (!section) {
+    return <Navigate to={appPath('overview')} replace />
+  }
+  // The admin page exists only for allowlisted wallets (the API checks again).
+  // Wait for the wallet to load first, so a refresh on /app/admin doesn't bounce an admin.
+  if (section === 'admin' && !isAdmin && !bookHydrating) {
     return <Navigate to={appPath('overview')} replace />
   }
 
@@ -112,6 +122,7 @@ export function DashboardPage() {
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
             riskLabel={bucket.risk}
+            isAdmin={isAdmin}
           />
         </aside>
 
@@ -140,6 +151,7 @@ export function DashboardPage() {
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
                 riskLabel={bucket.risk}
+            isAdmin={isAdmin}
               />
             </aside>
           </div>
@@ -226,6 +238,7 @@ export function DashboardPage() {
               {active === 'settings' && <SettingsPanel />}
               {active === 'research' && <ResearchPanel />}
               {active === 'listening' && <ListeningPanel />}
+              {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
           </main>
         </div>
