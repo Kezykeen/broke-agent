@@ -7,14 +7,15 @@
 // Needs a real Postgres server (pg-boss does not run on PGlite) and a
 // long-running host (not Vercel): Railway, Render or Fly.io all work.
 import { PgBoss } from 'pg-boss';
-import { getPostgresUrl, openSystemDb } from '@broke-agent/db/pg';
+import { getPostgresUrl, openSystemDb, poolMax } from '@broke-agent/db/pg';
 import { serveDataApi } from './dataServer.ts';
 import { liveWalletState, registerExecutionWorkers } from './executionWorkers.ts';
 import { listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
 import { registerWorkers, setupQueues } from './workers.ts';
 
 const { db, close } = await openSystemDb();
-const boss = new PgBoss(getPostgresUrl());
+// pg-boss holds its pool plus one LISTEN connection, so it needs a session-mode URL.
+const boss = new PgBoss({ connectionString: getPostgresUrl(), max: poolMax('PGBOSS_POOL_MAX', 4) });
 boss.on('error', (err) => console.error('[pg-boss]', err));
 await boss.start();
 await setupQueues(boss);
