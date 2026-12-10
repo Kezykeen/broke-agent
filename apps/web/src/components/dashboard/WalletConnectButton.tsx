@@ -1,12 +1,23 @@
 import { useNavigate } from 'react-router-dom'
-import { useAccount, useConnect, useDisconnect } from 'wagmi'
+import { useAccount, useDisconnect } from 'wagmi'
+import { ConnectWalletModal } from '../shared/ConnectWalletModal'
 import { Button } from '../ui/Button'
+import { useConnectWalletModal } from '../../hooks/useConnectWalletModal'
 
 export function WalletConnectButton() {
-  const { address, isConnected, isConnecting } = useAccount()
-  const { connect, connectors, isPending } = useConnect()
+  const { address, isConnected } = useAccount()
   const { disconnect } = useDisconnect()
   const navigate = useNavigate()
+  const {
+    open,
+    openModal,
+    close,
+    options,
+    connect,
+    busy,
+    pendingConnectorId,
+    error,
+  } = useConnectWalletModal()
 
   if (isConnected && address) {
     return (
@@ -24,18 +35,20 @@ export function WalletConnectButton() {
     )
   }
 
-  const connector = connectors[0]
-  const busy = isConnecting || isPending
-
   return (
-    <Button
-      size="sm"
-      disabled={!connector || busy}
-      onClick={() => {
-        if (connector) connect({ connector })
-      }}
-    >
-      {busy ? 'Connecting…' : 'Connect Base'}
-    </Button>
+    <>
+      <Button size="sm" disabled={busy} onClick={openModal}>
+        {busy ? 'Connecting…' : 'Connect wallet'}
+      </Button>
+      <ConnectWalletModal
+        open={open}
+        onClose={close}
+        options={options}
+        busy={busy}
+        pendingConnectorId={pendingConnectorId}
+        error={error}
+        onConnect={(connector) => connect({ connector })}
+      />
+    </>
   )
 }

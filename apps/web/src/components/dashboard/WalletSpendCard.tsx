@@ -16,10 +16,12 @@ export function WalletSpendCard({
   busyKey,
   connected,
   planActive,
+  spendCapable,
   onCapChange,
   onPeriodChange,
   onRenew,
   onPause,
+  onUseBaseAccount,
 }: {
   spend: SpendLockReason;
   spenderReady: boolean;
@@ -29,13 +31,17 @@ export function WalletSpendCard({
   busyKey: string | null;
   connected: boolean;
   planActive: boolean;
+  /** Base Account connector — required for on-chain renew/pause. */
+  spendCapable: boolean;
   onCapChange: (value: string) => void;
   onPeriodChange: (value: string) => void;
   onRenew: () => void;
   onPause: () => void;
+  onUseBaseAccount?: () => void;
 }) {
   const capNum = Number(capUsdc) || 0;
   const periodNum = Number(periodDays) || 0;
+  const canRenew = connected && spenderReady && spendCapable;
 
   return (
     <Card elevated className="h-full">
@@ -107,18 +113,39 @@ export function WalletSpendCard({
           </div>
         </div>
 
-        <p className="font-mono text-[11px] text-fg-disabled mt-4">
-          {!expiresLabel
-            ? 'No on-chain limit yet — renew to set expiry'
-            : spend.locked
-              ? `Locked · was set to expire ${expiresLabel}`
-              : `Active until ${expiresLabel}`}
-        </p>
+        {connected && !spendCapable ? (
+          <div className="mt-4 rounded-[10px] border border-warning/30 bg-warning-soft/40 px-3 py-3">
+            <p className="text-sm text-fg">
+              Spend limits need{' '}
+              <span className="font-medium">Base Account</span> — Phantom,
+              MetaMask, and other extensions can browse the book but cannot
+              renew.
+            </p>
+            {onUseBaseAccount ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={onUseBaseAccount}
+              >
+                Switch to Base Account
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="font-mono text-[11px] text-fg-disabled mt-4">
+            {!expiresLabel
+              ? 'No on-chain limit yet — renew to set expiry'
+              : spend.locked
+                ? `Locked · was set to expire ${expiresLabel}`
+                : `Active until ${expiresLabel}`}
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            disabled={busyKey === "renew" || !connected || !spenderReady}
+            disabled={busyKey === "renew" || !canRenew}
             onClick={onRenew}
           >
             {busyKey === "renew" ? "Confirm in wallet…" : "Renew limit"}
@@ -126,7 +153,9 @@ export function WalletSpendCard({
           <Button
             size="sm"
             variant="outline"
-            disabled={busyKey === "pause" || !planActive}
+            disabled={
+              busyKey === "pause" || !planActive || !spendCapable
+            }
             onClick={onPause}
           >
             {busyKey === "pause"

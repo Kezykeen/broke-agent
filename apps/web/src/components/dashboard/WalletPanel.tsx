@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
+import { useAccount } from 'wagmi'
 import type { Bucket } from '@broke-agent/contracts'
 import { WalletOverviewCard } from './WalletOverviewCard'
 import { WalletPlanCard } from './WalletPlanCard'
 import { WalletSpendCard } from './WalletSpendCard'
+import { ConnectWalletModal } from '../shared/ConnectWalletModal'
 import { useBook } from '../../providers/BookProvider'
+import {
+  connectorSupportsSpendLimits,
+  isBaseAccountConnector,
+} from '../../functions/walletConnectors'
 import { spendLockReason } from '../../functions/spendLockReason'
+import { useConnectWalletModal } from '../../hooks/useConnectWalletModal'
 import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
 import { useToast } from '../../providers/ToastProvider'
@@ -27,6 +34,18 @@ export function WalletPanel() {
   } = useBook()
   const walletConfig = useWalletConfig()
   const toast = useToast()
+  const { connector } = useAccount()
+  const {
+    open,
+    openModal,
+    close,
+    options,
+    connect,
+    busy,
+    pendingConnectorId,
+    error,
+  } = useConnectWalletModal()
+  const spendCapable = connectorSupportsSpendLimits(connector)
 
   const [name, setName] = useState(bucket.name)
   const [risk, setRisk] = useState<Bucket['risk']>(bucket.risk)
@@ -99,6 +118,7 @@ export function WalletPanel() {
           busyKey={busyKey}
           connected={Boolean(connectedAddress)}
           planActive={bucket.status === 'active'}
+          spendCapable={spendCapable}
           onCapChange={setCapUsdc}
           onPeriodChange={setPeriodDays}
           onRenew={() => {
@@ -114,8 +134,24 @@ export function WalletPanel() {
               /* toasted in BookProvider */
             })
           }}
+          onUseBaseAccount={() => {
+            // Don't disconnect first — RequireWallet would kick to landing.
+            const base = options.find(isBaseAccountConnector)
+            if (base) connect({ connector: base })
+            else openModal()
+          }}
         />
       </div>
+
+      <ConnectWalletModal
+        open={open}
+        onClose={close}
+        options={options}
+        busy={busy}
+        pendingConnectorId={pendingConnectorId}
+        error={error}
+        onConnect={(next) => connect({ connector: next })}
+      />
 
       <WalletPlanCard
         name={name}

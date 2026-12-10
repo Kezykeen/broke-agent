@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAccount, useConnect } from 'wagmi'
+import { useAccount } from 'wagmi'
 import { ArrowRight } from 'lucide-react'
+import { ConnectWalletModal } from '../shared/ConnectWalletModal'
 import { Button } from '../ui/Button'
+import { useConnectWalletModal } from '../../hooks/useConnectWalletModal'
 import { cn } from '../../lib/cn'
 
 type GetStartedButtonProps = {
@@ -13,7 +15,7 @@ type GetStartedButtonProps = {
 }
 
 /**
- * Landing CTA: if already connected → /app/overview; otherwise connect Base then enter app.
+ * Landing CTA: if already connected → /app/overview; otherwise open wallet picker.
  */
 export function GetStartedButton({
   className,
@@ -22,11 +24,18 @@ export function GetStartedButton({
   children,
 }: GetStartedButtonProps) {
   const navigate = useNavigate()
-  const { isConnected, isConnecting } = useAccount()
-  const { connect, connectors, isPending, error } = useConnect()
+  const { isConnected } = useAccount()
+  const {
+    open,
+    openModal,
+    close,
+    options,
+    connect,
+    busy,
+    pendingConnectorId,
+    error,
+  } = useConnectWalletModal()
   const [intent, setIntent] = useState(false)
-  const connector = connectors[0]
-  const busy = isConnecting || isPending
   const navigated = useRef(false)
 
   useEffect(() => {
@@ -42,7 +51,7 @@ export function GetStartedButton({
     }
     setIntent(true)
     navigated.current = false
-    if (connector) connect({ connector })
+    openModal()
   }
 
   return (
@@ -50,7 +59,7 @@ export function GetStartedButton({
       <Button
         size={size}
         className={cn('group', fullWidth && 'w-full', className)}
-        disabled={!connector || busy}
+        disabled={busy && intent}
         onClick={onClick}
       >
         {busy && intent
@@ -65,9 +74,16 @@ export function GetStartedButton({
               </>
             ))}
       </Button>
-      {intent && error && (
-        <p className="mt-2 font-mono text-[11px] text-danger">{error.message}</p>
-      )}
+
+      <ConnectWalletModal
+        open={open}
+        onClose={close}
+        options={options}
+        busy={busy}
+        pendingConnectorId={pendingConnectorId}
+        error={error}
+        onConnect={(connector) => connect({ connector })}
+      />
     </div>
   )
 }

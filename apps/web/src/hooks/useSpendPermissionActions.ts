@@ -9,8 +9,12 @@ import {
   revokeOnChainSpendPermission,
   type StoredSpendPermission,
 } from '../lib/chain/spendPermission'
+import { connectorSupportsSpendLimits } from '../functions/walletConnectors'
 import { queryKeys } from '../lib/queryKeys'
 import { useWalletConfig } from './useWalletConfig'
+
+const SPEND_WALLET_REQUIRED =
+  'Spend limits need Base Account — disconnect, then reconnect with Base Account (not Phantom/MetaMask)'
 
 type ProviderLike = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>
@@ -39,6 +43,9 @@ export function useSpendPermissionActions(
   const renew = useMutation({
     mutationFn: async (input: { usdcCapUsdc: number; periodDays: number }) => {
       if (!address) throw new Error('Connect your wallet first')
+      if (!connectorSupportsSpendLimits(connector)) {
+        throw new Error(SPEND_WALLET_REQUIRED)
+      }
       const cfg = walletConfig.data
       if (!cfg?.spenderConfigured || !cfg.spender) {
         throw new Error(
@@ -81,6 +88,9 @@ export function useSpendPermissionActions(
             'Spend limits need Base mainnet — switch the app to Base and try again',
           )
         }
+        if (/missing or invalid parameters|unauthorized|method not found/i.test(msg)) {
+          throw new Error(SPEND_WALLET_REQUIRED)
+        }
         throw err instanceof Error ? err : new Error(msg || 'Spend renew failed')
       }
 
@@ -106,6 +116,9 @@ export function useSpendPermissionActions(
   const revoke = useMutation({
     mutationFn: async (permission: StoredSpendPermission) => {
       if (!address) throw new Error('Connect your wallet first')
+      if (!connectorSupportsSpendLimits(connector)) {
+        throw new Error(SPEND_WALLET_REQUIRED)
+      }
       const provider = await getBaseProvider(connector)
       return revokeOnChainSpendPermission({
         permission: permission as never,
@@ -117,5 +130,10 @@ export function useSpendPermissionActions(
     },
   })
 
-  return { renew, revoke, walletConfig }
+  return {
+    renew,
+    revoke,
+    walletConfig,
+    spendCapable: connectorSupportsSpendLimits(connector),
+  }
 }
