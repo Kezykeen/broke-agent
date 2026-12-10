@@ -38,6 +38,12 @@ export default defineConfig(({ mode }) => {
         ),
         '@broke-agent/server/http': path.resolve(rootDir, '../../packages/server/src/http.ts'),
         '@broke-agent/server': path.resolve(rootDir, '../../packages/server/src/index.ts'),
+        // Subpaths before the package root — otherwise `@broke-agent/db/pg` becomes `index.ts/pg`.
+        '@broke-agent/db/pg/testing': path.resolve(
+          rootDir,
+          '../../packages/db/src/pg/testing.ts',
+        ),
+        '@broke-agent/db/pg': path.resolve(rootDir, '../../packages/db/src/pg/index.ts'),
         '@broke-agent/db': path.resolve(rootDir, '../../packages/db/src/index.ts'),
       },
       dedupe: ['react', 'react-dom'],
