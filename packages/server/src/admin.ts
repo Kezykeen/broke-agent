@@ -20,9 +20,23 @@ import type { AdminOverview, ApiResult, JobSummary } from './types.ts'
 
 type Row = Record<string, unknown>
 
+// Tables a query found missing (database behind on migrations). Reset per overview.
+let missingTables = new Set<string>()
+
+/** A query whose table doesn't exist yet returns no rows instead of failing the whole page. */
 async function rows(db: SystemDb, query: ReturnType<typeof sql>): Promise<Row[]> {
-  const res = (await db.execute(query)) as unknown as { rows?: Row[] } | Row[]
-  return Array.isArray(res) ? res : (res.rows ?? [])
+  try {
+    const res = (await db.execute(query)) as unknown as { rows?: Row[] } | Row[]
+    return Array.isArray(res) ? res : (res.rows ?? [])
+  } catch (err) {
+    const e = err as { code?: string; message?: string; cause?: { code?: string; message?: string } }
+    const code = e.code ?? e.cause?.code
+    const msg = e.cause?.message ?? e.message ?? ''
+    if (code !== '42P01' && !/does not exist/.test(msg)) throw err
+    const m = /relation "([^"]+)" does not exist/.exec(msg)
+    missingTables.add(m?.[1] ?? 'unknown')
+    return []
+  }
 }
 
 async function one(db: SystemDb, query: ReturnType<typeof sql>): Promise<Row> {
@@ -46,6 +60,9 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
     last24h: {}, active: 0, queued: 0, lastCompletedAt: null, lastFailedAt: null, lastError: null,
   })
   const byName = new Map(spec.map(([name, s]) => [name, empty(name, s)]))
+  const unavailable = { available: false, note: 'No job queue found. Start the worker: yarn workspace @broke-agent/scheduler worker', queues: [...byName.values()] }
+  const exists = await rows(db, sql`select to_regclass('pgboss.job')::text as t`)
+  if (!exists[0]?.t) return unavailable
   try {
     const counts = await rows(db, sql`
       select name, state::text as state, count(*)::int as n
@@ -85,6 +102,7 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
 }
 
 export async function adminOverview(db: SystemDb, now = new Date()): Promise<AdminOverview> {
+  missingTables = new Set()
   const day = now.toISOString().slice(0, 10)
   const since24 = new Date(now.getTime() - 24 * 3600_000).toISOString()
   const since48 = new Date(now.getTime() - 48 * 3600_000).toISOString()
@@ -173,6 +191,9 @@ export async function adminOverview(db: SystemDb, now = new Date()): Promise<Adm
     warnings: [],
   }
   overview.warnings = warningsFor(overview, now)
+  if (missingTables.size) {
+    overview.warnings.unshift(`The database is missing tables (${[...missingTables].join(', ')}). Run: yarn workspace @broke-agent/db db:migrate`)
+  }
   return overview
 }
 

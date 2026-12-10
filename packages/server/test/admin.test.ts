@@ -1,6 +1,7 @@
 // Admin API: only allowlisted, signed wallets get in; the overview reads a real
 // migrated database (PGlite) and turns problems into plain-language warnings.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { sql } from 'drizzle-orm'
 import { privateKeyToAccount } from 'viem/accounts'
 import { createTestDb } from '@broke-agent/db/pg/testing'
 import { collectorCursors, llmCalls, orderIntents, rawItems, runs, type SystemDb } from '@broke-agent/db/pg'
@@ -92,6 +93,13 @@ describe('admin overview', () => {
       'LLM spend is at 84% of today\'s $0.50 cap.',
       '1 order intents have failed.',
     ]))
+  })
+
+  it('still loads when a migration is missing, and says which table', async () => {
+    await db.execute(sql`drop table wallet_books`)
+    const o = await adminOverview(db, NOW)
+    expect(o.trading.walletBooks).toBe(0)
+    expect(o.warnings[0]).toBe('The database is missing tables (wallet_books). Run: yarn workspace @broke-agent/db db:migrate')
   })
 
   it('warns about failed jobs, long runs, stale news and a spent budget', () => {
