@@ -8,9 +8,12 @@ function absoluteAppLogoUrl() {
   return `${window.location.origin}/favicon.svg`
 }
 
-/** Free public RPCs — Base Account on Sepolia for demos, Base for prod. */
+/**
+ * Base first — Base Account spend permissions are refused on Sepolia for many
+ * accounts (keys.coinbase.com: "This chain is not supported").
+ */
 export const wagmiConfig = createConfig({
-  chains: [baseSepolia, base],
+  chains: [base, baseSepolia],
   connectors: [
     baseAccount({
       appName: 'Broke-Agent',
@@ -18,8 +21,8 @@ export const wagmiConfig = createConfig({
     }),
   ],
   transports: {
-    [baseSepolia.id]: http('https://sepolia.base.org'),
     [base.id]: http('https://mainnet.base.org'),
+    [baseSepolia.id]: http('https://sepolia.base.org'),
   },
   multiInjectedProviderDiscovery: true,
 })

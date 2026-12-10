@@ -12,6 +12,9 @@ export function humanizeError(err: unknown, fallback: string): string {
   if (/spender|not configured/.test(lower)) {
     return 'This action isn’t available right now. Try again later.'
   }
+  if (/not supported|sepolia|mainnet/.test(lower) && /spend|chain|base/.test(lower)) {
+    return 'Spend limits need Base mainnet — switch network and try again'
+  }
   if (/conflict|409|stale|updated elsewhere/.test(lower)) {
     return 'Your plan changed elsewhere — refresh and try again'
   }

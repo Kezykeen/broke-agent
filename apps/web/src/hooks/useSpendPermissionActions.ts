@@ -43,16 +43,34 @@ export function useSpendPermissionActions(
           'Spend limits aren’t available yet — try again later',
         )
       }
+      const targetChainId = chainId ?? cfg.chainId
+      // Base Account (keys.coinbase.com) refuses spend grants on Sepolia for many wallets.
+      if (targetChainId === 84532 || cfg.network === 'base-sepolia') {
+        throw new Error(
+          'Spend limits need Base mainnet — switch the app to Base and try again',
+        )
+      }
       const provider = await getBaseProvider(connector)
-      const permission = (await renewOnChainSpendPermission({
-        account: address,
-        spender: cfg.spender,
-        token: cfg.usdc,
-        chainId: chainId ?? cfg.chainId,
-        allowance: usdcToMicro(input.usdcCapUsdc),
-        periodInDays: Math.max(1, input.periodDays),
-        provider: provider as never,
-      })) as StoredSpendPermission
+      let permission: StoredSpendPermission
+      try {
+        permission = (await renewOnChainSpendPermission({
+          account: address,
+          spender: cfg.spender,
+          token: cfg.usdc,
+          chainId: targetChainId,
+          allowance: usdcToMicro(input.usdcCapUsdc),
+          periodInDays: Math.max(1, input.periodDays),
+          provider: provider as never,
+        })) as StoredSpendPermission
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (/not supported|sepolia|84532/i.test(msg)) {
+          throw new Error(
+            'Spend limits need Base mainnet — switch the app to Base and try again',
+          )
+        }
+        throw err instanceof Error ? err : new Error(msg || 'Spend renew failed')
+      }
 
       const tokenPermissions = companyIdsForSymbols(watchedSymbols).map(
         (id) => `trade:${id}`,
