@@ -56,6 +56,8 @@ import {
   allocationCompanyIdsMatch,
   applyAllocationPcts,
   syncAllocationsToSymbols,
+  fundFromSpendLimit,
+  refundFromSpendLimit,
 } from '../functions/syncBucketAllocations'
 import type { BookState } from './bookTypes'
 import { BookContext, type BookContextValue } from './bookContext'
@@ -136,7 +138,7 @@ function hydrateBucket(
   const allocations = allocationCompanyIdsMatch(rawAllocations, watchedSymbols)
     ? rawAllocations
     : syncAllocationsToSymbols(rawAllocations, watchedSymbols)
-  return {
+  return fundFromSpendLimit({
     ...base,
     ...raw,
     userId,
@@ -148,7 +150,15 @@ function hydrateBucket(
       ),
     },
     allocations,
-  }
+  })
+}
+
+/** True when hydrating gave a plan cash it did not have in the saved record (save it back). */
+function fundedOnLoad(record: BookDurableRecord | undefined, next: BookState): boolean {
+  if (!record?.bucket) return false
+  const saved = (record.bucket.allocations ?? []).reduce((s, r) => s + (r.cashLeft ?? 0n), 0n)
+  const now = next.bucket.allocations.reduce((s, r) => s + r.cashLeft, 0n)
+  return saved === 0n && now > 0n
 }
 
 function hydrateFromRecord(
@@ -362,7 +372,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       ),
     })
 
-    if (isNew) {
+    if (isNew || fundedOnLoad(record, next)) {
       void flushBook(next)
         .then((saved) => {
           bookUpdatedAtRef.current = saved.updatedAt ?? null
@@ -694,12 +704,13 @@ export function BookProvider({ children }: { children: ReactNode }) {
       try {
         const result = await spendActions.renew.mutateAsync(input)
         const prev = stateRef.current
-        const bucket: Bucket = {
+        const capSpendOffset = spentAgainstCap(prev.trades, prev.bucket.id)
+        // A new limit is the plan's buying money: split it across the stocks by weight.
+        const bucket: Bucket = refundFromSpendLimit({
           ...prev.bucket,
           status: 'active',
           permission: result.bucketPermission,
-        }
-        const capSpendOffset = spentAgainstCap(prev.trades, prev.bucket.id)
+        }, capSpendOffset)
         const next: BookState = {
           ...withActiveBucket(prev, bucket, {
             spendPermission: result.permission,

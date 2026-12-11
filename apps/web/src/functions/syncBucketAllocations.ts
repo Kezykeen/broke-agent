@@ -115,3 +115,34 @@ export function allocationCompanyIdsMatch(
   const set = new Set(allocations.map((a) => a.companyId))
   return ids.every((id) => set.has(id))
 }
+
+/**
+ * A plan's buying money comes from its spend limit: a $100 limit with 25% on META
+ * gives META $25 to buy with. Plans were saved with $0 cash in every stock, so
+ * decisions sized every buy at $0. Fund the stocks from the limit, by weight,
+ * when the plan has a signed limit but no cash and no shares yet.
+ */
+export function fundFromSpendLimit(bucket: Bucket, spent = 0n): Bucket {
+  const cap = bucket.permission?.usdcCap ?? 0n
+  const signed = Boolean(bucket.permission?.hash) && bucket.permission.hash !== 'pending_onchain'
+  const cash = bucket.allocations.reduce((s, r) => s + r.cashLeft, 0n)
+  const held = bucket.allocations.some((r) => r.tokenHeld > 0n)
+  if (!signed || cap <= 0n || cash > 0n || held || !bucket.allocations.length) return bucket
+  const budget = cap > spent ? cap - spent : 0n
+  if (budget === 0n) return bucket
+  return {
+    ...bucket,
+    usdcTotal: budget,
+    allocations: withCashSplit(bucket.allocations.map(({ cashLeft: _c, ...r }) => r), budget),
+  }
+}
+
+/** Re-split the plan's cash from a new spend limit (renewal), keeping shares held. */
+export function refundFromSpendLimit(bucket: Bucket, spent = 0n): Bucket {
+  const cap = bucket.permission?.usdcCap ?? 0n
+  const budget = cap > spent ? cap - spent : 0n
+  return {
+    ...bucket,
+    allocations: withCashSplit(bucket.allocations.map(({ cashLeft: _c, ...r }) => r), budget),
+  }
+}
