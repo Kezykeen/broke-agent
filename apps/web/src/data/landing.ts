@@ -140,53 +140,15 @@ export type CompareRow = {
   feature: string;
   launch: CompareValue;
   scale: CompareValue;
-  enterprise: CompareValue;
 };
 
 export const compareRows: CompareRow[] = [
-  {
-    feature: "Wallet + investing plan",
-    launch: true,
-    scale: true,
-    enterprise: true,
-  },
-  {
-    feature: "Research + news signals",
-    launch: true,
-    scale: true,
-    enterprise: true,
-  },
-  {
-    feature: "Decision log & approvals",
-    launch: true,
-    scale: true,
-    enterprise: true,
-  },
-  {
-    feature: "Auto-trade under your limit",
-    launch: false,
-    scale: true,
-    enterprise: true,
-  },
-  {
-    feature: "Data spending budget",
-    launch: "Limited",
-    scale: "Pay as you go",
-    enterprise: "Custom",
-  },
-  { feature: "Portfolio groups", launch: false, scale: true, enterprise: true },
-  {
-    feature: "Team / multi-wallet",
-    launch: false,
-    scale: false,
-    enterprise: true,
-  },
-  {
-    feature: "Custom risk rules",
-    launch: false,
-    scale: false,
-    enterprise: true,
-  },
+  { feature: "Wallet + investing plan", launch: true, scale: true },
+  { feature: "Research + news signals", launch: true, scale: true },
+  { feature: "Decision log & approvals", launch: true, scale: true },
+  { feature: "Auto-trade under your limit", launch: false, scale: true },
+  { feature: "Data spending budget", launch: "Limited", scale: "Pay as you go" },
+  { feature: "Portfolio groups", launch: false, scale: true },
 ];
 
 export type FlowStep = {
@@ -315,7 +277,7 @@ export const socialLinks: SocialLink[] = [
   { label: "Discord", href: "https://discord.com" },
 ];
 
-export type PricingCtaKind = "free" | "trial" | "contact";
+export type PricingCtaKind = "free" | "trial";
 
 export type PricingPlan = {
   id: string;
@@ -359,16 +321,5 @@ export const pricingPlans: PricingPlan[] = [
       "Spend controls",
     ],
     ctaKind: "trial",
-  },
-  {
-    id: "team",
-    featured: false,
-    eyebrow: "Teams",
-    title: "Team",
-    body: "Custom limits, multi-wallet support, and onboarding for larger setups.",
-    price: { monthly: "Talk", annual: "Talk" },
-    period: "to us",
-    perks: ["Custom spend rules", "Multi-wallet support", "Dedicated help"],
-    ctaKind: "contact",
   },
 ];
