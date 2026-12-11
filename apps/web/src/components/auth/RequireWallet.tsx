@@ -1,11 +1,14 @@
 import { type ReactNode, useEffect } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAccount } from 'wagmi'
+import { AppLoader } from '../shared/AppLoader'
 
 /**
  * /app requires a connected wallet.
  * Not connected → landing (no interstitial connect page).
  * Disconnect while in-app → landing.
+ * While the wallet reconnects (e.g. after a refresh) show the same AppLoader
+ * the dashboard uses, so a refresh shows one loader, not two.
  */
 export function RequireWallet({ children }: { children: ReactNode }) {
   const { isConnected, isConnecting, isReconnecting } = useAccount()
@@ -19,11 +22,7 @@ export function RequireWallet({ children }: { children: ReactNode }) {
   }, [isConnected, isConnecting, isReconnecting, navigate])
 
   if (isConnecting || isReconnecting) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-bg text-fg">
-        <p className="font-mono text-sm text-fg-soft">Checking wallet…</p>
-      </div>
-    )
+    return <AppLoader />
   }
 
   if (!isConnected) {
