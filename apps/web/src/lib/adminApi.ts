@@ -97,7 +97,7 @@ export interface DbRowsPage {
 }
 
 export const fetchDbTables = (h: Record<string, string>) =>
-  adminFetch<{ tables: DbTable[] }>('/api/admin/db/tables', h)
+  adminFetch<{ tables: DbTable[] }>('/api/admin/db-tables', h)
 
 export const fetchDbRows = (
   h: Record<string, string>,
@@ -106,14 +106,14 @@ export const fetchDbRows = (
   const qs = new URLSearchParams({ table: p.table, page: String(p.page), pageSize: String(p.pageSize), dir: p.dir })
   if (p.q) qs.set('q', p.q)
   if (p.sort) qs.set('sort', p.sort)
-  return adminFetch<DbRowsPage>(`/api/admin/db/rows?${qs}`, h)
+  return adminFetch<DbRowsPage>(`/api/admin/db-rows?${qs}`, h)
 }
 
 export const fetchDbRow = (h: Record<string, string>, table: string, key: DbRow) =>
-  adminFetch<{ row: DbRow }>(`/api/admin/db/row?${new URLSearchParams({ table, key: JSON.stringify(key) })}`, h)
+  adminFetch<{ row: DbRow }>(`/api/admin/db-row?${new URLSearchParams({ table, key: JSON.stringify(key) })}`, h)
 
 export const deleteDbRow = (h: Record<string, string>, table: string, key: DbRow) =>
-  adminFetch<{ deleted: number }>('/api/admin/db/delete', h, { method: 'POST', body: JSON.stringify({ table, key }) })
+  adminFetch<{ deleted: number }>('/api/admin/db-delete', h, { method: 'POST', body: JSON.stringify({ table, key }) })
 
 export const updateDbRow = (h: Record<string, string>, table: string, key: DbRow, values: Record<string, unknown>) =>
-  adminFetch<{ row: DbRow }>('/api/admin/db/update', h, { method: 'POST', body: JSON.stringify({ table, key, values }) })
+  adminFetch<{ row: DbRow }>('/api/admin/db-update', h, { method: 'POST', body: JSON.stringify({ table, key, values }) })

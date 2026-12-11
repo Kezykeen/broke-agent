@@ -45,6 +45,14 @@ describe('admin access', () => {
   it('ignores routes outside /api/admin and refuses writes', async () => {
     expect(await handleAdminApi('GET', '/api/news/watch', new URLSearchParams())).toBeNull()
     expect((await handleAdminApi('POST', '/api/admin/overview', new URLSearchParams()))!.status).toBe(405)
+    expect((await handleAdminApi('POST', '/api/admin/db-tables', new URLSearchParams()))!.status).toBe(405)
+  })
+
+  it('keeps every admin route one level under /api/admin (the Vercel function only matches one segment)', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../src/admin.ts', import.meta.url), 'utf8')
+    const routes = [...src.matchAll(/'\/api\/admin\/([^']+)'/g)].map((m) => m[1])
+    expect(routes.length).toBeGreaterThan(3)
+    expect(routes.filter((r) => r.includes('/'))).toEqual([])
   })
 })
 
