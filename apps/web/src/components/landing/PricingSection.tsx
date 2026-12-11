@@ -4,7 +4,6 @@ import { compareRows, pricingPlans, type PricingCtaKind } from '../../data/landi
 import { cn } from '../../lib/cn'
 import { Reveal } from '../shared/Reveal'
 import { Badge } from '../ui/Badge'
-import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { CompareCell } from './CompareCell'
 import { GetStartedButton } from './GetStartedButton'
@@ -27,14 +26,6 @@ function PlanCta({ kind }: { kind: PricingCtaKind }) {
             Start 14-day trial
           </GetStartedButton>
         </div>
-      )
-    case 'contact':
-      return (
-        <a href="mailto:hello@broke-agent.app" className="mt-auto block">
-          <Button variant="outline" className="w-full">
-            Contact us
-          </Button>
-        </a>
       )
   }
 }
@@ -70,8 +61,7 @@ export function PricingSection() {
               Start free. Automate when you trust it.
             </h2>
             <p className="mt-4 text-fg-soft">
-              Try the app with manual approvals, then unlock auto-trading under a spend limit —
-              or talk to us for a team setup.
+              Try the app with manual approvals, then unlock auto-trading under a spend limit.
             </p>
           </div>
           <div
@@ -108,7 +98,7 @@ export function PricingSection() {
           </div>
         </Reveal>
 
-        <div className="mt-12 grid items-stretch gap-4 lg:grid-cols-3">
+        <div className="mt-12 grid items-stretch gap-4 md:grid-cols-2">
           {pricingPlans.map((plan, i) => (
             <Reveal key={plan.id} delay={100 + i * 90} className="h-full">
               <Card
@@ -175,7 +165,7 @@ export function PricingSection() {
               </p>
             </CardHeader>
             <div className="overflow-x-auto border-t border-border">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[440px] text-left text-sm">
                 <thead className="bg-surface-sunken">
                   <tr>
                     <th className="px-5 py-3 font-medium sm:px-6">Feature</th>
@@ -183,7 +173,6 @@ export function PricingSection() {
                     <th className="bg-brand-softest px-5 py-3 text-center font-medium text-brand sm:px-6">
                       Agent
                     </th>
-                    <th className="px-5 py-3 text-center font-medium sm:px-6">Team</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,9 +189,6 @@ export function PricingSection() {
                       </td>
                       <td className="bg-brand-softest/40 px-5 py-3.5 text-center sm:px-6">
                         <CompareCell value={row.scale} />
-                      </td>
-                      <td className="px-5 py-3.5 text-center sm:px-6">
-                        <CompareCell value={row.enterprise} />
                       </td>
                     </tr>
                   ))}
