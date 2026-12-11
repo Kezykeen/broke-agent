@@ -21,9 +21,19 @@ export function getPostgresUrl(): string {
   return url;
 }
 
+/**
+ * Pool sizes are kept small on purpose: Supabase's session pooler allows 15
+ * clients per database in total, shared by the worker, the dev server and any
+ * CLI run. Override with PG_POOL_MAX (app queries) or PGBOSS_POOL_MAX (pg-boss).
+ */
+export function poolMax(envName: string, fallback: number): number {
+  const n = Number(process.env[envName]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
 export function getPgDb(): NodePgDatabase<PgSchema> {
   if (db) return db;
-  pool = new pg.Pool({ connectionString: getPostgresUrl(), max: 5 });
+  pool = new pg.Pool({ connectionString: getPostgresUrl(), max: poolMax('PG_POOL_MAX', 3) });
   db = drizzle(pool, { schema });
   return db;
 }

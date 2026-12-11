@@ -30,6 +30,8 @@ export const queryKeys = {
     all: ['admin'] as const,
     overview: (userId: string) =>
       [...queryKeys.admin.all, 'overview', userId.toLowerCase()] as const,
+    commands: (userId: string) =>
+      [...queryKeys.admin.all, 'commands', userId.toLowerCase()] as const,
   },
   insights: {
     all: ['insights'] as const,

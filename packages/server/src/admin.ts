@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm'
 import { getPgDb, type SystemDb } from '@broke-agent/db/pg'
 import { JOBS } from '@broke-agent/scheduler/jobs'
+import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
 import { isAdminWallet } from './adminWallets.ts'
 import { requireWalletAuth } from './walletAuth.ts'
 import { stringifyJson } from './serialize.ts'
@@ -99,7 +100,8 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
       j.lastError = typeof out === 'string' ? out : (out?.message ?? out?.error ?? (out ? JSON.stringify(out) : null))
       if (j.lastError) j.lastError = j.lastError.slice(0, 400)
     }
-    return { available: true, queues: [...byName.values()] }
+    const started = await rows(db, sql`select max(started_on) as t from pgboss.job`)
+    return { available: true, lastStartedAt: iso(started[0]?.t), queues: [...byName.values()] }
   } catch {
     return unavailable
   }
@@ -206,6 +208,10 @@ export function warningsFor(o: AdminOverview, now: Date): string[] {
   const w: string[] = []
   const age = (at: string | null) => ageMinutes(at, now)
   if (!o.jobs.available) w.push('The worker has never run against this database, so no scheduled jobs are running.')
+  else {
+    const idle = age(o.jobs.lastStartedAt ?? null)
+    if (idle === null || idle > 20) w.push(`The worker looks stopped: no job has started for ${idle === null ? 'a long time' : `${idle} minutes`}.`)
+  }
   for (const j of o.jobs.queues) {
     const failed = j.last24h.failed ?? 0
     if (failed) w.push(`${j.name}: ${failed} failed in the last 24h${j.lastError ? ` (last error: ${j.lastError.slice(0, 120)})` : ''}.`)
@@ -229,6 +235,25 @@ export function warningsFor(o: AdminOverview, now: Date): string[] {
   return w
 }
 
+/**
+ * drizzle wraps every database error as "Failed query: <sql>", which hides why it
+ * failed. Show the underlying reason, with a hint for the usual connection problems.
+ */
+export function describeDbError(err: unknown): string {
+  const e = err as { message?: string; code?: string; cause?: { message?: string; code?: string } }
+  const code = e.cause?.code ?? e.code
+  const reason = e.cause?.message || e.message || String(err)
+  const hints: Record<string, string> = {
+    ECONNREFUSED: 'the database refused the connection. Is POSTGRES_URL pointing at localhost?',
+    ENOTFOUND: 'the database host was not found. Check the host in POSTGRES_URL.',
+    ETIMEDOUT: 'the database did not answer in time. Check the host and that it accepts outside connections.',
+    '28P01': 'the database rejected the username or password in POSTGRES_URL.',
+    '3D000': 'the database name in POSTGRES_URL does not exist.',
+  }
+  const hint = (code && hints[code]) || (/POSTGRES_URL is not set/.test(reason) ? 'POSTGRES_URL is not set for this deployment.' : /SSL|ssl/.test(reason) ? 'the database needs SSL: add ?sslmode=require to POSTGRES_URL.' : null)
+  return `Database error${code ? ` (${code})` : ''}: ${reason}${hint ? `. Likely cause: ${hint}` : ''}`
+}
+
 function json(status: number, body: unknown): ApiResult {
   return { status, body: JSON.parse(stringifyJson(body)) }
 }
@@ -237,12 +262,13 @@ export async function handleAdminApi(
   method: string,
   pathname: string,
   _searchParams: URLSearchParams,
-  _bodyText?: string,
+  bodyText?: string,
   headers?: Record<string, string | string[] | undefined>,
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/api/admin')) return null
-  if (method !== 'GET') return json(405, { error: 'method not allowed' })
+  const writable = path === '/api/admin/commands'
+  if (method !== 'GET' && !(writable && method === 'POST')) return json(405, { error: 'method not allowed' })
 
   const auth = await requireWalletAuth(headers ?? {})
   if ('error' in auth) return json(auth.status, { error: auth.error })
@@ -252,7 +278,19 @@ export async function handleAdminApi(
     try {
       return json(200, { ok: true, ...(await adminOverview(getPgDb() as unknown as SystemDb)) })
     } catch (err) {
-      return json(500, { error: (err as Error).message })
+      return json(500, { error: describeDbError(err) })
+    }
+  }
+  if (path === '/api/admin/commands') {
+    const db = getPgDb() as unknown as SystemDb
+    try {
+      if (method === 'GET') return json(200, await listAdminCommands(db))
+      let body: { command?: unknown; args?: unknown }
+      try { body = JSON.parse(bodyText || '{}') } catch { return json(400, { error: 'invalid JSON body' }) }
+      const res = await queueAdminCommand(db, auth.address, body)
+      return json(res.status, res.body)
+    } catch (err) {
+      return json(500, { error: describeDbError(err) })
     }
   }
   return json(404, { error: `unknown admin route ${path}` })

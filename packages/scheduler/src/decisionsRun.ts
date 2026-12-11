@@ -66,7 +66,7 @@ export async function spentAgainstCap(db: SystemDb, bucketId: string): Promise<b
 }
 
 export async function runDecisions(
-  db: SystemDb, opts: { runId: string; asOf: Date; companyId?: string }, deps: DecisionsDeps,
+  db: SystemDb, opts: { runId: string; asOf: Date; companyId?: string; bucketId?: string }, deps: DecisionsDeps,
 ): Promise<DecisionsStats> {
   const asOf = opts.asOf.toISOString();
   const runDate = asOf.slice(0, 10);
@@ -75,6 +75,7 @@ export async function runDecisions(
 
   const bucketRows = await db.select().from(buckets).where(ne(buckets.status, 'closed'));
   for (const b of bucketRows) {
+    if (opts.bucketId && b.id !== opts.bucketId) continue;     // e.g. a news scenario decides only for its test bucket
     const allocs = await db.select().from(bucketAllocations).where(eq(bucketAllocations.bucketId, b.id));
     const bucket = toBucket(b, allocs);
     const wallet = await deps.walletState(bucket, { db, asOf: opts.asOf });
