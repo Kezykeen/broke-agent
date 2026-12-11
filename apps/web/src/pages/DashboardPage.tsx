@@ -7,6 +7,8 @@ import {
   IdeasPanel,
   ListeningPanel,
   OverviewPanel,
+  PlanDetailPanel,
+  PlansPanel,
   ResearchPanel,
   SettingsPanel,
   Sidebar,
@@ -26,15 +28,19 @@ import {
   analyticsChildren,
   appPath,
   isAppSection,
+  isSettingsTab,
   navMain,
+  settingsChildren,
+  settingsPath,
   type AppSection,
+  type SettingsTab,
 } from '../data/dashboardNav'
 import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
 import { cn } from '../lib/cn'
 
 export function DashboardPage() {
-  const { section: sectionParam } = useParams()
+  const { section: sectionParam, sub } = useParams()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [analyticsOpen, setAnalyticsOpen] = useState(true)
@@ -49,6 +55,10 @@ export function DashboardPage() {
     : isAppSection(sectionParam)
       ? sectionParam
       : null
+
+  const planId = section === 'plans' && sub ? sub : undefined
+  const settingsTab: SettingsTab | null =
+    section === 'settings' && isSettingsTab(sub) ? sub : null
 
   // Kill document scroll while the app shell is mounted (body/html can otherwise
   // still move and show empty black below the fixed layout).
@@ -80,13 +90,21 @@ export function DashboardPage() {
   const lockPanel = active === 'settings'
 
   const title = useMemo(() => {
+    if (active === 'plans' && planId) {
+      return bucket.id === planId ? bucket.name || 'Plan' : 'Plan'
+    }
+    if (active === 'settings') {
+      return (
+        settingsChildren.find((c) => c.id === settingsTab)?.label ?? 'Settings'
+      )
+    }
     const all = [
       ...navMain,
       ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
       adminNavItem,
     ]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
-  }, [active])
+  }, [active, planId, settingsTab, bucket.id, bucket.name])
 
   const spend = spendLockReason(bucket, snapshot)
 
@@ -95,6 +113,13 @@ export function DashboardPage() {
   }
   if (!section) {
     return <Navigate to={appPath('overview')} replace />
+  }
+  if (section === 'settings' && !settingsTab) {
+    return <Navigate to={settingsPath('preferences')} replace />
+  }
+  // Stray /app/wallet/:id style paths — drop the junk segment.
+  if (sub && section !== 'plans' && section !== 'settings') {
+    return <Navigate to={appPath(section)} replace />
   }
   // The admin page exists only for allowlisted wallets (the API checks again).
   // Wait for the wallet to load first, so a refresh on /app/admin doesn't bounce an admin.
@@ -119,6 +144,7 @@ export function DashboardPage() {
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
+            settingsTab={settingsTab}
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
             riskLabel={bucket.risk}
@@ -147,11 +173,12 @@ export function DashboardPage() {
               </div>
               <Sidebar
                 active={active}
+                settingsTab={settingsTab}
                 analyticsOpen={analyticsOpen}
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
                 riskLabel={bucket.risk}
-            isAdmin={isAdmin}
+                isAdmin={isAdmin}
               />
             </aside>
           </div>
@@ -231,15 +258,23 @@ export function DashboardPage() {
               {active === 'overview' && (
                 <OverviewPanel
                   onOpenApprovals={() => go('approvals')}
-                  onOpenWallet={() => go('wallet')}
+                  onOpenPlans={() => go('plans')}
                   onOpenIdeas={() => go('signals')}
                 />
               )}
               {active === 'approvals' && <ApprovalsPanel />}
+              {active === 'plans' &&
+                (planId ? (
+                  <PlanDetailPanel planId={planId} />
+                ) : (
+                  <PlansPanel />
+                ))}
               {active === 'wallet' && <WalletPanel />}
               {active === 'signals' && <IdeasPanel />}
               {active === 'execution' && <TradesPanel />}
-              {active === 'settings' && <SettingsPanel />}
+              {active === 'settings' && settingsTab && (
+                <SettingsPanel tab={settingsTab} />
+              )}
               {active === 'research' && <ResearchPanel />}
               {active === 'listening' && <ListeningPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}

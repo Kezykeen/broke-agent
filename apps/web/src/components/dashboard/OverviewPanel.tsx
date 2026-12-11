@@ -25,11 +25,11 @@ import { useToast } from '../../providers/ToastProvider'
 
 export function OverviewPanel({
   onOpenApprovals,
-  onOpenWallet,
+  onOpenPlans,
   onOpenIdeas,
 }: {
   onOpenApprovals?: () => void
-  onOpenWallet?: () => void
+  onOpenPlans?: () => void
   onOpenIdeas?: () => void
 }) {
   const {
@@ -50,7 +50,11 @@ export function OverviewPanel({
   } = useBook()
   const toast = useToast()
 
-  const pending = intents.filter((i) => i.state === 'created' && i.route === 'suggest')
+  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
+  const planTrades = trades.filter((t) => t.bucketId === bucket.id)
+  const pending = planIntents.filter(
+    (i) => i.state === 'created' && i.route === 'suggest',
+  )
   const doneCount = priorities.filter((p) => p.done).length
   const allReady = priorities.length > 0 && doneCount === priorities.length
   const openPriorities = priorities.filter((p) => !p.done)
@@ -88,14 +92,14 @@ export function OverviewPanel({
     },
     {
       label: 'Completed trades',
-      value: String(trades.length),
-      detail: trades.length > 0 ? 'In your book' : 'None yet',
-      positive: trades.length > 0,
+      value: String(planTrades.length),
+      detail: planTrades.length > 0 ? 'In your book' : 'None yet',
+      positive: planTrades.length > 0,
     },
     {
       label: 'Spend left',
       value: formatUsdc(snapshot.allowanceLeft),
-      detail: snapshot.authorized ? 'Limit active' : 'Renew in Wallet',
+      detail: snapshot.authorized ? 'Limit active' : 'Renew in Plans',
       positive: snapshot.authorized && snapshot.allowanceLeft > 0n,
     },
   ]
@@ -284,8 +288,8 @@ export function OverviewPanel({
             <ul className="space-y-0.5" aria-label="Setup checklist">
               {openPriorities.map((item) => {
                 const go =
-                  item.href === 'wallet'
-                    ? onOpenWallet
+                  item.href === 'plans'
+                    ? onOpenPlans
                     : item.href === 'approvals'
                       ? onOpenApprovals
                       : undefined
@@ -506,7 +510,7 @@ export function OverviewPanel({
               <Skeleton className="h-5 w-6 rounded-[6px]" />
             ) : (
               <Badge tone="neutral" className="normal-case tracking-normal">
-                {intents.length}
+                {planIntents.length}
               </Badge>
             )}
           </CardHeader>
@@ -530,11 +534,11 @@ export function OverviewPanel({
                   </li>
                 ))}
               </ul>
-            ) : intents.length === 0 ? (
+            ) : planIntents.length === 0 ? (
               <OverviewRecommendationsEmpty onOpenIdeas={onOpenIdeas} />
             ) : (
               <ul className="divide-y divide-border">
-                {intents.slice(0, 5).map((intent) => {
+                {planIntents.slice(0, 5).map((intent) => {
                   const company = companyById(intent.companyId)
                   return (
                     <li

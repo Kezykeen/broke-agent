@@ -43,6 +43,8 @@ function baseBookState(
 
   return {
     userId,
+    buckets: [bucket],
+    activeBucketId: bucket.id,
     bucket,
     intents: [],
     trades: [],
@@ -57,7 +59,9 @@ function baseBookState(
       at: new Date().toISOString(),
     },
     priorities: [],
+    capSpendOffsetByBucket: { [bucket.id]: 0n },
     capSpendOffset: 0n,
+    spendByBucket: { [bucket.id]: null },
     spendPermission: null,
     watchedSymbols,
     quotes: [],
@@ -96,7 +100,7 @@ export function derivePriorities(input: {
   label: string
   done: boolean
   doneLabel: string
-  href: 'wallet' | 'approvals' | null
+  href: 'plans' | 'approvals' | null
 }[] {
   return [
     {
@@ -111,7 +115,7 @@ export function derivePriorities(input: {
       label: 'Renew your spend limit',
       doneLabel: 'Spend limit active',
       done: input.spendOnChain,
-      href: 'wallet',
+      href: 'plans',
     },
     {
       id: 'approvals',

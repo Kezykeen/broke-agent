@@ -60,10 +60,15 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
     last24h: {}, active: 0, queued: 0, lastCompletedAt: null, lastFailedAt: null, lastError: null,
   })
   const byName = new Map(spec.map(([name, s]) => [name, empty(name, s)]))
-  const unavailable = { available: false, note: 'No job queue found. Start the worker: yarn workspace @broke-agent/scheduler worker', queues: [...byName.values()] }
-  const exists = await rows(db, sql`select to_regclass('pgboss.job')::text as t`)
-  if (!exists[0]?.t) return unavailable
+  const unavailable = {
+    available: false,
+    note: 'No job queue found. Start the worker against this database: yarn workspace @broke-agent/scheduler worker',
+    queues: [...byName.values()],
+  }
+  // Probe + reads must never 500 the whole admin page (prod often has no pgboss yet).
   try {
+    const exists = await rows(db, sql`select to_regclass('pgboss.job')::text as t`)
+    if (!exists[0]?.t) return unavailable
     const counts = await rows(db, sql`
       select name, state::text as state, count(*)::int as n
       from pgboss.job where created_on > now() - interval '24 hours'
@@ -96,8 +101,7 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
     }
     return { available: true, queues: [...byName.values()] }
   } catch {
-    // No pgboss schema yet: the worker has never started against this database.
-    return { available: false, note: 'No job queue found. Start the worker: yarn workspace @broke-agent/scheduler worker', queues: [...byName.values()] }
+    return unavailable
   }
 }
 

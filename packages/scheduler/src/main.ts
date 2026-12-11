@@ -3,6 +3,7 @@
 // Optionally serves /data/*.
 //
 //   POSTGRES_URL=postgres://... DATA_API_PORT=8787 yarn workspace @broke-agent/scheduler worker
+//   On Render, PORT is set for you; a free Web Service can host this process.
 //
 // Needs a real Postgres server (pg-boss does not run on PGlite) and a
 // long-running host (not Vercel): Railway, Render or Fly.io all work.
@@ -26,9 +27,11 @@ await registerWorkers(boss, db, {
 await registerListeningWorkers(boss, db, deps);
 await registerExecutionWorkers(boss, db);
 
-const port = Number(process.env.DATA_API_PORT);
+// Render injects PORT and only routes to a process bound on that port.
+// DATA_API_PORT is the local override when PORT is unset.
+const port = Number(process.env.PORT || process.env.DATA_API_PORT);
 const server = port ? serveDataApi(db, port) : null;
-console.log(`worker up${server ? `, /data/* on :${port}` : ''}`);
+console.log(`worker up${server ? `, /data/* on 0.0.0.0:${port}` : ''}`);
 
 async function shutdown() {
   server?.close();

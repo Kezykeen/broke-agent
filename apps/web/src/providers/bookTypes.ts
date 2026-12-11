@@ -14,6 +14,11 @@ export type MarketStatus = 'idle' | 'loading' | 'live' | 'error'
 
 export type BookState = {
   userId: string
+  /** All plans for this wallet (source of truth). */
+  buckets: Bucket[]
+  /** Selected plan id — drives `bucket` / spend mirrors below. */
+  activeBucketId: string
+  /** Active plan projection (always `buckets.find(activeBucketId)`). */
   bucket: Bucket
   intents: OrderIntent[]
   trades: Trade[]
@@ -26,7 +31,7 @@ export type BookState = {
     label: string
     done: boolean
     doneLabel: string
-    href: 'wallet' | 'approvals' | null
+    href: 'plans' | 'approvals' | null
   }[]
   /** Live Yahoo marks */
   quotes: LiveQuote[]
@@ -37,9 +42,13 @@ export type BookState = {
   marketAsOf: string | null
   marketError: string | null
   lastSpendPayload: unknown | null
-  /** Trades before this offset no longer count against the period cap (set on renew). */
+  /** Per-plan renew offsets (trades before offset ignore the period cap). */
+  capSpendOffsetByBucket: Record<string, bigint>
+  /** Active plan offset mirror. */
   capSpendOffset: bigint
-  /** Signed Base spend permission — persisted with book state for status/revoke. */
+  /** Per-plan signed Base spend permissions. */
+  spendByBucket: Record<string, StoredSpendPermission | null>
+  /** Active plan spend mirror — used for status/revoke. */
   spendPermission: StoredSpendPermission | null
   /** Yahoo tickers the agent listens on (market feed universe). */
   watchedSymbols: string[]

@@ -42,6 +42,12 @@ import {
   normalizeWatchedSymbols,
 } from '../data/companies'
 import {
+  normalizeBookPlans,
+  selectActiveBucket,
+  withActiveBucket,
+  withClosedBucket,
+} from '../functions/bookPlans'
+import {
   defaultBookState,
   derivePriorities,
   emptyBookState,
@@ -118,6 +124,33 @@ function initialState(userId: string): BookState {
   return { ...emptyBookState(userId), ...emptyMarket() }
 }
 
+function hydrateBucket(
+  base: Bucket,
+  raw: Bucket | undefined,
+  userId: string,
+  watchedSymbols: string[],
+): Bucket {
+  const rawAllocations = raw?.allocations?.length
+    ? raw.allocations
+    : base.allocations
+  const allocations = allocationCompanyIdsMatch(rawAllocations, watchedSymbols)
+    ? rawAllocations
+    : syncAllocationsToSymbols(rawAllocations, watchedSymbols)
+  return {
+    ...base,
+    ...raw,
+    userId,
+    permission: {
+      ...base.permission,
+      ...(raw?.permission ?? {}),
+      tokenPermissions: companyIdsForSymbols(watchedSymbols).map(
+        (id) => `trade:${id}`,
+      ),
+    },
+    allocations,
+  }
+}
+
 function hydrateFromRecord(
   userId: string,
   record: BookDurableRecord,
@@ -125,40 +158,53 @@ function hydrateFromRecord(
   const base = initialState(userId)
   const trades = record.trades ?? []
   const watchedSymbols = normalizeWatchedSymbols(record.watchedSymbols)
-  const rawAllocations = record.bucket?.allocations?.length
-    ? record.bucket.allocations
-    : base.bucket.allocations
-  const allocations = allocationCompanyIdsMatch(rawAllocations, watchedSymbols)
-    ? rawAllocations
-    : syncAllocationsToSymbols(rawAllocations, watchedSymbols)
-  // Merge so partial/corrupt server records (e.g. missing permission) never crash
-  const bucket = {
-    ...base.bucket,
-    ...record.bucket,
+  const plans = normalizeBookPlans({
     userId,
-    permission: {
-      ...base.bucket.permission,
-      ...(record.bucket?.permission ?? {}),
-      tokenPermissions: companyIdsForSymbols(watchedSymbols).map(
-        (id) => `trade:${id}`,
-      ),
-    },
-    allocations,
-  }
-  const capSpendOffset = record.capSpendOffset ?? 0n
+    bucket: record.bucket,
+    buckets: record.buckets,
+    activeBucketId: record.activeBucketId,
+    spendPermission: record.spendPermission ?? null,
+    spendByBucket: record.spendByBucket,
+    capSpendOffset: record.capSpendOffset ?? 0n,
+    capSpendOffsetByBucket: record.capSpendOffsetByBucket,
+  })
+
+  const sourceBuckets =
+    plans.buckets.length > 0
+      ? plans.buckets
+      : record.bucket
+        ? [record.bucket]
+        : [base.bucket]
+
+  const buckets = sourceBuckets.map((raw) =>
+    hydrateBucket(base.bucket, raw, userId, watchedSymbols),
+  )
+  const normalized = normalizeBookPlans({
+    userId,
+    buckets,
+    activeBucketId: plans.activeBucketId || buckets[0]!.id,
+    bucket: buckets.find((b) => b.id === plans.activeBucketId) ?? buckets[0]!,
+    spendPermission: plans.spendPermission,
+    spendByBucket: plans.spendByBucket,
+    capSpendOffset: plans.capSpendOffset,
+    capSpendOffsetByBucket: plans.capSpendOffsetByBucket,
+  })
+
   return {
     ...base,
     userId,
-    bucket,
+    ...normalized,
     trades,
     intents: record.intents ?? [],
     scores: record.scores ?? [],
     receipts: record.receipts ?? [],
     budget: record.budget ?? base.budget,
-    capSpendOffset,
-    spendPermission: record.spendPermission ?? null,
     watchedSymbols,
-    snapshot: snapshotFor(bucket, trades, capSpendOffset),
+    snapshot: snapshotFor(
+      normalized.bucket,
+      trades,
+      normalized.capSpendOffset,
+    ),
   }
 }
 
@@ -381,9 +427,9 @@ export function BookProvider({ children }: { children: ReactNode }) {
       const chartSeries =
         navUsdc > 0 ? scaleIndexToBookNav(rawSeries, navUsdc) : rawSeries
       const chain = spendStatusQuery.data?.status
+      const next = withActiveBucket(prev, marked)
       return {
-        ...prev,
-        bucket: marked,
+        ...next,
         quotes: data.quotes,
         filings: data.filings,
         chartSeries,
@@ -393,7 +439,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         snapshot: snapshotFor(
           marked,
           prev.trades,
-          prev.capSpendOffset,
+          next.capSpendOffset,
           usdcQuery.data?.balance,
           chain
             ? {
@@ -475,10 +521,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
     async (patch: Partial<Bucket> & Pick<Bucket, 'id'>) => {
       const prev = stateRef.current
       if (prev.bucket.id !== patch.id) return
+      setBusyKey('save')
       const bucket = { ...prev.bucket, ...patch }
       const next: BookState = {
-        ...prev,
-        bucket,
+        ...withActiveBucket(prev, bucket),
         snapshot: snapshotFor(
           bucket,
           prev.trades,
@@ -493,9 +539,45 @@ export function BookProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         toast.error(humanizeError(err, 'Could not save plan'), 'Save failed')
         throw err
+      } finally {
+        setBusyKey(null)
       }
     },
     [flushBook, toast, usdcQuery.data?.balance],
+  )
+
+  const selectBucket = useCallback(
+    async (bucketId: string) => {
+      const prev = stateRef.current
+      if (prev.activeBucketId === bucketId) return
+      if (!prev.buckets.some((b) => b.id === bucketId)) return
+      const selected = selectActiveBucket(prev, bucketId)
+      const chain = spendStatusQuery.data?.status
+      const next: BookState = {
+        ...selected,
+        snapshot: snapshotFor(
+          selected.bucket,
+          selected.trades,
+          selected.capSpendOffset,
+          usdcQuery.data?.balance,
+          selected.spendPermission && chain
+            ? {
+                authorized: chain.isActive && chain.remainingSpend > 0n,
+                allowanceLeft: chain.remainingSpend,
+              }
+            : null,
+        ),
+      }
+      stateRef.current = next
+      setState(next)
+      try {
+        await flushBook(next)
+      } catch (err) {
+        toast.error(humanizeError(err, 'Could not switch plan'), 'Plan')
+        throw err
+      }
+    },
+    [flushBook, spendStatusQuery.data?.status, toast, usdcQuery.data?.balance],
   )
 
   const setWatchedSymbols = useCallback(
@@ -523,10 +605,9 @@ export function BookProvider({ children }: { children: ReactNode }) {
         },
       }
       const next: BookState = {
-        ...prev,
+        ...withActiveBucket(prev, bucket),
         userId,
         watchedSymbols,
-        bucket,
         snapshot: snapshotFor(
           bucket,
           prev.trades,
@@ -566,9 +647,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       const allocations = applyAllocationPcts(prev.bucket.allocations, pcts)
       const bucket: Bucket = { ...prev.bucket, allocations }
       const next: BookState = {
-        ...prev,
+        ...withActiveBucket(prev, bucket),
         userId,
-        bucket,
         snapshot: snapshotFor(
           bucket,
           prev.trades,
@@ -605,10 +685,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
         }
         const capSpendOffset = spentAgainstCap(prev.trades, prev.bucket.id)
         const next: BookState = {
-          ...prev,
-          bucket,
-          capSpendOffset,
-          spendPermission: result.permission,
+          ...withActiveBucket(prev, bucket, {
+            spendPermission: result.permission,
+            capSpendOffset,
+          }),
           snapshot: snapshotFor(
             bucket,
             prev.trades,
@@ -690,9 +770,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         const prev = stateRef.current
         const bucket: Bucket = { ...prev.bucket, status: 'paused' }
         const next: BookState = {
-          ...prev,
-          bucket,
-          spendPermission: null,
+          ...withActiveBucket(prev, bucket, { spendPermission: null }),
           snapshot: snapshotFor(
             bucket,
             prev.trades,
@@ -735,48 +813,109 @@ export function BookProvider({ children }: { children: ReactNode }) {
       usdcCapUsdc: number
       periodDays: number
     }) => {
-      const prev = stateRef.current
-      const bucket = createBucket({
-        userId: prev.userId,
-        name: input.name,
-        usdcTotal: 0n,
-        risk: input.risk,
-        automation: input.automation,
-        usdcCap: usdcToMicro(input.usdcCapUsdc),
-        periodDays: input.periodDays,
-        companyIds: companyIdsForSymbols(prev.watchedSymbols),
-      })
-      bucket.status = 'paused'
-      bucket.permission = {
-        ...bucket.permission,
-        hash: 'pending_onchain',
-        expires: new Date(0).toISOString(),
-      }
-      const next: BookState = {
-        ...prev,
-        bucket,
-        intents: [],
-        trades: [],
-        scores: [],
-        capSpendOffset: 0n,
-        spendPermission: null,
-        snapshot: snapshotFor(bucket, [], 0n, usdcQuery.data?.balance),
-      }
-      stateRef.current = next
-      setState(next)
+      setBusyKey('create')
       try {
+        const prev = stateRef.current
+        const bucket = createBucket({
+          userId: prev.userId,
+          name: input.name,
+          usdcTotal: 0n,
+          risk: input.risk,
+          automation: input.automation,
+          usdcCap: usdcToMicro(input.usdcCapUsdc),
+          periodDays: input.periodDays,
+          companyIds: companyIdsForSymbols(prev.watchedSymbols),
+        })
+        bucket.status = 'paused'
+        bucket.permission = {
+          ...bucket.permission,
+          hash: 'pending_onchain',
+          expires: new Date(0).toISOString(),
+        }
+        const next: BookState = {
+          ...withActiveBucket(
+            {
+              ...prev,
+              buckets: [...prev.buckets, bucket],
+            },
+            bucket,
+            { spendPermission: null, capSpendOffset: 0n },
+          ),
+          // Keep sibling history — intents/trades stay book-wide, filtered by plan in UI.
+          snapshot: snapshotFor(
+            bucket,
+            prev.trades,
+            0n,
+            usdcQuery.data?.balance,
+          ),
+        }
+        stateRef.current = next
+        setState(next)
         await flushBook(next)
         toast.success(
-          `“${input.name}” is ready — renew your spend limit to allow trades`,
+          `“${input.name}” is ready — renew its spend limit to allow trades`,
           'Plan created',
         )
         void refreshMarket()
+        return bucket.id
       } catch (err) {
         toast.error(humanizeError(err, 'Could not create plan'), 'Create failed')
         throw err
+      } finally {
+        setBusyKey(null)
       }
     },
     [flushBook, refreshMarket, toast, usdcQuery.data?.balance],
+  )
+
+  const closeBucket = useCallback(
+    async (bucketId: string) => {
+      setBusyKey('close')
+      try {
+        const prev = stateRef.current
+        const target = prev.buckets.find((b) => b.id === bucketId)
+        if (!target) throw new Error('Plan not found')
+        if (target.status === 'closed') return
+
+        // Revoke on-chain spend for this plan when it is the live grant.
+        const permission =
+          prev.spendByBucket[bucketId] ??
+          (prev.activeBucketId === bucketId
+            ? spendStatusQuery.data?.permission ?? prev.spendPermission
+            : null)
+        if (permission && target.status === 'active') {
+          await spendActions.revoke.mutateAsync(permission)
+        }
+
+        const closedState = withClosedBucket(prev, bucketId)
+        const next: BookState = {
+          ...closedState,
+          snapshot: snapshotFor(
+            closedState.bucket,
+            closedState.trades,
+            closedState.capSpendOffset,
+            usdcQuery.data?.balance,
+            { authorized: false, allowanceLeft: 0n },
+          ),
+        }
+        stateRef.current = next
+        setState(next)
+        await flushBook(next)
+        toast.success(`“${target.name}” moved to ended plans`, 'Plan ended')
+      } catch (err) {
+        toast.error(humanizeError(err, 'Could not end plan'), 'Plan')
+        throw err
+      } finally {
+        setBusyKey(null)
+      }
+    },
+    [
+      flushBook,
+      spendActions.revoke,
+      spendStatusQuery.data?.permission,
+      toast,
+      usdcQuery.data?.balance,
+    ],
   )
 
   const approveIntent = useCallback(async (key: string) => {
@@ -792,7 +931,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       )
       if (spenderConfigured && (!chain || !chain.isActive)) {
         throw new Error(
-          'An active spend limit is required — renew it in Wallet',
+          'An active spend limit is required — renew it in Plans',
         )
       }
       const snap = snapshotFor(
@@ -808,7 +947,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
           : null,
       )
       if (!snap.authorized) {
-        throw new Error('Spend is locked — renew your limit in Wallet')
+        throw new Error('Spend is locked — renew your limit in Plans')
       }
       if (found.usdcAmount != null && found.usdcAmount > snap.allowanceLeft) {
         throw new Error(
@@ -977,7 +1116,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
   )
 
   const pendingApprovals = state.intents.filter(
-    (i) => i.state === 'created' && i.route === 'suggest',
+    (i) =>
+      i.bucketId === state.bucket.id &&
+      i.state === 'created' &&
+      i.route === 'suggest',
   ).length
 
   const priorities = derivePriorities({
@@ -995,11 +1137,13 @@ export function BookProvider({ children }: { children: ReactNode }) {
       refreshSnapshot,
       refreshMarket,
       updateBucket,
+      selectBucket,
       setWatchedSymbols,
       setBucketAllocations,
       renewSpendPermission,
       pauseSpendPermission,
       createNewBucket,
+      closeBucket,
       approveIntent,
       dismissPending,
       runDataSpend,
@@ -1018,11 +1162,13 @@ export function BookProvider({ children }: { children: ReactNode }) {
       refreshSnapshot,
       refreshMarket,
       updateBucket,
+      selectBucket,
       setWatchedSymbols,
       setBucketAllocations,
       renewSpendPermission,
       pauseSpendPermission,
       createNewBucket,
+      closeBucket,
       approveIntent,
       dismissPending,
       runDataSpend,

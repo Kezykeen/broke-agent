@@ -16,6 +16,7 @@ export function WalletSpendCard({
   busyKey,
   connected,
   planActive,
+  readOnly = false,
   onCapChange,
   onPeriodChange,
   onRenew,
@@ -29,6 +30,7 @@ export function WalletSpendCard({
   busyKey: string | null;
   connected: boolean;
   planActive: boolean;
+  readOnly?: boolean;
   onCapChange: (value: string) => void;
   onPeriodChange: (value: string) => void;
   onRenew: () => void;
@@ -36,6 +38,8 @@ export function WalletSpendCard({
 }) {
   const capNum = Number(capUsdc) || 0;
   const periodNum = Number(periodDays) || 0;
+  const renewing = busyKey === "renew";
+  const pausing = busyKey === "pause";
 
   return (
     <Card elevated className="h-full">
@@ -47,7 +51,9 @@ export function WalletSpendCard({
           <div className="min-w-0">
             <CardTitle>Spend limit</CardTitle>
             <p className="mt-0.5 text-sm text-fg-soft">
-              Cap what the agent may spend this period.
+              {readOnly
+                ? "Ended plans keep their last cap for reference."
+                : "Cap what the agent may spend this period."}
             </p>
           </div>
         </div>
@@ -69,17 +75,20 @@ export function WalletSpendCard({
               value={capUsdc}
               onChange={(e) => onCapChange(e.target.value)}
               aria-label="USDC cap"
+              disabled={readOnly || renewing}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {CAP_PRESETS.map((n) => (
-                <PresetChip
-                  key={n}
-                  label={`${n}`}
-                  active={capNum === n}
-                  onClick={() => onCapChange(String(n))}
-                />
-              ))}
-            </div>
+            {!readOnly && (
+              <div className="flex flex-wrap gap-1.5">
+                {CAP_PRESETS.map((n) => (
+                  <PresetChip
+                    key={n}
+                    label={`${n}`}
+                    active={capNum === n}
+                    onClick={() => onCapChange(String(n))}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -93,49 +102,58 @@ export function WalletSpendCard({
               value={periodDays}
               onChange={(e) => onPeriodChange(e.target.value)}
               aria-label="Period in days"
+              disabled={readOnly || renewing}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {PERIOD_PRESETS.map((n) => (
-                <PresetChip
-                  key={n}
-                  label={`${n}d`}
-                  active={periodNum === n}
-                  onClick={() => onPeriodChange(String(n))}
-                />
-              ))}
-            </div>
+            {!readOnly && (
+              <div className="flex flex-wrap gap-1.5">
+                {PERIOD_PRESETS.map((n) => (
+                  <PresetChip
+                    key={n}
+                    label={`${n}d`}
+                    active={periodNum === n}
+                    onClick={() => onPeriodChange(String(n))}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         <p className="font-mono text-[11px] text-fg-disabled mt-4">
-          {!expiresLabel
-            ? 'No on-chain limit yet — renew to set expiry'
-            : spend.locked
-              ? `Locked · was set to expire ${expiresLabel}`
-              : `Active until ${expiresLabel}`}
+          {readOnly
+            ? "Spend actions are disabled for ended plans."
+            : !expiresLabel
+              ? "No on-chain limit yet — renew to set expiry"
+              : spend.locked
+                ? `Locked · was set to expire ${expiresLabel}`
+                : `Active until ${expiresLabel}`}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            disabled={busyKey === "renew" || !connected || !spenderReady}
-            onClick={onRenew}
-          >
-            {busyKey === "renew" ? "Confirm in wallet…" : "Renew limit"}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busyKey === "pause" || !planActive}
-            onClick={onPause}
-          >
-            {busyKey === "pause"
-              ? "Working…"
-              : planActive
-                ? "Pause spending"
-                : "Paused"}
-          </Button>
-        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              loading={renewing}
+              disabled={!connected || !spenderReady || busyKey != null}
+              onClick={onRenew}
+            >
+              {renewing ? "Confirm in wallet…" : "Renew limit"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={pausing}
+              disabled={!planActive || busyKey != null}
+              onClick={onPause}
+            >
+              {pausing
+                ? "Pausing…"
+                : planActive
+                  ? "Pause spending"
+                  : "Paused"}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -11,6 +11,8 @@ export type BookContextValue = BookState & {
   updateBucket: (
     patch: Partial<Bucket> & Pick<Bucket, 'id'>,
   ) => Promise<void>
+  /** Switch the active plan (spend + editors follow this id). */
+  selectBucket: (bucketId: string) => Promise<void>
   setWatchedSymbols: (symbols: string[]) => Promise<void>
   setBucketAllocations: (pcts: number[]) => Promise<void>
   renewSpendPermission: (input: {
@@ -18,13 +20,16 @@ export type BookContextValue = BookState & {
     periodDays: number
   }) => Promise<void>
   pauseSpendPermission: () => Promise<void>
+  /** Append a new plan and select it — never closes siblings. Returns new plan id. */
   createNewBucket: (input: {
     name: string
     risk: Bucket['risk']
     automation: Bucket['automation']
     usdcCapUsdc: number
     periodDays: number
-  }) => Promise<void>
+  }) => Promise<string>
+  /** End a plan: revoke its spend if live, mark closed, switch to another open plan. */
+  closeBucket: (bucketId: string) => Promise<void>
   approveIntent: (key: string) => Promise<void>
   dismissPending: (key: string) => void
   runDataSpend: (kind: 'quote' | 'metrics') => Promise<void>

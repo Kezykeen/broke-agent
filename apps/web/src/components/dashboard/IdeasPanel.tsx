@@ -11,6 +11,7 @@ import { cn } from '../../lib/cn'
 
 export function IdeasPanel() {
   const {
+    bucket,
     scores: bookScores,
     intents,
     quotes,
@@ -26,10 +27,14 @@ export function IdeasPanel() {
     Boolean(userId && userId !== 'anon' && !bookHydrating),
   )
 
-  const scores =
+  const rawScores =
     live.data?.scores && live.data.scores.length > 0
       ? live.data.scores
       : bookScores
+  const scores = rawScores.filter(
+    (s) => !s.bucketId || s.bucketId === bucket.id,
+  )
+  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -78,7 +83,7 @@ export function IdeasPanel() {
               {scores.map((score) => {
                 const company = companyById(score.companyId)
                 const quote = quotes.find((q) => q.companyId === score.companyId)
-                const linked = intents.find((i) => i.stockScoreId === score.id)
+                const linked = planIntents.find((i) => i.stockScoreId === score.id)
                 const dims = [
                   { key: 'S', v: score.S },
                   { key: 'E', v: score.E },

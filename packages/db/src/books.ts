@@ -1,18 +1,22 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Bucket } from '@broke-agent/contracts'
-import { syncBucketToPostgres } from './bucketSync.ts'
+import { syncBucketsToPostgres } from './bucketSync.ts'
 import { getPgDb } from './pg/client.ts'
 import { walletBooks } from './pg/schema.ts'
 
 export type BookRecord = {
   userId: string
+  buckets?: unknown[]
+  activeBucketId?: string
   bucket: unknown
   intents: unknown[]
   trades: unknown[]
   receipts: unknown[]
   scores: unknown[]
   budget: unknown
+  capSpendOffsetByBucket?: unknown
   capSpendOffset: unknown
+  spendByBucket?: unknown
   spendPermission: unknown | null
   watchedSymbols: string[]
   updatedAt: string
@@ -103,15 +107,29 @@ export async function writeBookRecord(
   const watchedSymbols = Array.isArray(record.watchedSymbols)
     ? record.watchedSymbols
     : []
+  const buckets = Array.isArray(record.buckets)
+    ? (record.buckets as Bucket[])
+    : record.bucket
+      ? [record.bucket as Bucket]
+      : []
+  const activeBucketId =
+    typeof record.activeBucketId === 'string' && record.activeBucketId
+      ? record.activeBucketId
+      : ((record.bucket as Bucket | null)?.id ?? buckets[0]?.id ?? '')
+
   const next: BookRecord = {
     userId: id,
+    buckets,
+    activeBucketId,
     bucket: record.bucket,
     intents: record.intents ?? [],
     trades: record.trades ?? [],
     receipts: record.receipts ?? [],
     scores: record.scores ?? [],
     budget: record.budget,
+    capSpendOffsetByBucket: record.capSpendOffsetByBucket ?? {},
     capSpendOffset: record.capSpendOffset ?? 0n,
+    spendByBucket: record.spendByBucket ?? {},
     spendPermission: record.spendPermission ?? null,
     watchedSymbols,
     updatedAt: new Date().toISOString(),
@@ -135,14 +153,19 @@ export async function writeBookRecord(
       },
     })
 
-  // Keep relational buckets in sync so decisions.run sees UI plans.
+  // Keep relational buckets in sync so decisions.run sees every open plan.
   try {
-    const bucket = next.bucket as Bucket
-    if (bucket && typeof bucket === 'object' && typeof bucket.id === 'string') {
-      await syncBucketToPostgres({
-        ...bucket,
-        userId: id,
-      })
+    const plans = (buckets.length > 0
+      ? buckets
+      : next.bucket
+        ? [next.bucket as Bucket]
+        : []
+    ).filter((b) => b && typeof b === 'object' && typeof b.id === 'string')
+    if (plans.length > 0) {
+      await syncBucketsToPostgres(
+        id,
+        plans.map((b) => ({ ...b, userId: id })),
+      )
     }
   } catch (err) {
     console.error('[db] bucket sync failed', err)

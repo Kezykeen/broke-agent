@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger'
@@ -7,6 +8,9 @@ type ButtonSize = 'sm' | 'md' | 'lg'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
   size?: ButtonSize
+  /** Shows a spinner and disables the control while true. */
+  loading?: boolean
+  children?: ReactNode
 }
 
 const variantClass: Record<ButtonVariant, string> = {
@@ -27,18 +31,27 @@ const sizeClass: Record<ButtonSize, string> = {
   lg: 'h-12 px-5 text-[15px] gap-2 rounded-[8px]',
 }
 
+const spinnerClass: Record<ButtonSize, string> = {
+  sm: 'size-3.5',
+  md: 'size-4',
+  lg: 'size-4',
+}
+
 export function Button({
   className,
   variant = 'primary',
   size = 'md',
   type = 'button',
   disabled,
+  loading = false,
+  children,
   ...props
 }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={disabled}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={cn(
         'group/button inline-flex cursor-pointer items-center justify-center font-medium tracking-tight transition-[background,color,box-shadow,transform,opacity,border-color] duration-150 ease-out',
         'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40',
@@ -47,6 +60,14 @@ export function Button({
         className,
       )}
       {...props}
-    />
+    >
+      {loading ? (
+        <Loader2
+          className={cn(spinnerClass[size], 'shrink-0 animate-spin')}
+          aria-hidden
+        />
+      ) : null}
+      {children}
+    </button>
   )
 }

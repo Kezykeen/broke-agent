@@ -45,24 +45,10 @@ function permissionJson(permission: Bucket['permission']) {
   }
 }
 
-/**
- * Upsert the UI bucket into relational tables so decisions.run can see it.
- * Closes any other non-closed buckets for the same wallet.
- */
-export async function syncBucketToPostgres(bucket: Bucket): Promise<void> {
+/** Upsert one bucket + allocations (does not touch siblings). */
+export async function upsertBucketRow(bucket: Bucket): Promise<void> {
   const db = getPgDb()
   const userId = bucket.userId.trim().toLowerCase()
-
-  await db
-    .update(buckets)
-    .set({ status: 'closed' })
-    .where(
-      and(
-        eq(buckets.userId, userId),
-        ne(buckets.id, bucket.id),
-        ne(buckets.status, 'closed'),
-      ),
-    )
 
   await db
     .insert(buckets)
@@ -102,6 +88,48 @@ export async function syncBucketToPostgres(bucket: Bucket): Promise<void> {
         tokenHeld: a.tokenHeld,
       })),
     )
+  }
+}
+
+/**
+ * Upsert the UI bucket into relational tables so decisions.run can see it.
+ * Prefer syncBucketsToPostgres for multi-plan wallets.
+ */
+export async function syncBucketToPostgres(bucket: Bucket): Promise<void> {
+  await upsertBucketRow(bucket)
+}
+
+/**
+ * Sync every plan for a wallet. Closes relational rows that are no longer
+ * in the open set — never closes siblings just because one plan was written.
+ */
+export async function syncBucketsToPostgres(
+  userId: string,
+  plans: readonly Bucket[],
+): Promise<void> {
+  const db = getPgDb()
+  const id = userId.trim().toLowerCase()
+  const openIds = new Set(
+    plans.filter((b) => b.status !== 'closed').map((b) => b.id),
+  )
+
+  for (const plan of plans) {
+    await upsertBucketRow({ ...plan, userId: id })
+  }
+
+  if (openIds.size === 0) return
+
+  const openRows = await db
+    .select({ id: buckets.id })
+    .from(buckets)
+    .where(and(eq(buckets.userId, id), ne(buckets.status, 'closed')))
+
+  const stale = openRows.map((r) => r.id).filter((rowId) => !openIds.has(rowId))
+  for (const staleId of stale) {
+    await db
+      .update(buckets)
+      .set({ status: 'closed' })
+      .where(eq(buckets.id, staleId))
   }
 }
 

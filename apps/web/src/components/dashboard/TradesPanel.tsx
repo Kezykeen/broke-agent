@@ -9,8 +9,10 @@ import { formatUsdc } from '../../functions/formatMicroUsdc'
 
 export function TradesPanel() {
   const navigate = useNavigate()
-  const { trades, intents } = useBook()
-  const pending = intents.filter(
+  const { bucket, trades, intents } = useBook()
+  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
+  const planTrades = trades.filter((t) => t.bucketId === bucket.id)
+  const pending = planIntents.filter(
     (i) => i.state === 'created' && i.route === 'suggest',
   ).length
 
@@ -24,10 +26,10 @@ export function TradesPanel() {
               Trades that stayed inside your spend limit.
             </p>
           </div>
-          <Badge tone="neutral">{trades.length}</Badge>
+          <Badge tone="neutral">{planTrades.length}</Badge>
         </CardHeader>
         <CardContent>
-          {trades.length === 0 ? (
+          {planTrades.length === 0 ? (
             <PanelEmptyState
               visual="trades"
               title="No trades completed yet"
@@ -52,9 +54,9 @@ export function TradesPanel() {
             />
           ) : (
             <ul className="divide-y divide-border">
-              {trades.map((trade) => {
+              {planTrades.map((trade) => {
                 const company = companyById(trade.companyId)
-                const intent = intents.find((i) => i.key === trade.intentKey)
+                const intent = planIntents.find((i) => i.key === trade.intentKey)
                 return (
                   <li key={trade.id} className="py-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">

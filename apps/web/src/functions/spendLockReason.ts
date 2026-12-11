@@ -56,6 +56,6 @@ export function spendLockReason(
   return {
     locked: true,
     label: 'Spend locked',
-    detail: 'Spend limit is not active — renew in Wallet',
+    detail: 'Spend limit is not active — renew in Plans',
   }
 }

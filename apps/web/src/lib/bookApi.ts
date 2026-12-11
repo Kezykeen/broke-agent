@@ -5,14 +5,19 @@ import type { BookState } from '../providers/bookTypes'
 /** Durable book fields persisted on the server (not live market). */
 export type BookDurableRecord = {
   userId: string
+  buckets?: BookState['buckets']
+  activeBucketId?: BookState['activeBucketId']
+  /** Active plan projection — kept for legacy readers / worker overlay. */
   bucket: BookState['bucket']
   intents: BookState['intents']
   trades: BookState['trades']
   receipts: BookState['receipts']
   scores: BookState['scores']
   budget: BookState['budget']
-  capSpendOffset: BookState['capSpendOffset']
-  spendPermission: BookState['spendPermission']
+  capSpendOffsetByBucket?: BookState['capSpendOffsetByBucket']
+  capSpendOffset?: BookState['capSpendOffset']
+  spendByBucket?: BookState['spendByBucket']
+  spendPermission?: BookState['spendPermission']
   watchedSymbols: BookState['watchedSymbols']
   updatedAt?: string
 }
@@ -20,13 +25,17 @@ export type BookDurableRecord = {
 export function durableFromBook(state: BookState): BookDurableRecord {
   return {
     userId: state.userId,
+    buckets: state.buckets,
+    activeBucketId: state.activeBucketId,
     bucket: state.bucket,
     intents: state.intents,
     trades: state.trades,
     receipts: state.receipts,
     scores: state.scores,
     budget: state.budget,
+    capSpendOffsetByBucket: state.capSpendOffsetByBucket,
     capSpendOffset: state.capSpendOffset,
+    spendByBucket: state.spendByBucket,
     spendPermission: state.spendPermission,
     watchedSymbols: state.watchedSymbols,
     updatedAt: undefined,

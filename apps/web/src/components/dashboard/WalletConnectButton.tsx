@@ -33,9 +33,8 @@ export function WalletConnectButton() {
           disconnect()
           navigate('/', { replace: true })
         }}
-        className="font-mono text-[11px] normal-case tracking-normal"
       >
-        {address.slice(0, 6)}…{address.slice(-4)}
+        Disconnect
       </Button>
     )
   }

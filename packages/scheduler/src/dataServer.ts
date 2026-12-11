@@ -14,6 +14,7 @@ export function serveDataApi(db: SystemDb, port: number, paywall?: Paywall): Ser
     res.writeHead(out.status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(out.body));
   });
-  server.listen(port);
+  // 0.0.0.0 is required by hosts that scan for a public port (Render free web services).
+  server.listen(port, '0.0.0.0');
   return server;
 }

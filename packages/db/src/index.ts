@@ -9,6 +9,8 @@ export {
 } from './books.ts'
 export {
   syncBucketToPostgres,
+  syncBucketsToPostgres,
+  upsertBucketRow,
   latestStockScoresForBucket,
   latestOrderIntentsForBucket,
   getOrderIntentByKey,

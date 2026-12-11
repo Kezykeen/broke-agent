@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import type { Bucket } from '@broke-agent/contracts'
+import { Button } from '../ui/Button'
+import { WalletPlanDetail } from './WalletPlanDetail'
+import { WalletSpendCard } from './WalletSpendCard'
+import { useBook } from '../../providers/BookProvider'
+import { spendLockReason } from '../../functions/spendLockReason'
+import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
+import { useWalletConfig } from '../../hooks/useWalletConfig'
+import { planPath } from '../../data/dashboardNav'
+import { useToast } from '../../providers/ToastProvider'
+
+export function PlanDetailPanel({ planId }: { planId: string }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const walletConfig = useWalletConfig()
+  const {
+    buckets,
+    bucket,
+    snapshot,
+    connectedAddress,
+    updateBucket,
+    selectBucket,
+    renewSpendPermission,
+    pauseSpendPermission,
+    closeBucket,
+    busyKey,
+    spendPermission,
+    bookHydrating,
+  } = useBook()
+
+  const target = buckets.find((b) => b.id === planId)
+  const [ready, setReady] = useState(bucket.id === planId)
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(bucket.name)
+  const [risk, setRisk] = useState<Bucket['risk']>(bucket.risk)
+  const [automation, setAutomation] = useState<Bucket['automation']>(
+    bucket.automation,
+  )
+  const [capUsdc, setCapUsdc] = useState(
+    String(Number(bucket.permission.usdcCap) / 1_000_000 || 500),
+  )
+  const [periodDays, setPeriodDays] = useState(
+    String(bucket.permission.periodDays || 30),
+  )
+
+  useEffect(() => {
+    if (!target) return
+    if (bucket.id === planId) {
+      setReady(true)
+      return
+    }
+    let cancelled = false
+    void selectBucket(planId)
+      .then(() => {
+        if (!cancelled) setReady(true)
+      })
+      .catch(() => {
+        if (!cancelled) navigate(planPath(), { replace: true })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [planId, target, bucket.id, selectBucket, navigate])
+
+  useEffect(() => {
+    if (bucket.id !== planId) return
+    setName(bucket.name)
+    setRisk(bucket.risk)
+    setAutomation(bucket.automation)
+    const cap = Number(bucket.permission.usdcCap) / 1_000_000
+    setCapUsdc(String(cap > 0 ? cap : 500))
+    setPeriodDays(String(bucket.permission.periodDays || 30))
+    setEditing(false)
+  }, [bucket.id, bucket.name, bucket.risk, bucket.automation, bucket.permission, planId])
+
+  if (!target && !bookHydrating) {
+    return <Navigate to={planPath()} replace />
+  }
+
+  if (!ready || bucket.id !== planId) {
+    return (
+      <div className="animate-fade-in space-y-4">
+        <BackLink />
+        <p className="text-sm text-fg-soft">Loading plan…</p>
+      </div>
+    )
+  }
+
+  const spend = spendLockReason(bucket, snapshot)
+  const expiresSource = spendPermission
+    ? expiresIsoFromSpendPermission(spendPermission)
+    : bucket.permission.expires
+  const expiresAt = Date.parse(expiresSource)
+  const hasRealExpiry =
+    Number.isFinite(expiresAt) &&
+    expiresAt > 0 &&
+    bucket.permission.hash !== 'pending_onchain'
+  const expiresLabel = hasRealExpiry
+    ? new Date(expiresAt).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null
+  const closed = bucket.status === 'closed'
+  const ending = busyKey === 'close'
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackLink />
+        {!closed && (
+          <Button
+            size="sm"
+            variant="outline"
+            loading={ending}
+            disabled={busyKey != null}
+            onClick={() => {
+              void closeBucket(bucket.id)
+                .then(() => navigate(planPath()))
+                .catch(() => {
+                  /* toasted */
+                })
+            }}
+          >
+            {ending ? 'Ending…' : 'End plan'}
+          </Button>
+        )}
+      </div>
+
+      <WalletSpendCard
+        spend={spend}
+        spenderReady={walletConfig.data?.spenderConfigured ?? false}
+        capUsdc={capUsdc}
+        periodDays={periodDays}
+        expiresLabel={expiresLabel}
+        busyKey={busyKey}
+        connected={Boolean(connectedAddress)}
+        planActive={bucket.status === 'active'}
+        readOnly={closed}
+        onCapChange={setCapUsdc}
+        onPeriodChange={setPeriodDays}
+        onRenew={() => {
+          void renewSpendPermission({
+            usdcCapUsdc: Number(capUsdc) || 500,
+            periodDays: Number(periodDays) || 30,
+          }).catch(() => {
+            /* toasted */
+          })
+        }}
+        onPause={() => {
+          void pauseSpendPermission().catch(() => {
+            /* toasted */
+          })
+        }}
+      />
+
+      <WalletPlanDetail
+        bucket={bucket}
+        name={name}
+        risk={risk}
+        automation={automation}
+        editing={editing}
+        busyKey={busyKey}
+        loading={bookHydrating}
+        onNameChange={setName}
+        onRiskChange={setRisk}
+        onAutomationChange={setAutomation}
+        onStartEdit={() => setEditing(true)}
+        onCancelEdit={() => {
+          setName(bucket.name)
+          setRisk(bucket.risk)
+          setAutomation(bucket.automation)
+          setEditing(false)
+        }}
+        onSave={() => {
+          void updateBucket({
+            id: bucket.id,
+            name: name.trim() || bucket.name,
+            risk,
+            automation,
+          })
+            .then(() => {
+              setEditing(false)
+              toast.success('Plan details saved', 'Plan updated')
+            })
+            .catch(() => {
+              /* toasted */
+            })
+        }}
+      />
+    </div>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link
+      to={planPath()}
+      className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-fg-soft transition-colors hover:text-fg"
+    >
+      <ArrowLeft className="size-3.5" aria-hidden />
+      All plans
+    </Link>
+  )
+}

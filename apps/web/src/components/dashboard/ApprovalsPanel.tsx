@@ -26,6 +26,7 @@ function intentTone(state: string) {
 export function ApprovalsPanel() {
   const navigate = useNavigate()
   const {
+    bucket,
     intents,
     approveIntent,
     dismissPending,
@@ -40,18 +41,19 @@ export function ApprovalsPanel() {
         t.includes('dismissed by user') || t.includes('acknowledged'),
     )
 
-  const actionable = intents.filter(
+  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
+  const actionable = planIntents.filter(
     (i) =>
       (i.state === 'created' && i.route === 'suggest') ||
       (i.state === 'rejected' && i.route === 'suggest' && !isAcknowledged(i.trace)),
   )
-  const inFlight = intents.filter(
+  const inFlight = planIntents.filter(
     (i) =>
       i.state === 'submitting' ||
       i.state === 'submitted' ||
       (i.state === 'created' && i.route === 'execute'),
   )
-  const settled = intents.filter(
+  const settled = planIntents.filter(
     (i) =>
       i.state === 'confirmed' ||
       i.state === 'failed' ||
