@@ -158,7 +158,8 @@ function fundedOnLoad(record: BookDurableRecord | undefined, next: BookState): b
   if (!record?.bucket) return false
   const saved = (record.bucket.allocations ?? []).reduce((s, r) => s + (r.cashLeft ?? 0n), 0n)
   const now = next.bucket.allocations.reduce((s, r) => s + r.cashLeft, 0n)
-  return saved === 0n && now > 0n
+  const totalFixed = next.bucket.usdcTotal > (record.bucket.usdcTotal ?? 0n) && next.bucket.usdcTotal === now
+  return (saved === 0n && now > 0n) || totalFixed
 }
 
 function hydrateFromRecord(
