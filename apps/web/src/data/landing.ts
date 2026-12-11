@@ -205,7 +205,7 @@ export const flowSteps: FlowStep[] = [
   },
   {
     part: "02",
-    title: "News check",
+    title: "Verify News",
     body: "Checks stories against filings, other outlets and price. Social posts alone can't trade.",
     meta: "News · Filings · Social",
   },

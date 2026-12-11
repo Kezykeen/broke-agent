@@ -19,7 +19,7 @@ export function HowItWorksSection() {
             id="flow-heading"
             className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl"
           >
-            Research. News check. Your rules. Then a trade — or not.
+            Research. Verify News. Your rules. Then a trade — or not.
           </h2>
           <p className="mt-4 max-w-2xl text-fg-soft">
             Ideas come from prices and headlines. Your plan sets the limits. Only the last step
