@@ -2,13 +2,8 @@ import type { Bucket } from '@broke-agent/contracts'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
-import { Select } from '../ui/Select'
-import {
-  AUTO_OPTIONS,
-  CAP_PRESETS,
-  PERIOD_PRESETS,
-  RISK_OPTIONS,
-} from '../../data/walletPlanOptions'
+import { PlanPolicyPicker } from './PlanPolicyPicker'
+import { CAP_PRESETS, PERIOD_PRESETS } from '../../data/walletPlanOptions'
 import { cn } from '../../lib/cn'
 
 export type PlanDraft = {
@@ -43,10 +38,11 @@ export function WalletPlanCreateModal({
       open={open}
       onClose={onClose}
       title="New plan"
-      description="Creates a paused plan with its own spend limit. Other plans stay untouched."
+      description="Creates a paused plan with draft spend. Activate on-chain when you are ready to trade."
       dismissible={!busy}
+      className="max-h-[min(94vh,860px)] max-w-2xl"
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <label className="block space-y-1.5">
           <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
             Name
@@ -60,41 +56,21 @@ export function WalletPlanCreateModal({
           />
         </label>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-              Risk
-            </span>
-            <Select
-              aria-label="Risk"
-              value={draft.risk}
-              options={RISK_OPTIONS}
-              onChange={(v) => onChange({ risk: v as Bucket['risk'] })}
-              disabled={busy}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-              Automation
-            </span>
-            <Select
-              aria-label="Automation"
-              value={draft.automation}
-              options={AUTO_OPTIONS}
-              onChange={(v) =>
-                onChange({ automation: v as Bucket['automation'] })
-              }
-              disabled={busy}
-            />
-          </div>
-        </div>
+        <PlanPolicyPicker
+          risk={draft.risk}
+          automation={draft.automation}
+          disabled={busy}
+          onRiskChange={(risk) => onChange({ risk })}
+          onAutomationChange={(automation) => onChange({ automation })}
+        />
 
         <div className="rounded-[10px] border border-border bg-surface-sunken/40 p-3.5">
           <p className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
             Draft spend
           </p>
           <p className="mt-1 text-xs text-fg-soft">
-            Stored on the plan. Renew on-chain when you want the agent to spend.
+            Stored on the plan. Activate spend on-chain when you want the agent
+            to trade.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

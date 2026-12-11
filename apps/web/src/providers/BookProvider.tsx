@@ -22,6 +22,8 @@ import { createBucket } from '@broke-agent/contracts'
 import { humanizeError } from '../functions/humanizeError'
 import { markBucketNav } from '../functions/markBucket'
 import { scaleIndexToBookNav } from '../functions/portfolioSeries'
+import { spendPrimaryAction } from '../functions/spendActionCopy'
+import { spendLockReason } from '../functions/spendLockReason'
 import { useMarketFeed } from '../hooks/useMarketFeed'
 import { usePaidFetchMutation } from '../hooks/usePaidFetchMutation'
 import { useSpendPermissionActions } from '../hooks/useSpendPermissionActions'
@@ -34,7 +36,12 @@ import {
   type BookDurableRecord,
 } from '../lib/bookApi'
 import { executeTradeOnchain } from '../lib/tradesApi'
-import { clearWalletAuth, getWalletAuthHeaders } from '../lib/walletAuth'
+import {
+  clearWalletAuth,
+  getWalletAuthHeaders,
+  peekWalletAuthHeaders,
+  WalletAuthRequiredError,
+} from '../lib/walletAuth'
 import { queryKeys } from '../lib/queryKeys'
 import { useToast } from './ToastProvider'
 import {
@@ -234,27 +241,46 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const activeUserRef = useRef(userId)
   const bookUpdatedAtRef = useRef<string | null>(null)
 
-  const authHeaders = useCallback(async () => {
-    if (!wagmiAddress || !connector) {
-      throw new Error('Connect a wallet to continue')
-    }
-    const provider = (await connector.getProvider()) as {
-      request: (args: { method: string; params?: unknown[] }) => Promise<unknown>
-    }
-    return getWalletAuthHeaders(wagmiAddress, provider)
-  }, [connector, wagmiAddress])
+  const authHeaders = useCallback(
+    async (opts?: { interactive?: boolean }) => {
+      if (!wagmiAddress || !connector) {
+        throw new Error('Connect a wallet to continue')
+      }
+      const interactive = opts?.interactive !== false
+      if (!interactive) {
+        const cached = peekWalletAuthHeaders(wagmiAddress)
+        if (!cached) throw new WalletAuthRequiredError()
+        return cached
+      }
+      const provider = (await connector.getProvider()) as {
+        request: (args: {
+          method: string
+          params?: unknown[]
+        }) => Promise<unknown>
+      }
+      return getWalletAuthHeaders(wagmiAddress, provider, { interactive: true })
+    },
+    [connector, wagmiAddress],
+  )
 
   const bookStateQuery = useQuery({
     queryKey: queryKeys.book.state(userId),
     queryFn: async () => {
-      const headers = await authHeaders()
+      // Prefer a cached signature. Only personal_sign on the first hydrate so
+      // 30s polls never open a Coinbase popup without a click.
+      const cached =
+        wagmiAddress != null ? peekWalletAuthHeaders(wagmiAddress) : null
+      const headers = cached ?? (await authHeaders({ interactive: true }))
       return fetchBookState(userId, headers)
     },
     staleTime: 0,
-    // Re-read every 30s so suggestions the worker creates show up in Approvals without a reload.
-    refetchInterval: 30_000,
+    // Re-read every 30s while the auth session is fresh. When it expires,
+    // stop polling until the next user action refreshes the signature.
+    refetchInterval: () =>
+      wagmiAddress && peekWalletAuthHeaders(wagmiAddress) ? 30_000 : false,
     enabled: Boolean(wagmiAddress && connector),
     retry: (count, err) => {
+      if (err instanceof WalletAuthRequiredError) return false
       // Don't spin on auth failures
       if (err instanceof Error && /auth|signature|401|403/i.test(err.message)) {
         return false
@@ -692,8 +718,21 @@ export function BookProvider({ children }: { children: ReactNode }) {
     async (input: { usdcCapUsdc: number; periodDays: number }) => {
       setBusyKey('renew')
       try {
-        const result = await spendActions.renew.mutateAsync(input)
         const prev = stateRef.current
+        // Replace, don't stack: revoke the live grant before authorizing the new cap.
+        const previous =
+          spendStatusQuery.data?.permission ?? prev.spendPermission
+        const action = spendPrimaryAction({
+          closed: prev.bucket.status === 'closed',
+          hasOnChainGrant:
+            Boolean(previous) &&
+            prev.bucket.permission.hash !== 'pending_onchain',
+          spend: spendLockReason(prev.bucket, prev.snapshot),
+        })
+        const result = await spendActions.renew.mutateAsync({
+          ...input,
+          previous,
+        })
         const bucket: Bucket = {
           ...prev.bucket,
           status: 'active',
@@ -718,8 +757,17 @@ export function BookProvider({ children }: { children: ReactNode }) {
         }
         stateRef.current = next
         setState(next)
-        // Seed status cache so Spend left doesn’t briefly keep a prior remainingSpend.
+        // Drop the old grant’s status cache, then seed the replacement.
         if (wagmiAddress) {
+          if (previous) {
+            queryClient.removeQueries({
+              queryKey: queryKeys.wallet.spendPermission(
+                wagmiAddress,
+                previous.permissionHash ??
+                  previous.signature?.slice(0, 18),
+              ),
+            })
+          }
           queryClient.setQueryData(
             queryKeys.wallet.spendPermission(
               wagmiAddress,
@@ -746,14 +794,16 @@ export function BookProvider({ children }: { children: ReactNode }) {
         }
         await flushBook(next)
         toast.success(
-          `${input.usdcCapUsdc} USDC for ${input.periodDays} days is ready`,
-          'Spend limit renewed',
+          result.replaced
+            ? `${input.usdcCapUsdc} USDC for ${input.periodDays} days replaced the previous grant`
+            : `${input.usdcCapUsdc} USDC for ${input.periodDays} days is ready`,
+          action.successTitle,
         )
       } catch (err) {
         console.error('[renewSpendPermission]', err)
         toast.error(
-          humanizeError(err, 'Could not renew spend limit'),
-          'Renew failed',
+          humanizeError(err, 'Could not authorize spend'),
+          'Spend failed',
         )
         throw err
       } finally {
@@ -764,6 +814,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       flushBook,
       queryClient,
       spendActions.renew,
+      spendStatusQuery.data?.permission,
       toast,
       usdcQuery.data?.balance,
       wagmiAddress,
@@ -777,7 +828,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         spendStatusQuery.data?.permission ?? stateRef.current.spendPermission
       if (!permission) {
         throw new Error(
-          'No active spend limit to pause — renew a limit first',
+          'No active spend to pause — activate spend first',
         )
       }
 
@@ -801,13 +852,13 @@ export function BookProvider({ children }: { children: ReactNode }) {
         toast.success('The agent can no longer spend from your wallet', 'Spend paused')
       } else {
         throw new Error(
-          'To resume, renew your spend limit — paused limits cannot be turned back on',
+          'To resume, renew spend — paused grants cannot be turned back on',
         )
       }
     } catch (err) {
-      toast.error(
-        humanizeError(err, 'Could not update spend limit'),
-        'Spend limit',
+        toast.error(
+        humanizeError(err, 'Could not pause spend'),
+        'Spend pause',
       )
       throw err
     } finally {
@@ -869,7 +920,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setState(next)
         await flushBook(next)
         toast.success(
-          `“${input.name}” is ready — renew its spend limit to allow trades`,
+          `“${input.name}” is ready — activate spend to allow trades`,
           'Plan created',
         )
         void refreshMarket()
@@ -947,7 +998,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       )
       if (spenderConfigured && (!chain || !chain.isActive)) {
         throw new Error(
-          'An active spend limit is required — renew it in Plans',
+          'Active spend is required — activate or renew it in Plans',
         )
       }
       const snap = snapshotFor(
@@ -963,7 +1014,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
           : null,
       )
       if (!snap.authorized) {
-        throw new Error('Spend is locked — renew your limit in Plans')
+        throw new Error('Spend is locked — renew spend in Plans')
       }
       if (found.usdcAmount != null && found.usdcAmount > snap.allowanceLeft) {
         throw new Error(

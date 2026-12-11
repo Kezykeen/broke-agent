@@ -38,8 +38,14 @@ export type BookContextValue = BookState & {
   spendPermissionOnChain: boolean
   x402SettlementLast: 'cdp' | 'offchain-budget' | null
   bookHydrating: boolean
-  /** Wallet personal_sign headers for authenticated /api calls. */
-  authHeaders: () => Promise<Record<string, string>>
+  /**
+   * Wallet personal_sign headers for authenticated /api calls.
+   * Background polls must pass `{ interactive: false }` so Coinbase
+   * is not prompted without a user gesture.
+   */
+  authHeaders: (opts?: {
+    interactive?: boolean
+  }) => Promise<Record<string, string>>
 }
 
 export const BookContext = createContext<BookContextValue | null>(null)

@@ -16,8 +16,7 @@ import {
   type AdminCommandSpec,
 } from '../../lib/adminApi'
 import { queryKeys } from '../../lib/queryKeys'
-
-type Headers = () => Promise<Record<string, string>>
+import { peekWalletAuthHeaders } from '../../lib/walletAuth'
 
 const STATUS_TONE = { queued: 'neutral', running: 'warning', done: 'success', failed: 'danger' } as const
 
@@ -115,20 +114,36 @@ function CommandForm({ spec, companies, onRun, busy }: {
 }
 
 /** Run worker jobs and fake-news scenarios, and watch each one's status and output. */
-export function AdminActionsTab({ userId, authHeaders }: { userId: string; authHeaders: Headers }) {
+export function AdminActionsTab({
+  userId,
+  authHeaders,
+}: {
+  userId: string
+  authHeaders: (opts?: {
+    interactive?: boolean
+  }) => Promise<Record<string, string>>
+}) {
   const qc = useQueryClient()
   const toast = useToast()
   const key = queryKeys.admin.commands(userId)
   const q = useQuery({
     queryKey: key,
-    queryFn: async () => fetchAdminCommands(await authHeaders()),
-    // Poll quickly while something is queued or running.
-    refetchInterval: (query) =>
-      query.state.data?.history.some((h) => h.status === 'queued' || h.status === 'running') ? 3_000 : 15_000,
+    queryFn: async () =>
+      fetchAdminCommands(await authHeaders({ interactive: false })),
+    // Poll quickly while something is queued or running. Stop when the
+    // signed session expires so Coinbase is not prompted in the background.
+    refetchInterval: (query) => {
+      if (!peekWalletAuthHeaders(userId)) return false
+      return query.state.data?.history.some(
+        (h) => h.status === 'queued' || h.status === 'running',
+      )
+        ? 3_000
+        : 15_000
+    },
   })
   const run = useMutation({
     mutationFn: async (v: { command: string; args: Record<string, string> }) =>
-      queueAdminCommand(await authHeaders(), v.command, v.args),
+      queueAdminCommand(await authHeaders({ interactive: true }), v.command, v.args),
     onSuccess: () => {
       toast.success('Queued. The worker picks it up within a few seconds.')
       void qc.invalidateQueries({ queryKey: key })

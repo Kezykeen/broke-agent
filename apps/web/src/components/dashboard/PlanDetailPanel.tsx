@@ -109,6 +109,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
     : null
   const closed = bucket.status === 'closed'
   const ending = busyKey === 'close'
+  const hasOnChainGrant =
+    Boolean(spendPermission) && bucket.permission.hash !== 'pending_onchain'
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -142,6 +144,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         busyKey={busyKey}
         connected={Boolean(connectedAddress)}
         planActive={bucket.status === 'active'}
+        planClosed={closed}
+        hasOnChainGrant={hasOnChainGrant}
         readOnly={closed}
         onCapChange={setCapUsdc}
         onPeriodChange={setPeriodDays}

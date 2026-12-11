@@ -148,6 +148,41 @@ export async function revokeOnChainSpendPermission(input: {
   })
 }
 
+function isBenignRevokeFailure(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /revoked|expired|not active|already|invalid permission|no longer valid/i.test(
+    msg,
+  )
+}
+
+function isUserRejected(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /user rejected|user denied|denied request|cancelled|canceled/i.test(msg)
+}
+
+/**
+ * Replace a live grant: revoke the previous permission (if any), then authorize
+ * a new one. Base spend permissions are immutable — raise/lower always means
+ * a new signature, and the old grant must not stay spendable.
+ */
+export async function replaceOnChainSpendPermission(input: RenewSpendInput & {
+  previous?: SpendPermission | null
+}) {
+  const { previous, ...renewInput } = input
+  if (previous) {
+    try {
+      await revokeOnChainSpendPermission({
+        permission: previous,
+        provider: renewInput.provider,
+      })
+    } catch (err) {
+      if (isUserRejected(err)) throw err
+      if (!isBenignRevokeFailure(err)) throw err
+    }
+  }
+  return renewOnChainSpendPermission(renewInput)
+}
+
 export async function readSpendPermissionStatus(permission: SpendPermission) {
   return getPermissionStatus(permission)
 }

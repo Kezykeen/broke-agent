@@ -24,7 +24,7 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: 'Spending is paused — renew your limit to allow trades again',
+      detail: 'Spending is paused — renew spend to allow trades again',
     }
   }
 
@@ -41,7 +41,7 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: 'Your spend limit expired — renew to continue',
+      detail: 'Your spend period expired — renew spend to continue',
     }
   }
 
@@ -49,13 +49,13 @@ export function spendLockReason(
     return {
       locked: true,
       label: 'Spend locked',
-      detail: `Your ${Number(bucket.permission.usdcCap) / 1e6} USDC period cap is used up — renew for a fresh period`,
+      detail: `Your ${Number(bucket.permission.usdcCap) / 1e6} USDC period cap is used up — renew spend for a fresh period`,
     }
   }
 
   return {
     locked: true,
     label: 'Spend locked',
-    detail: 'Spend limit is not active — renew in Plans',
+    detail: 'Spend is not active — activate spend in Plans',
   }
 }

@@ -99,7 +99,7 @@ export function OverviewPanel({
     {
       label: 'Spend left',
       value: formatUsdc(snapshot.allowanceLeft),
-      detail: snapshot.authorized ? 'Limit active' : 'Renew in Plans',
+      detail: snapshot.authorized ? 'Spend active' : 'Renew spend in Plans',
       positive: snapshot.authorized && snapshot.allowanceLeft > 0n,
     },
   ]

@@ -70,7 +70,7 @@ export function ApprovalsPanel() {
               Spend limit
             </p>
             <p className="mt-1 text-sm text-fg">
-              Your spend limit is locked or expired. Open Wallet to renew before
+              Your spend is locked or expired. Open Plans to renew spend before
               approving trades.
             </p>
           </CardContent>

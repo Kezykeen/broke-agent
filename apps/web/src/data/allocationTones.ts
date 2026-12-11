@@ -1,13 +1,14 @@
 /**
- * Shared allocation palette — brand green + Base/info blues, darkened so
- * Wallet plan and Settings mix read as one system (not neon spam).
+ * Shared allocation palette — vivid enough on dark surfaces for bars and
+ * swatches. Percent labels should use text-fg; do not color body type with
+ * these mixes (darker stops fail contrast on sunken cards).
  */
 export const ALLOCATION_TONES = [
-  'color-mix(in srgb, var(--brand) 46%, #06110d)',
-  'color-mix(in srgb, #0052ff 52%, #060a14)',
-  'color-mix(in srgb, var(--fg-info) 42%, #081018)',
-  'color-mix(in srgb, var(--brand) 28%, #0a1412)',
-  'color-mix(in srgb, #003ec9 48%, #070b12)',
+  'color-mix(in srgb, var(--brand) 78%, #b8ffe0)',
+  'color-mix(in srgb, #4d8cff 72%, #d6e6ff)',
+  'color-mix(in srgb, var(--fg-info) 70%, #c8f0ff)',
+  'color-mix(in srgb, #2dd4bf 68%, #d5fff6)',
+  'color-mix(in srgb, #7c9cff 70%, #e4eaff)',
 ] as const
 
 export function allocationTone(index: number): string {

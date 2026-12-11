@@ -112,7 +112,7 @@ export function derivePriorities(input: {
     },
     {
       id: 'spend',
-      label: 'Renew your spend limit',
+      label: 'Activate spend in Plans',
       doneLabel: 'Spend limit active',
       done: input.spendOnChain,
       href: 'plans',

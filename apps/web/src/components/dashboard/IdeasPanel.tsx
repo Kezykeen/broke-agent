@@ -71,7 +71,7 @@ export function IdeasPanel() {
               body="Ideas show up after research and news are combined for your plan. Keep your listen list saved and spend unlocked so the next decision run can score names."
               steps={[
                 'Save companies on your listen list',
-                'Renew spend if your limit is locked',
+                'Renew spend in Plans if spend is locked',
                 'Wait for the next decision cycle, then refresh',
               ]}
               actionLabel="Refresh"
