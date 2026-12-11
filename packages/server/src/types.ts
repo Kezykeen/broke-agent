@@ -61,6 +61,7 @@ export interface JobSummary {
   owner: string
   schedule: string | null
   note: string
+  description: string
   last24h: Record<string, number>
   active: number
   queued: number

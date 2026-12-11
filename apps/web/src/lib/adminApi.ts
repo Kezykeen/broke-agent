@@ -78,3 +78,42 @@ export const queueAdminCommand = (authHeaders: Record<string, string>, command: 
     method: 'POST',
     body: JSON.stringify({ command, args }),
   })
+
+// ---------------------------------------------------------------------------
+// Database browser (Database tab)
+// ---------------------------------------------------------------------------
+
+export interface DbColumn { name: string; type: string; nullable: boolean; primaryKey: boolean }
+export interface DbTable { name: string; rows: number; columns: DbColumn[] }
+export type DbRow = Record<string, unknown>
+export interface DbRowsPage {
+  table: DbTable
+  page: number
+  pageSize: number
+  total: number
+  sort: string
+  dir: 'asc' | 'desc'
+  rows: DbRow[]
+}
+
+export const fetchDbTables = (h: Record<string, string>) =>
+  adminFetch<{ tables: DbTable[] }>('/api/admin/db/tables', h)
+
+export const fetchDbRows = (
+  h: Record<string, string>,
+  p: { table: string; page: number; pageSize: number; q: string; sort?: string; dir: 'asc' | 'desc' },
+) => {
+  const qs = new URLSearchParams({ table: p.table, page: String(p.page), pageSize: String(p.pageSize), dir: p.dir })
+  if (p.q) qs.set('q', p.q)
+  if (p.sort) qs.set('sort', p.sort)
+  return adminFetch<DbRowsPage>(`/api/admin/db/rows?${qs}`, h)
+}
+
+export const fetchDbRow = (h: Record<string, string>, table: string, key: DbRow) =>
+  adminFetch<{ row: DbRow }>(`/api/admin/db/row?${new URLSearchParams({ table, key: JSON.stringify(key) })}`, h)
+
+export const deleteDbRow = (h: Record<string, string>, table: string, key: DbRow) =>
+  adminFetch<{ deleted: number }>('/api/admin/db/delete', h, { method: 'POST', body: JSON.stringify({ table, key }) })
+
+export const updateDbRow = (h: Record<string, string>, table: string, key: DbRow, values: Record<string, unknown>) =>
+  adminFetch<{ row: DbRow }>('/api/admin/db/update', h, { method: 'POST', body: JSON.stringify({ table, key, values }) })
