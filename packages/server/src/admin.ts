@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm'
 import { getPgDb, type SystemDb } from '@broke-agent/db/pg'
 import { JOBS } from '@broke-agent/scheduler/jobs'
+import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
 import { isAdminWallet } from './adminWallets.ts'
 import { requireWalletAuth } from './walletAuth.ts'
 import { stringifyJson } from './serialize.ts'
@@ -257,12 +258,13 @@ export async function handleAdminApi(
   method: string,
   pathname: string,
   _searchParams: URLSearchParams,
-  _bodyText?: string,
+  bodyText?: string,
   headers?: Record<string, string | string[] | undefined>,
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/api/admin')) return null
-  if (method !== 'GET') return json(405, { error: 'method not allowed' })
+  const writable = path === '/api/admin/commands'
+  if (method !== 'GET' && !(writable && method === 'POST')) return json(405, { error: 'method not allowed' })
 
   const auth = await requireWalletAuth(headers ?? {})
   if ('error' in auth) return json(auth.status, { error: auth.error })
@@ -271,6 +273,18 @@ export async function handleAdminApi(
   if (path === '/api/admin/overview') {
     try {
       return json(200, { ok: true, ...(await adminOverview(getPgDb() as unknown as SystemDb)) })
+    } catch (err) {
+      return json(500, { error: describeDbError(err) })
+    }
+  }
+  if (path === '/api/admin/commands') {
+    const db = getPgDb() as unknown as SystemDb
+    try {
+      if (method === 'GET') return json(200, await listAdminCommands(db))
+      let body: { command?: unknown; args?: unknown }
+      try { body = JSON.parse(bodyText || '{}') } catch { return json(400, { error: 'invalid JSON body' }) }
+      const res = await queueAdminCommand(db, auth.address, body)
+      return json(res.status, res.body)
     } catch (err) {
       return json(500, { error: describeDbError(err) })
     }

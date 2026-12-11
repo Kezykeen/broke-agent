@@ -192,6 +192,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       return fetchBookState(userId, headers)
     },
     staleTime: 0,
+    // Re-read every 30s so suggestions the worker creates show up in Approvals without a reload.
+    refetchInterval: 30_000,
     enabled: Boolean(wagmiAddress && connector),
     retry: (count, err) => {
       // Don't spin on auth failures
@@ -319,6 +321,20 @@ export function BookProvider({ children }: { children: ReactNode }) {
     usdcQuery.data?.balance,
     flushBook,
   ])
+
+  // After hydration, bring in intents and scores the worker created since (merged by key;
+  // an intent the user is already acting on here keeps its local state).
+  useEffect(() => {
+    if (hydratedUserRef.current !== userId) return
+    const record = bookStateQuery.data
+    if (!record?.intents?.length) return
+    setState((prev) => {
+      const known = new Set(prev.intents.map((i) => i.key))
+      const fresh = record.intents!.filter((i) => !known.has(i.key))
+      if (!fresh.length) return prev
+      return { ...prev, intents: [...fresh, ...prev.intents], scores: record.scores ?? prev.scores }
+    })
+  }, [userId, bookStateQuery.data, bookStateQuery.dataUpdatedAt])
 
   // Refresh snapshot when live USDC updates for the connected wallet
   useEffect(() => {

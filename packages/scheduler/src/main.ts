@@ -8,6 +8,7 @@
 // long-running host (not Vercel): Railway, Render or Fly.io all work.
 import { PgBoss } from 'pg-boss';
 import { getPostgresUrl, openSystemDb, poolMax } from '@broke-agent/db/pg';
+import { startAdminCommandLoop } from './adminCommands.ts';
 import { serveDataApi } from './dataServer.ts';
 import { liveWalletState, registerExecutionWorkers } from './executionWorkers.ts';
 import { listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
@@ -26,12 +27,15 @@ await registerWorkers(boss, db, {
 });
 await registerListeningWorkers(boss, db, deps);
 await registerExecutionWorkers(boss, db);
+// Commands queued from the admin page (Actions tab).
+const stopAdminCommands = await startAdminCommandLoop(db);
 
 const port = Number(process.env.DATA_API_PORT);
 const server = port ? serveDataApi(db, port) : null;
 console.log(`worker up${server ? `, /data/* on :${port}` : ''}`);
 
 async function shutdown() {
+  stopAdminCommands();
   server?.close();
   await boss.stop();
   await close();

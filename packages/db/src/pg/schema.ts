@@ -419,3 +419,21 @@ export const walletBooks = pgTable('wallet_books', {
   watchedSymbols: text('watched_symbols').notNull().default('[]'),
   updatedAt: text('updated_at').notNull(),
 });
+
+/**
+ * Commands an admin starts from the admin page. The API only queues a row; the
+ * worker claims it (status queued -> running -> done | failed) and stores the output,
+ * so long jobs are not cut off by the serverless time limit.
+ */
+export const adminCommands = pgTable('admin_commands', {
+  id: text('id').primaryKey(),
+  command: text('command').notNull(),
+  args: jsonb('args').$type<Record<string, string>>().notNull(),
+  status: text('status').$type<'queued' | 'running' | 'done' | 'failed'>().notNull(),
+  requestedBy: text('requested_by').notNull(),
+  requestedAt: ts('requested_at').notNull(),
+  startedAt: ts('started_at'),
+  finishedAt: ts('finished_at'),
+  output: jsonb('output'),
+  error: text('error'),
+}, (t) => [index('admin_commands_status_idx').on(t.status, t.requestedAt)]);

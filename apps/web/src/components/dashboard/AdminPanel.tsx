@@ -7,6 +7,7 @@ import { Skeleton } from '../ui/Skeleton'
 import { Tooltip } from '../ui/Tooltip'
 import { useBook } from '../../providers/BookProvider'
 import { useAdminOverview } from '../../hooks/useAdminOverview'
+import { AdminActionsTab } from './AdminActionsTab'
 import type { AdminOverview, JobSummary } from '../../lib/adminApi'
 import { cn } from '../../lib/cn'
 
@@ -316,6 +317,7 @@ const TABS = [
   { id: 'runs', label: 'Runs' },
   { id: 'flows', label: 'Data flows' },
   { id: 'spend', label: 'Spend' },
+  { id: 'actions', label: 'Actions' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -394,6 +396,7 @@ export function AdminPanel() {
           {tab === 'runs' && <RunsTab o={q.data} now={now} />}
           {tab === 'flows' && <FlowsTab o={q.data} now={now} />}
           {tab === 'spend' && <SpendTab o={q.data} />}
+          {tab === 'actions' && <AdminActionsTab userId={userId} authHeaders={authHeaders} />}
         </div>
       )}
     </div>

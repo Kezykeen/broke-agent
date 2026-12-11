@@ -39,7 +39,7 @@ function errorKind(err: unknown): string | undefined {
 }
 
 export async function analyse(
-  db: SystemDb, deps: ListeningDeps, companyId: string, runId: string, opts: { maxItems?: number } = {},
+  db: SystemDb, deps: ListeningDeps, companyId: string, runId: string, opts: { maxItems?: number; itemIds?: string[] } = {},
 ): Promise<AnalyseStats> {
   const asOf = deps.now?.() ?? new Date();
   const asOfIso = asOf.toISOString();
@@ -58,7 +58,9 @@ export async function analyse(
     ? new Set((await db.select({ itemId: clusterItems.itemId }).from(clusterItems)
       .where(and(eq(clusterItems.companyId, companyId), inArray(clusterItems.itemId, recent.map((r) => r.id))))).map((r) => r.itemId))
     : new Set<string>();
-  const pending = recent.filter((r) => !done.has(r.id))
+  // itemIds: analyse only these (a news scenario, so its articles are not queued behind a backlog)
+  const only = opts.itemIds ? new Set(opts.itemIds) : null;
+  const pending = recent.filter((r) => !done.has(r.id) && (!only || only.has(r.id)))
     .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))
     .slice(0, opts.maxItems ?? MAX_ITEMS_PER_RUN);
   stats.pending = pending.length;
