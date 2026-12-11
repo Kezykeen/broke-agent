@@ -268,7 +268,7 @@ export async function handleAdminApi(
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/api/admin')) return null
-  const writable = path === '/api/admin/commands' || path === '/api/admin/db/delete' || path === '/api/admin/db/update'
+  const writable = path === '/api/admin/commands' || path === '/api/admin/db-delete' || path === '/api/admin/db-update'
   if (method !== 'GET' && !(writable && method === 'POST')) return json(405, { error: 'method not allowed' })
 
   const auth = await requireWalletAuth(headers ?? {})
@@ -282,11 +282,11 @@ export async function handleAdminApi(
       return json(500, { error: describeDbError(err) })
     }
   }
-  if (path.startsWith('/api/admin/db/')) {
+  if (path.startsWith('/api/admin/db-')) {
     const db = getPgDb() as unknown as SystemDb
     try {
-      if (path === '/api/admin/db/tables') return json(200, { ok: true, tables: await listTables(db) })
-      if (path === '/api/admin/db/rows') {
+      if (path === '/api/admin/db-tables') return json(200, { ok: true, tables: await listTables(db) })
+      if (path === '/api/admin/db-rows') {
         const n = (k: string) => (searchParams.get(k) ? Number(searchParams.get(k)) : undefined)
         return json(200, await tableRows(db, {
           table: searchParams.get('table') ?? '', page: n('page'), pageSize: n('pageSize'),
@@ -294,14 +294,14 @@ export async function handleAdminApi(
           dir: searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
         }))
       }
-      if (path === '/api/admin/db/row') {
+      if (path === '/api/admin/db-row') {
         return json(200, await getRow(db, searchParams.get('table') ?? '', JSON.parse(searchParams.get('key') ?? '{}')))
       }
       let body: { table?: string; key?: Record<string, unknown>; values?: Record<string, unknown> }
       try { body = JSON.parse(bodyText || '{}') } catch { return json(400, { error: 'invalid JSON body' }) }
       if (!body.table || !body.key || typeof body.key !== 'object') return json(400, { error: 'table and key required' })
-      if (path === '/api/admin/db/delete') return json(200, await deleteRow(db, auth.address, body.table, body.key))
-      if (path === '/api/admin/db/update') return json(200, await updateRow(db, auth.address, body.table, body.key, body.values ?? {}))
+      if (path === '/api/admin/db-delete') return json(200, await deleteRow(db, auth.address, body.table, body.key))
+      if (path === '/api/admin/db-update') return json(200, await updateRow(db, auth.address, body.table, body.key, body.values ?? {}))
       return json(404, { error: `unknown admin route ${path}` })
     } catch (err) {
       if (err instanceof AdminDbError) return json(err.status, { error: err.message })
