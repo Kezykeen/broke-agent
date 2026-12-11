@@ -206,8 +206,8 @@ export const flowSteps: FlowStep[] = [
   {
     part: "02",
     title: "News check",
-    body: "Scores headlines and social posts so weak noise drops out.",
-    meta: "News · Social",
+    body: "Checks stories against filings, other outlets and price. Social posts alone can't trade.",
+    meta: "News · Filings · Social",
   },
   {
     part: "03",
