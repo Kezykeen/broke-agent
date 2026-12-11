@@ -14,7 +14,7 @@ export function humanizeError(err: unknown, fallback: string): string {
   const lower = msg.toLowerCase()
   if (!msg.trim()) return fallback
   if (/user rejected|user denied|rejected the request|denied request|4001/.test(lower)) {
-    return 'Request cancelled in the wallet — try renew again when ready'
+    return 'Request cancelled in the wallet'
   }
   if (/insufficient.*(fund|gas|eth|balance)|gas required|exceeds balance/.test(lower)) {
     return 'Need a little ETH on Base for gas (USDC balance is not required to renew)'

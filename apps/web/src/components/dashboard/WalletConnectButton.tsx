@@ -1,12 +1,28 @@
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAccount, useConnect, useDisconnect } from 'wagmi'
 import { Button } from '../ui/Button'
+import { humanizeError } from '../../functions/humanizeError'
+import { useToast } from '../../providers/ToastProvider'
 
 export function WalletConnectButton() {
   const { address, isConnected, isConnecting } = useAccount()
-  const { connect, connectors, isPending } = useConnect()
+  const { connect, connectors, isPending, error, reset } = useConnect()
   const { disconnect } = useDisconnect()
   const navigate = useNavigate()
+  const toast = useToast()
+  const toastedError = useRef<string | null>(null)
+  const connecting = useRef(false)
+
+  useEffect(() => {
+    if (!connecting.current || !error) return
+    const key = error.message
+    if (toastedError.current === key) return
+    toastedError.current = key
+    connecting.current = false
+    toast.error(humanizeError(error, 'Could not connect wallet'), 'Wallet')
+    reset()
+  }, [error, toast, reset])
 
   if (isConnected && address) {
     return (
@@ -32,7 +48,11 @@ export function WalletConnectButton() {
       size="sm"
       disabled={!connector || busy}
       onClick={() => {
-        if (connector) connect({ connector })
+        if (!connector) return
+        connecting.current = true
+        toastedError.current = null
+        reset()
+        connect({ connector })
       }}
     >
       {busy ? 'Connecting…' : 'Connect Base'}

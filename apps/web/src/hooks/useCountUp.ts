@@ -9,12 +9,19 @@ export function useCountUp(
   const ref = useRef<HTMLSpanElement>(null)
   const [display, setDisplay] = useState(0)
   const started = useRef(false)
+  const displayRef = useRef(0)
+
+  useEffect(() => {
+    displayRef.current = display
+  }, [display])
 
   useEffect(() => {
     const node = ref.current
     if (!node) return
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
     if (reduceMotion) {
       setDisplay(target)
       return
@@ -23,23 +30,34 @@ export function useCountUp(
     let delayTimer = 0
     let frame = 0
 
+    const animateFrom = (from: number) => {
+      const start = performance.now()
+      const delta = target - from
+      function tick(now: number) {
+        const t = Math.min(1, (now - start) / duration)
+        const eased = easeOutCubic(t)
+        setDisplay(from + delta * eased)
+        if (t < 1) frame = requestAnimationFrame(tick)
+        else setDisplay(target)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+
+    // Already visible once — retarget without waiting on IntersectionObserver.
+    if (started.current) {
+      animateFrom(displayRef.current)
+      return () => {
+        cancelAnimationFrame(frame)
+      }
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting || started.current) return
         started.current = true
         observer.disconnect()
 
-        const run = () => {
-          const start = performance.now()
-          function tick(now: number) {
-            const t = Math.min(1, (now - start) / duration)
-            const eased = easeOutCubic(t)
-            setDisplay(target * eased)
-            if (t < 1) frame = requestAnimationFrame(tick)
-            else setDisplay(target)
-          }
-          frame = requestAnimationFrame(tick)
-        }
+        const run = () => animateFrom(0)
 
         if (startDelay > 0) {
           delayTimer = window.setTimeout(run, startDelay)

@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAccount, useConnect } from 'wagmi'
 import { ArrowRight } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { humanizeError } from '../../functions/humanizeError'
 import { cn } from '../../lib/cn'
+import { useToast } from '../../providers/ToastProvider'
 
 type GetStartedButtonProps = {
   className?: string
@@ -13,7 +15,7 @@ type GetStartedButtonProps = {
 }
 
 /**
- * Landing CTA: if already connected → /app/overview; otherwise connect Base then enter app.
+ * Landing CTA: if already connected → /app/overview; otherwise connect then enter app.
  */
 export function GetStartedButton({
   className,
@@ -22,18 +24,32 @@ export function GetStartedButton({
   children,
 }: GetStartedButtonProps) {
   const navigate = useNavigate()
+  const toast = useToast()
   const { isConnected, isConnecting } = useAccount()
-  const { connect, connectors, isPending, error } = useConnect()
+  const { connect, connectors, isPending, error, reset } = useConnect()
   const [intent, setIntent] = useState(false)
   const connector = connectors[0]
   const busy = isConnecting || isPending
   const navigated = useRef(false)
+  const toastedError = useRef<string | null>(null)
 
   useEffect(() => {
     if (!intent || !isConnected || navigated.current) return
     navigated.current = true
     navigate('/app/overview')
   }, [intent, isConnected, navigate])
+
+  useEffect(() => {
+    if (!intent || !error) return
+    const key = error.message
+    if (toastedError.current === key) return
+    toastedError.current = key
+    toast.error(
+      humanizeError(error, 'Could not connect wallet'),
+      'Wallet',
+    )
+    reset()
+  }, [intent, error, toast, reset])
 
   function onClick() {
     if (isConnected) {
@@ -42,32 +58,29 @@ export function GetStartedButton({
     }
     setIntent(true)
     navigated.current = false
+    toastedError.current = null
+    reset()
     if (connector) connect({ connector })
   }
 
   return (
-    <div className={cn(fullWidth && 'w-full')}>
-      <Button
-        size={size}
-        className={cn('group', fullWidth && 'w-full', className)}
-        disabled={!connector || busy}
-        onClick={onClick}
-      >
-        {busy && intent
-          ? 'Connecting…'
-          : (children ?? (
-              <>
-                Get started
-                <ArrowRight
-                  className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-                  aria-hidden
-                />
-              </>
-            ))}
-      </Button>
-      {intent && error && (
-        <p className="mt-2 font-mono text-[11px] text-danger">{error.message}</p>
-      )}
-    </div>
+    <Button
+      size={size}
+      className={cn('group', fullWidth && 'w-full', className)}
+      disabled={!connector || busy}
+      onClick={onClick}
+    >
+      {busy && intent
+        ? 'Connecting…'
+        : (children ?? (
+            <>
+              Get started
+              <ArrowRight
+                className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden
+              />
+            </>
+          ))}
+    </Button>
   )
 }
