@@ -8,6 +8,7 @@ import { Tooltip } from '../ui/Tooltip'
 import { useBook } from '../../providers/BookProvider'
 import { useAdminOverview } from '../../hooks/useAdminOverview'
 import { AdminActionsTab } from './AdminActionsTab'
+import { AdminDatabaseTab } from './AdminDatabaseTab'
 import type { AdminOverview, JobSummary } from '../../lib/adminApi'
 import { cn } from '../../lib/cn'
 
@@ -127,6 +128,7 @@ function JobRow({ job, now }: { job: JobSummary; now: number }) {
       <td className="py-2 pr-3">
         <p className="font-mono text-[13px] text-fg">{job.name}</p>
         <p className="text-[11px] text-fg-disabled">{job.owner}</p>
+        {job.description && <p className="mt-1 max-w-[360px] text-[12px] leading-snug text-fg-soft">{job.description}</p>}
       </td>
       <td className="py-2 pr-3 font-mono text-[11px] text-fg-soft">{job.schedule ?? 'on demand'}</td>
       <td className="py-2 pr-3"><Counts counts={job.last24h} /></td>
@@ -162,7 +164,7 @@ function JobsTab({ o, now }: { o: AdminOverview; now: number }) {
         <table className="w-full min-w-[760px] text-left">
           <thead>
             <tr className={TABLE_HEAD}>
-              <Th first tip="The job's queue name, and which part of the system owns it.">Queue</Th>
+              <Th first tip="The job's queue name, which part of the system owns it, and what it does.">Queue</Th>
               <Th tip="When it runs (cron, UTC unless a time zone is shown). On-demand jobs are started by other jobs.">Schedule</Th>
               <Th tip="Runs created in the last 24 hours, by state: completed, failed, retry, cancelled.">Last 24h</Th>
               <Th tip="Runs executing right now, and runs waiting their turn.">Now</Th>
@@ -318,6 +320,7 @@ const TABS = [
   { id: 'flows', label: 'Data flows' },
   { id: 'spend', label: 'Spend' },
   { id: 'actions', label: 'Actions' },
+  { id: 'database', label: 'Database' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -397,6 +400,7 @@ export function AdminPanel() {
           {tab === 'flows' && <FlowsTab o={q.data} now={now} />}
           {tab === 'spend' && <SpendTab o={q.data} />}
           {tab === 'actions' && <AdminActionsTab userId={userId} authHeaders={authHeaders} />}
+          {tab === 'database' && <AdminDatabaseTab userId={userId} authHeaders={authHeaders} />}
         </div>
       )}
     </div>

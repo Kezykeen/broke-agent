@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm'
 import { getPgDb, type SystemDb } from '@broke-agent/db/pg'
 import { JOBS } from '@broke-agent/scheduler/jobs'
 import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
+import { AdminDbError, deleteRow, getRow, listTables, tableRows, updateRow } from './adminDb.ts'
 import { isAdminWallet } from './adminWallets.ts'
 import { requireWalletAuth } from './walletAuth.ts'
 import { stringifyJson } from './serialize.ts'
@@ -55,9 +56,9 @@ function capUsd(): number {
 }
 
 async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
-  const spec = Object.entries(JOBS) as [string, { owner: string; cron?: string; tz?: string; note: string }][]
+  const spec = Object.entries(JOBS) as [string, { owner: string; cron?: string; tz?: string; note: string; description?: string }][]
   const empty = (name: string, s: (typeof spec)[number][1]): JobSummary => ({
-    name, owner: s.owner, schedule: s.cron ? `${s.cron}${s.tz ? ` (${s.tz})` : ' (UTC)'}` : null, note: s.note,
+    name, owner: s.owner, schedule: s.cron ? `${s.cron}${s.tz ? ` (${s.tz})` : ' (UTC)'}` : null, note: s.note, description: s.description ?? '',
     last24h: {}, active: 0, queued: 0, lastCompletedAt: null, lastFailedAt: null, lastError: null,
   })
   const byName = new Map(spec.map(([name, s]) => [name, empty(name, s)]))
@@ -85,7 +86,7 @@ async function jobsSection(db: SystemDb): Promise<AdminOverview['jobs']> {
       from pgboss.job where state = 'failed'
       order by name, completed_on desc nulls last`)
     const ensure = (name: string) => {
-      if (!byName.has(name)) byName.set(name, { ...empty(name, { owner: 'other', note: '' }), schedule: null })
+      if (!byName.has(name)) byName.set(name, { ...empty(name, { owner: 'other', note: '', description: 'Not in the job table: a queue left from older code.' }), schedule: null })
       return byName.get(name)!
     }
     for (const r of counts) ensure(String(r.name)).last24h[String(r.state)] = num(r.n)
@@ -261,13 +262,13 @@ function json(status: number, body: unknown): ApiResult {
 export async function handleAdminApi(
   method: string,
   pathname: string,
-  _searchParams: URLSearchParams,
+  searchParams: URLSearchParams,
   bodyText?: string,
   headers?: Record<string, string | string[] | undefined>,
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/api/admin')) return null
-  const writable = path === '/api/admin/commands'
+  const writable = path === '/api/admin/commands' || path === '/api/admin/db/delete' || path === '/api/admin/db/update'
   if (method !== 'GET' && !(writable && method === 'POST')) return json(405, { error: 'method not allowed' })
 
   const auth = await requireWalletAuth(headers ?? {})
@@ -278,6 +279,33 @@ export async function handleAdminApi(
     try {
       return json(200, { ok: true, ...(await adminOverview(getPgDb() as unknown as SystemDb)) })
     } catch (err) {
+      return json(500, { error: describeDbError(err) })
+    }
+  }
+  if (path.startsWith('/api/admin/db/')) {
+    const db = getPgDb() as unknown as SystemDb
+    try {
+      if (path === '/api/admin/db/tables') return json(200, { ok: true, tables: await listTables(db) })
+      if (path === '/api/admin/db/rows') {
+        const n = (k: string) => (searchParams.get(k) ? Number(searchParams.get(k)) : undefined)
+        return json(200, await tableRows(db, {
+          table: searchParams.get('table') ?? '', page: n('page'), pageSize: n('pageSize'),
+          q: searchParams.get('q') ?? undefined, sort: searchParams.get('sort') ?? undefined,
+          dir: searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
+        }))
+      }
+      if (path === '/api/admin/db/row') {
+        return json(200, await getRow(db, searchParams.get('table') ?? '', JSON.parse(searchParams.get('key') ?? '{}')))
+      }
+      let body: { table?: string; key?: Record<string, unknown>; values?: Record<string, unknown> }
+      try { body = JSON.parse(bodyText || '{}') } catch { return json(400, { error: 'invalid JSON body' }) }
+      if (!body.table || !body.key || typeof body.key !== 'object') return json(400, { error: 'table and key required' })
+      if (path === '/api/admin/db/delete') return json(200, await deleteRow(db, auth.address, body.table, body.key))
+      if (path === '/api/admin/db/update') return json(200, await updateRow(db, auth.address, body.table, body.key, body.values ?? {}))
+      return json(404, { error: `unknown admin route ${path}` })
+    } catch (err) {
+      if (err instanceof AdminDbError) return json(err.status, { error: err.message })
+      if (err instanceof SyntaxError) return json(400, { error: 'invalid key' })
       return json(500, { error: describeDbError(err) })
     }
   }
