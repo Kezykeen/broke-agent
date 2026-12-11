@@ -122,6 +122,12 @@ export async function handleBookStateApi(
 
       const record = await writeBookRecord(userId, {
         userId,
+        // Every plan, not just the open one: without these the save kept only
+        // the active plan, and the others vanished on the next reload.
+        buckets: Array.isArray(body.buckets) ? body.buckets : undefined,
+        activeBucketId: typeof body.activeBucketId === 'string' ? body.activeBucketId : undefined,
+        spendByBucket: body.spendByBucket ?? {},
+        capSpendOffsetByBucket: body.capSpendOffsetByBucket ?? {},
         bucket: body.bucket,
         intents: body.intents ?? [],
         trades: body.trades ?? [],
