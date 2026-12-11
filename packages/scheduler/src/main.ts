@@ -7,14 +7,16 @@
 // Needs a real Postgres server (pg-boss does not run on PGlite) and a
 // long-running host (not Vercel): Railway, Render or Fly.io all work.
 import { PgBoss } from 'pg-boss';
-import { getPostgresUrl, openSystemDb } from '@broke-agent/db/pg';
+import { getPostgresUrl, openSystemDb, poolMax } from '@broke-agent/db/pg';
+import { startAdminCommandLoop } from './adminCommands.ts';
 import { serveDataApi } from './dataServer.ts';
 import { liveWalletState, registerExecutionWorkers } from './executionWorkers.ts';
 import { listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
 import { registerWorkers, setupQueues } from './workers.ts';
 
 const { db, close } = await openSystemDb();
-const boss = new PgBoss(getPostgresUrl());
+// pg-boss holds its pool plus one LISTEN connection, so it needs a session-mode URL.
+const boss = new PgBoss({ connectionString: getPostgresUrl(), max: poolMax('PGBOSS_POOL_MAX', 4) });
 boss.on('error', (err) => console.error('[pg-boss]', err));
 await boss.start();
 await setupQueues(boss);
@@ -25,12 +27,15 @@ await registerWorkers(boss, db, {
 });
 await registerListeningWorkers(boss, db, deps);
 await registerExecutionWorkers(boss, db);
+// Commands queued from the admin page (Actions tab).
+const stopAdminCommands = await startAdminCommandLoop(db);
 
 const port = Number(process.env.DATA_API_PORT);
 const server = port ? serveDataApi(db, port) : null;
 console.log(`worker up${server ? `, /data/* on :${port}` : ''}`);
 
 async function shutdown() {
+  stopAdminCommands();
   server?.close();
   await boss.stop();
   await close();

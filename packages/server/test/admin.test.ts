@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { privateKeyToAccount } from 'viem/accounts'
 import { createTestDb } from '@broke-agent/db/pg/testing'
 import { collectorCursors, llmCalls, orderIntents, rawItems, runs, type SystemDb } from '@broke-agent/db/pg'
-import { adminOverview, handleAdminApi, warningsFor } from '../src/admin.ts'
+import { adminOverview, describeDbError, handleAdminApi, warningsFor } from '../src/admin.ts'
 import { ADMIN_WALLETS, isAdminWallet } from '../src/adminWallets.ts'
 import { buildAuthMessage } from '../src/walletAuth.ts'
 
@@ -34,6 +34,12 @@ describe('admin access', () => {
     expect((await handleAdminApi('GET', '/api/admin/overview', q, undefined, {}))!.status).toBe(401)
     const res = await handleAdminApi('GET', '/api/admin/overview', q, undefined, await signedHeaders(stranger))
     expect(res).toMatchObject({ status: 403, body: { code: 'NOT_ADMIN' } })
+  })
+
+  it('explains database errors instead of drizzle\'s bare "Failed query"', () => {
+    const wrapped = Object.assign(new Error('Failed query: select 1'), { cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5434'), { code: 'ECONNREFUSED' }) })
+    expect(describeDbError(wrapped)).toBe('Database error (ECONNREFUSED): connect ECONNREFUSED 127.0.0.1:5434. Likely cause: the database refused the connection. Is POSTGRES_URL pointing at localhost?')
+    expect(describeDbError(new Error('POSTGRES_URL is not set (a postgres:// connection string)'))).toMatch(/not set for this deployment/)
   })
 
   it('ignores routes outside /api/admin and refuses writes', async () => {
@@ -105,7 +111,7 @@ describe('admin overview', () => {
   it('warns about failed jobs, long runs, stale news and a spent budget', () => {
     const base = {
       generatedAt: NOW.toISOString(),
-      jobs: { available: true, queues: [{ name: 'news.collect', owner: 'listening', schedule: null, note: '', last24h: { failed: 2 }, active: 0, queued: 0, lastCompletedAt: null, lastFailedAt: null, lastError: 'FINNHUB 429' }] },
+      jobs: { available: true, lastStartedAt: '2026-12-10T14:55:00Z', queues: [{ name: 'news.collect', owner: 'listening', schedule: null, note: '', last24h: { failed: 2 }, active: 0, queued: 0, lastCompletedAt: null, lastFailedAt: null, lastError: 'FINNHUB 429' }] },
       runs: [{ id: 'x', job: 'news.run', key: 'k', status: 'running', startedAt: '2026-12-10T14:00:00Z', finishedAt: null, durationSec: null, error: null, stats: null }],
       pipeline: {
         news: { lastFetchedAt: '2026-12-10T12:00:00Z', fetched24h: 0, pendingAnalysis: 0, analysed24h: {}, injectionFlags24h: 0, liveClusters: 0, lastNewsScoreAt: null, collectors: [] },
@@ -122,5 +128,8 @@ describe('admin overview', () => {
       'No new news stored in the last hour: check news.collect and the collector keys.',
       'LLM budget used up for today ($0.50 of $0.50): analysis is paused until tomorrow.',
     ])
+    // the worker ran once but no job has started for 45 minutes: it has stopped
+    const stopped = { ...base, jobs: { ...base.jobs, lastStartedAt: '2026-12-10T14:15:00Z' } }
+    expect(warningsFor(stopped, NOW)).toContain('The worker looks stopped: no job has started for 45 minutes.')
   })
 })

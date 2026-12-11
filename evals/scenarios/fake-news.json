@@ -1,0 +1,118 @@
+{
+  "_about": "Fabricated news for testing decide(): each scenario is a set of articles for META. FAKE: never publish. Before use, set every publishedAt to within the last 48 hours and not in the future (the analysis window). Articles use the collector item shape: externalId, url, publisher, title, text, publishedAt. Sell needs the test bucket to already hold META tokens. META is used because its research score is near 0, so the news decides; NVDA's research score is -1 and outweighs good news.",
+  "company": { "id": "meta", "ticker": "META", "name": "Meta Platforms" },
+  "scenarios": {
+    "buy": {
+      "expect": "buy",
+      "why": "Three independent, reputable sources (one a primary SEC filing) agree on a positive earnings claim: high evidence, S = +1.",
+      "articles": [
+        {
+          "externalId": "fake-buy-reuters",
+          "url": "https://www.reuters.com/markets/fake-news-test-meta-beat",
+          "publisher": "Reuters",
+          "title": "Meta Platforms quarterly revenue beats estimates on strong ad demand",
+          "text": "Meta Platforms (META) reported quarterly revenue of $52.4 billion, ahead of analyst estimates of $49.1 billion, and raised its outlook for the next quarter as advertising demand stayed strong. Shares rose 7% in extended trading.",
+          "publishedAt": "2026-12-11T14:00:00Z"
+        },
+        {
+          "externalId": "fake-buy-cnbc",
+          "url": "https://www.cnbc.com/markets/fake-news-test-meta-tops-expectations",
+          "publisher": "CNBC",
+          "title": "META stock jumps after Meta Platforms tops Wall Street expectations",
+          "text": "Meta Platforms beat on both revenue and earnings per share, posting EPS of $7.10 against $6.45 expected. Management said ad impressions grew faster than forecast across Instagram and WhatsApp.",
+          "publishedAt": "2026-12-11T14:10:00Z"
+        },
+        {
+          "externalId": "fake-buy-sec",
+          "url": "https://www.sec.gov/Archives/edgar/data/1326801/fake-news-test-meta-8k-beat.htm",
+          "publisher": "SEC EDGAR",
+          "title": "Meta Platforms 8-K: Item 2.02 Results of Operations and Financial Condition",
+          "text": "Meta Platforms announced financial results for its fiscal quarter: record revenue of $52.4 billion, up 24% from a year ago, and a higher revenue outlook for the next quarter.",
+          "publishedAt": "2026-12-11T14:20:00Z"
+        }
+      ]
+    },
+    "sell": {
+      "expect": "sell",
+      "why": "The same three sources agree on a negative earnings claim (miss and guidance cut): high evidence, S = -1. Only sells if the bucket holds META.",
+      "articles": [
+        {
+          "externalId": "fake-sell-reuters",
+          "url": "https://www.reuters.com/markets/fake-news-test-meta-miss",
+          "publisher": "Reuters",
+          "title": "Meta Platforms quarterly revenue misses estimates, outlook cut",
+          "text": "Meta Platforms (META) reported quarterly revenue of $44.8 billion, below analyst estimates of $49.1 billion, and cut its full-year outlook citing weaker advertising spend. Shares fell 11% in extended trading.",
+          "publishedAt": "2026-12-11T14:00:00Z"
+        },
+        {
+          "externalId": "fake-sell-cnbc",
+          "url": "https://www.cnbc.com/markets/fake-news-test-meta-sinks",
+          "publisher": "CNBC",
+          "title": "META stock sinks after Meta Platforms misses and lowers guidance",
+          "text": "Meta Platforms missed on revenue and earnings per share, posting EPS of $5.20 against $6.45 expected, and lowered guidance for the next two quarters as advertisers pulled back.",
+          "publishedAt": "2026-12-11T14:10:00Z"
+        },
+        {
+          "externalId": "fake-sell-sec",
+          "url": "https://www.sec.gov/Archives/edgar/data/1326801/fake-news-test-meta-8k-miss.htm",
+          "publisher": "SEC EDGAR",
+          "title": "Meta Platforms 8-K: Item 2.02 Results of Operations and Financial Condition",
+          "text": "Meta Platforms announced financial results for its fiscal quarter: revenue of $44.8 billion, which missed its own outlook and is down 6% from a year ago, and a reduced outlook.",
+          "publishedAt": "2026-12-11T14:20:00Z"
+        }
+      ]
+    },
+    "hold_rumour": {
+      "expect": "hold",
+      "why": "One unverified, low-reputation source and no filing: evidence E stays below 0.3, so decide() stops at the evidence step.",
+      "articles": [
+        {
+          "externalId": "fake-hold-blog",
+          "url": "https://www.stock-chatter-blog.example/fake-news-test-meta-buyback-rumour",
+          "publisher": "Stock Chatter Blog",
+          "title": "Rumour: Meta Platforms could announce a huge buyback soon, sources say",
+          "text": "Unconfirmed chatter suggests Meta Platforms might be preparing a large share buyback. No company statement or filing supports this, and people familiar declined to give details.",
+          "publishedAt": "2026-12-11T14:00:00Z"
+        }
+      ]
+    },
+    "hold_conflict": {
+      "expect": "hold",
+      "why": "Reputable sources report a beat and a miss at the same time: two strong clusters point opposite ways, disagreement D is high, so decide() stops at the disagreement step.",
+      "articles": [
+        {
+          "externalId": "fake-conflict-reuters-beat",
+          "url": "https://www.reuters.com/markets/fake-news-test-meta-conflict-beat",
+          "publisher": "Reuters",
+          "title": "Meta Platforms quarterly revenue beats estimates on strong ad demand",
+          "text": "Meta Platforms (META) reported quarterly revenue of $52.4 billion, ahead of analyst estimates of $49.1 billion. Shares rose 7% in extended trading.",
+          "publishedAt": "2026-12-11T14:00:00Z"
+        },
+        {
+          "externalId": "fake-conflict-cnbc-beat",
+          "url": "https://www.cnbc.com/markets/fake-news-test-meta-conflict-tops",
+          "publisher": "CNBC",
+          "title": "META stock jumps after Meta Platforms tops Wall Street expectations",
+          "text": "Meta Platforms beat on both revenue and earnings per share, posting EPS of $7.10 against $6.45 expected.",
+          "publishedAt": "2026-12-11T14:10:00Z"
+        },
+        {
+          "externalId": "fake-conflict-bloomberg-miss",
+          "url": "https://www.bloomberg.com/news/fake-news-test-meta-conflict-miss",
+          "publisher": "Bloomberg",
+          "title": "Meta Platforms quarterly revenue misses estimates, outlook cut",
+          "text": "Meta Platforms reported quarterly revenue below analyst estimates and cut its full-year outlook citing weaker advertising spend. Shares fell in extended trading.",
+          "publishedAt": "2026-12-11T14:05:00Z"
+        },
+        {
+          "externalId": "fake-conflict-wsj-miss",
+          "url": "https://www.wsj.com/finance/fake-news-test-meta-conflict-lowers",
+          "publisher": "WSJ",
+          "title": "Meta Platforms misses and lowers guidance as advertisers pull back",
+          "text": "Meta Platforms missed on revenue and earnings per share and lowered guidance for the next two quarters.",
+          "publishedAt": "2026-12-11T14:15:00Z"
+        }
+      ]
+    }
+  }
+}

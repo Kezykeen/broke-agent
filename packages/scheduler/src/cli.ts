@@ -23,6 +23,8 @@
 //   news-run                          collect, then analyse every tradable stock (news.run without pg-boss)
 //   news <companyId>                  the latest news score and clusters, as PeeKay's decision log reads them
 //   explain <companyId>               explain_decision on the stock's latest decision trace
+//   scenario <buy|sell|hold|conflict> [companyId]   fabricated news through the real pipeline; prints the decision
+//   scenario clean                    remove everything scenarios wrote
 import { desc, sql } from 'drizzle-orm';
 import * as schema from '@broke-agent/db/pg';
 import { openSystemDb } from '@broke-agent/db/pg';
@@ -33,6 +35,7 @@ import {
 import type { ClaimType } from '@broke-agent/contracts';
 import { analyse, createNewsReadApi, handleCollect, handleNewsRun } from '@broke-agent/listening';
 import { runDecisions } from './decisionsRun.ts';
+import { cleanScenarios, runScenario, SCENARIOS, type Scenario } from './scenarios.ts';
 import { listeningDeps } from './listeningWorkers.ts';
 import { defaultWalletState } from './workers.ts';
 
@@ -80,6 +83,12 @@ try {
     }
     case 'collect': print(await handleCollect(db, listeningDeps(db), `cli-collect@${new Date().toISOString()}`)); break;
     case 'analyse': print(await analyse(db, listeningDeps(db), args[0], `cli-analyse:${args[0]}@${new Date().toISOString()}`)); break;
+    case 'scenario': {
+      if (args[0] === 'clean') { print({ removed: await cleanScenarios(db) }); break; }
+      if (!SCENARIOS.includes(args[0] as Scenario)) throw new Error(`usage: cli scenario <${SCENARIOS.join('|')}|clean> [companyId]`);
+      print(await runScenario(db, listeningDeps(db), args[0] as Scenario, args[1]));
+      break;
+    }
     case 'news-run': print(await handleNewsRun(db, listeningDeps(db), `cli-news@${new Date().toISOString()}`)); break;
     case 'news': print(await createNewsReadApi(db).latestNewsForStock(args[0])); break;
     case 'explain': {
@@ -100,7 +109,7 @@ try {
       break;
     }
     default:
-      console.log('usage: cli <universe|backfill|prices|research|watch|quote|check|demo-bucket|decisions|backtest|data|show|collect|analyse|news-run|news|explain> [args]  (see src/cli.ts)');
+      console.log('usage: cli <universe|backfill|prices|research|watch|quote|check|demo-bucket|decisions|backtest|data|show|collect|analyse|news-run|news|explain|scenario> [args]  (see src/cli.ts)');
   }
 } finally {
   await close();

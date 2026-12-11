@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDb } from '@broke-agent/db/pg/testing';
 import {
-  bucketAllocations, buckets, claimClusters, companies, newsScores, orderIntents, researchSignals, stockScores, tokenMarks, tokens, type SystemDb,
+  adminCommands, bucketAllocations, buckets, claimClusters, companies, newsScores, orderIntents, rawItems, researchSignals, stockScores, tokenMarks, tokens, type SystemDb,
 } from '@broke-agent/db/pg';
 import { analyse, collectNews, seedSources, type ListeningDeps } from '@broke-agent/listening';
 import { SIGNAL_VERSION } from '@broke-agent/research';
 import type { WalletSnapshot } from '@broke-agent/contracts';
 import { runDecisions } from '../src/decisionsRun.ts';
+import { cleanScenarios, runScenario, SCENARIO_BUCKET } from '../src/scenarios.ts';
+import { runNextAdminCommand } from '../src/adminCommands.ts';
+import { commandSpec, validateArgs } from '../src/adminCommandSpec.ts';
 import { article, fakeCheck, fakeCollector, fakeEmbed, fakeInfer } from '../../listening/test/fakes.ts';
 
 let db: SystemDb;
@@ -64,5 +67,125 @@ describe('listening feeds decisions', () => {
     await analyse(db, deps(), 'nvda', 'news_pm');
     const stats = await runDecisions(db, { runId: 'dec', asOf: ASOF }, { walletState });
     expect(stats).toMatchObject({ decisions: 1, intents: 0, holds: 1 });
+  });
+});
+
+// The three outcomes a fabricated news day should produce: buy (above), sell, and nothing.
+describe('fabricated news scenarios', () => {
+  const run = async (feed: ReturnType<typeof article>[]) => {
+    await collectNews(db, deps(), { runId: 'collect', collectors: [fakeCollector('finnhub', [feed])] });
+    await analyse(db, deps(), 'nvda', 'news_pm');
+    const stats = await runDecisions(db, { runId: 'dec', asOf: ASOF }, { walletState });
+    const [score] = await db.select().from(stockScores);
+    const intents = await db.select().from(orderIntents);
+    // the step decide() stopped at, if it held
+    const stoppedAt = (score.trace as { step: string; passed: boolean }[]).find((t) => !t.passed)?.step;
+    return { stats, score, intents, stoppedAt };
+  };
+
+  it('sell: a corroborated earnings miss on a stock the bucket holds', async () => {
+    await db.update(bucketAllocations).set({ tokenHeld: 10n ** 18n }).where(eq(bucketAllocations.bucketId, 'b1'));   // holds 1 NVDAx
+    const { score, intents } = await run([
+      article({ title: 'Nvidia quarterly revenue missed estimates as data center sales slowed', publishedAt: '2026-12-08T11:30:00Z' }),
+      article({ title: 'Nvidia results: revenue missed estimates for the quarter', url: 'https://www.cnbc.com/nvda-miss', publisher: 'CNBC', publishedAt: '2026-12-08T11:40:00Z' }),
+      article({ title: 'NVIDIA Corporation 8-K: Item 2.02 Results of operations', url: 'https://www.sec.gov/Archives/edgar/data/1045810/x/nvda-8k-miss.htm', publisher: 'SEC EDGAR',
+        text: 'NVIDIA announced quarterly results: revenue missed its own outlook.', publishedAt: '2026-12-08T12:00:00Z' }),
+    ]);
+    expect(score.S).toBeLessThan(0);
+    expect(score.action).toBe('sell');
+    expect(intents).toEqual([expect.objectContaining({ companyId: 'nvda', action: 'sell' })]);
+  });
+
+  it('nothing: a single rumour is too little evidence', async () => {
+    const { score, intents, stoppedAt } = await run([
+      article({ title: 'Rumour: Nvidia plans a record buyback, people familiar say', url: 'https://some-blog.example/nvda-buyback', publisher: 'Some Blog',
+        publishedAt: '2026-12-08T11:30:00Z' }),
+    ]);
+    expect(score.action).toBe('hold');
+    expect(stoppedAt).toBe('evidence');
+    expect(intents).toEqual([]);
+  });
+
+  it('nothing: reputable sources report a beat and a miss at once, so the claims disagree', async () => {
+    const { score, intents, stoppedAt } = await run([
+      article({ title: 'Nvidia quarterly revenue beat estimates on data center demand', publishedAt: '2026-12-08T11:30:00Z' }),
+      article({ title: 'Nvidia results: revenue rose to a record as estimates were beaten', url: 'https://www.cnbc.com/nvda-beat', publisher: 'CNBC', publishedAt: '2026-12-08T11:40:00Z' }),
+      article({ title: 'Nvidia quarterly revenue missed estimates, analysts say', url: 'https://www.bloomberg.com/nvda-miss', publisher: 'Bloomberg', publishedAt: '2026-12-08T11:45:00Z' }),
+      article({ title: 'Nvidia results: revenue missed estimates on weak gaming sales', url: 'https://www.wsj.com/nvda-miss', publisher: 'WSJ', publishedAt: '2026-12-08T11:50:00Z' }),
+    ]);
+    expect(score.action).toBe('hold');
+    expect(stoppedAt).toBe('disagreement');
+    expect(intents).toEqual([]);
+  });
+});
+
+// cli scenario: the same three outcomes through runScenario, which stores the
+// articles under collector 'scenario', decides only for its Copilot test bucket,
+// and can remove everything it wrote.
+describe('cli scenario', () => {
+  it.each([['buy', 'buy'], ['sell', 'sell'], ['hold', 'hold'], ['conflict', 'hold']] as const)('%s scenario ends in %s', async (scenario, expected) => {
+    const r = await runScenario(db, deps(), scenario, 'nvda', ASOF);
+    expect(r).toMatchObject({ expected, got: expected, pass: true });
+    if (expected !== 'hold') expect(r.intent).toMatchObject({ action: expected, route: 'suggest' });   // Copilot: never executed
+    else expect(r.intent).toBeNull();
+    // the real bucket b1 was not touched
+    expect(await db.select().from(stockScores).where(eq(stockScores.bucketId, 'b1'))).toEqual([]);
+  });
+
+  it('clean removes the articles, their clusters, scores and the test bucket', async () => {
+    await runScenario(db, deps(), 'buy', 'nvda', ASOF);
+    const removed = await cleanScenarios(db);
+    expect(removed).toMatchObject({ articles: 3, decisions: 1, orderIntents: 1 });
+    expect(removed.clusters).toBeGreaterThan(0);
+    expect(await db.select().from(rawItems)).toEqual([]);
+    expect(await db.select().from(claimClusters)).toEqual([]);
+    expect(await db.select().from(buckets).where(eq(buckets.id, SCENARIO_BUCKET))).toEqual([]);
+  });
+
+  it('targets a wallet\'s own Copilot plan, and clean leaves the plan but removes the untouched suggestion', async () => {
+    await expect(runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'U', walletState })).rejects.toThrow(/Autopilot/);
+    await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
+    const r = await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'U', walletState });
+    expect(r).toMatchObject({ bucketId: 'b1', target: 'your plan', pass: true, intent: { action: 'buy', route: 'suggest' } });
+    expect(await db.select().from(buckets).where(eq(buckets.id, SCENARIO_BUCKET))).toEqual([]);
+
+    const removed = await cleanScenarios(db);
+    expect(removed).toMatchObject({ decisions: 1, orderIntents: 1 });
+    expect(await db.select().from(buckets).where(eq(buckets.id, 'b1'))).toHaveLength(1);
+
+    // an approved trade keeps its history
+    await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'u', walletState });
+    await db.update(orderIntents).set({ state: 'confirmed' });
+    expect(await cleanScenarios(db)).toMatchObject({ decisions: 0, orderIntents: 0 });
+    expect(await db.select().from(orderIntents)).toHaveLength(1);
+  });
+
+  it('refuses a plan that does not hold the stock', async () => {
+    await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
+    await db.insert(companies).values({ id: 'meta', ticker: 'META', isin: 'US30303M1027', name: 'Meta Platforms', aliases: ['META'], cik: 1326801, status: 'tradable', updatedAt: '2026-12-01T00:00:00Z' });
+    await expect(runScenario(db, deps(), 'buy', 'meta', ASOF, { wallet: 'u' })).rejects.toThrow(/does not include META/);
+  });
+});
+
+describe('admin commands', () => {
+  it('runs a queued command once and stores its output; a failure stores the error', async () => {
+    await db.insert(adminCommands).values([
+      { id: 'c1', command: 'scenario-clean', args: {}, status: 'queued', requestedBy: 'u', requestedAt: '2026-12-08T15:00:00Z' },
+      { id: 'c2', command: 'nope', args: {}, status: 'queued', requestedBy: 'u', requestedAt: '2026-12-08T15:01:00Z' },
+    ]);
+    expect(await runNextAdminCommand(db)).toBe('c1');
+    expect(await runNextAdminCommand(db)).toBe('c2');
+    expect(await runNextAdminCommand(db)).toBeNull();
+    const rows = await db.select().from(adminCommands);
+    expect(rows.find((r) => r.id === 'c1')).toMatchObject({ status: 'done', output: { articles: 0 } });
+    expect(rows.find((r) => r.id === 'c2')).toMatchObject({ status: 'failed', error: 'unknown command nope' });
+  });
+
+  it('validates arguments against the command list', () => {
+    const spec = commandSpec('scenario')!;
+    expect(validateArgs(spec, { scenario: 'buy', companyId: 'meta', target: 'mine' })).toEqual({ args: { scenario: 'buy', companyId: 'meta', target: 'mine' } });
+    expect(validateArgs(spec, { scenario: 'moon', companyId: 'meta', target: 'mine' })).toMatchObject({ error: expect.stringMatching(/Scenario/) });
+    expect(validateArgs(spec, { scenario: 'buy', target: 'mine' })).toEqual({ error: 'Company is required' });
+    expect(validateArgs(commandSpec('prices')!, { date: 'today' })).toEqual({ error: 'Date must be YYYY-MM-DD' });
   });
 });
