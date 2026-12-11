@@ -34,6 +34,7 @@ const STORAGE_KEY = 'broke-agent.wallet-auth.v1'
 const CLIENT_REUSE_SEC = 13 * 60
 
 let memory: AuthSession | null = null
+let signing: Promise<WalletAuthHeaderMap> | null = null
 
 function readStorage(): AuthSession | null {
   try {
@@ -119,16 +120,23 @@ export async function getWalletAuthHeaders(
     throw new WalletAuthRequiredError()
   }
 
-  const timestamp = Math.floor(Date.now() / 1000)
-  const message = buildAuthMessage(addr, timestamp)
-  const signature = (await provider.request({
-    method: 'personal_sign',
-    params: [message, addr],
-  })) as `0x${string}`
+  if (signing) return signing
 
-  const session: AuthSession = { address: addr, timestamp, signature }
-  memory = session
-  writeStorage(session)
+  signing = (async () => {
+    const timestamp = Math.floor(Date.now() / 1000)
+    const message = buildAuthMessage(addr, timestamp)
+    const signature = (await provider.request({
+      method: 'personal_sign',
+      params: [message, addr],
+    })) as `0x${string}`
 
-  return headersFrom(session)
+    const session: AuthSession = { address: addr, timestamp, signature }
+    memory = session
+    writeStorage(session)
+    return headersFrom(session)
+  })().finally(() => {
+    signing = null
+  })
+
+  return signing
 }

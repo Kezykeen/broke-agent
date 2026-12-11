@@ -207,18 +207,24 @@ export function WalletPlanDetail({
   )
 }
 
-function WalletPlanDetailSkeleton() {
+export function WalletPlanDetailSkeleton() {
   return (
-    <Card elevated role="status" aria-label="Loading plan">
+    <Card elevated role="status" aria-label="Loading plan details">
       <CardHeader className="flex flex-row items-start gap-3 pb-3">
         <Skeleton className="size-9 rounded-[10px]" />
         <div className="min-w-0 flex-1 space-y-2 pt-0.5">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-3.5 w-64 max-w-full" />
         </div>
+        <Skeleton className="h-8 w-16 rounded-[8px]" />
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         <Skeleton className="h-3 w-full rounded-full" />
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-[10px]" />
+          ))}
+        </div>
       </CardContent>
     </Card>
   )

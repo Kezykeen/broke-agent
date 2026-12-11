@@ -38,6 +38,10 @@ export type BookContextValue = BookState & {
   spendPermissionOnChain: boolean
   x402SettlementLast: 'cdp' | 'offchain-budget' | null
   bookHydrating: boolean
+  /** True when the book cannot load until the wallet signs again. */
+  walletAuthNeeded: boolean
+  /** Sign from a click, then reload the book. */
+  confirmWalletAuth: () => Promise<void>
   /**
    * Wallet personal_sign headers for authenticated /api calls.
    * Background polls must pass `{ interactive: false }` so Coinbase

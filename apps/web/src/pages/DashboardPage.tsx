@@ -17,6 +17,7 @@ import {
   WalletPanel,
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
+import { WalletAuthBanner } from '../components/dashboard/WalletAuthBanner'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -37,6 +38,11 @@ import {
 } from '../data/dashboardNav'
 import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
+import {
+  overviewRiskLabel,
+  overviewSpend,
+  overviewSpendLock,
+} from '../functions/overviewWallet'
 import { cn } from '../lib/cn'
 
 export function DashboardPage() {
@@ -44,8 +50,18 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [analyticsOpen, setAnalyticsOpen] = useState(true)
-  const { bucket, snapshot, marketStatus, refreshMarket, bookHydrating, userId } =
-    useBook()
+  const {
+    bucket,
+    buckets,
+    activeBucketId,
+    trades,
+    snapshot,
+    marketStatus,
+    refreshMarket,
+    bookHydrating,
+    userId,
+    capSpendOffsetByBucket,
+  } = useBook()
   const isAdmin = isAdminWallet(userId)
   const walletConfig = useWalletConfig()
   const networkLabel = formatNetworkLabel(walletConfig.data?.network)
@@ -106,7 +122,20 @@ export function DashboardPage() {
     return all.find((n) => n.id === active)?.label ?? 'Overview'
   }, [active, planId, settingsTab, bucket.id, bucket.name])
 
-  const spend = spendLockReason(bucket, snapshot)
+  const planScoped = active === 'plans' || active === 'settings'
+  const spend = planScoped
+    ? spendLockReason(bucket, snapshot)
+    : overviewSpendLock(
+        overviewSpend({
+          buckets,
+          trades,
+          offsets: capSpendOffsetByBucket,
+          activeId: activeBucketId,
+          snapshot,
+        }),
+        buckets,
+      )
+  const riskLabel = planScoped ? bucket.risk : overviewRiskLabel(buckets)
 
   if (!sectionParam) {
     return <Navigate to={appPath('overview')} replace />
@@ -147,7 +176,7 @@ export function DashboardPage() {
             settingsTab={settingsTab}
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
-            riskLabel={bucket.risk}
+            riskLabel={riskLabel}
             isAdmin={isAdmin}
           />
         </aside>
@@ -177,7 +206,7 @@ export function DashboardPage() {
                 analyticsOpen={analyticsOpen}
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
-                riskLabel={bucket.risk}
+                riskLabel={riskLabel}
                 isAdmin={isAdmin}
               />
             </aside>
@@ -198,7 +227,8 @@ export function DashboardPage() {
             </Button>
             <div className="min-w-0 flex-1">
               <p className="truncate font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                App · {networkLabel} · {bucket.automation}
+                App · {networkLabel}
+                {planScoped ? ` · ${bucket.automation}` : ' · All plans'}
               </p>
             </div>
             {bookHydrating || marketStatus === 'loading' ? (
@@ -239,6 +269,7 @@ export function DashboardPage() {
                 : 'overflow-y-auto overscroll-contain',
             )}
           >
+            <WalletAuthBanner />
             <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                 {title}

@@ -1,4 +1,3 @@
-import { Check, Circle } from 'lucide-react'
 import {
   CartesianGrid,
   Line,
@@ -13,6 +12,7 @@ import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
 import { OverviewRecommendationsEmpty } from './OverviewRecommendationsEmpty'
+import { OverviewWalletCard } from './OverviewWalletCard'
 import { QuoteCardsSkeleton } from './QuoteCardsSkeleton'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
@@ -20,6 +20,13 @@ import { formatBookNav } from '../../functions/emptyBook'
 import { formatMarketState } from '../../functions/formatMarketState'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { intentStatusDetail, intentStatusLabel } from '../../functions/intentCopy'
+import {
+  overviewAllocations,
+  overviewBookNav,
+  overviewSpend,
+} from '../../functions/overviewWallet'
+import { openPlans } from '../../functions/bookPlans'
+import { scaleIndexToBookNav } from '../../functions/portfolioSeries'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
 
@@ -33,13 +40,11 @@ export function OverviewPanel({
   onOpenIdeas?: () => void
 }) {
   const {
-    bucket,
+    buckets,
+    activeBucketId,
     snapshot,
     intents,
     trades,
-    priorities,
-    approveIntent,
-    busyKey,
     quotes,
     chartSeries,
     marketStatus,
@@ -47,36 +52,47 @@ export function OverviewPanel({
     refreshMarket,
     watchedSymbols,
     bookHydrating,
+    capSpendOffsetByBucket,
   } = useBook()
   const toast = useToast()
 
-  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
-  const planTrades = trades.filter((t) => t.bucketId === bucket.id)
-  const pending = planIntents.filter(
+  const openIds = new Set(openPlans(buckets).map((b) => b.id))
+  const walletIntents = intents.filter((i) => openIds.has(i.bucketId))
+  const walletTrades = trades
+  const pending = walletIntents.filter(
     (i) => i.state === 'created' && i.route === 'suggest',
   )
-  const doneCount = priorities.filter((p) => p.done).length
-  const allReady = priorities.length > 0 && doneCount === priorities.length
-  const openPriorities = priorities.filter((p) => !p.done)
-  const bookUsdc = Number(bucket.usdcTotal) / 1_000_000
-  const portfolioSeries = chartSeries
-  const chartMax = Math.ceil(Math.max(...portfolioSeries.map((p) => p.value), 1) / 5) * 5
+  const nav = overviewBookNav(buckets, quotes)
+  const bookUsdc = Number(nav) / 1_000_000
+  const spend = overviewSpend({
+    buckets,
+    trades,
+    offsets: capSpendOffsetByBucket,
+    activeId: activeBucketId,
+    snapshot,
+  })
+  const allocations = overviewAllocations(buckets, quotes)
+  const portfolioSeries =
+    bookUsdc > 0 ? scaleIndexToBookNav(chartSeries, bookUsdc) : chartSeries
+  const chartMax =
+    Math.ceil(Math.max(...portfolioSeries.map((p) => p.value), 1) / 5) * 5
   const chartIsBook = bookUsdc > 0
   const quotesLoading =
     (bookHydrating || marketStatus === 'loading') && quotes.length === 0
   const quoteSkeletonCount = Math.min(
-    Math.max(watchedSymbols.length || bucket.allocations.length || 4, 1),
+    Math.max(watchedSymbols.length || allocations.length || 4, 1),
     5,
   )
+  const openCount = openPlans(buckets).length
 
   const kpis = [
     {
       label: 'Portfolio value',
-      value: formatBookNav(bucket.usdcTotal),
+      value: formatBookNav(nav),
       detail:
         bookUsdc > 0
           ? marketStatus === 'live'
-            ? 'Marked to live prices'
+            ? `Across ${openCount} open plan${openCount === 1 ? '' : 's'}`
             : 'Estimated from last prices'
           : 'Empty — no positions yet',
       positive: bookUsdc > 0 && marketStatus === 'live',
@@ -86,21 +102,23 @@ export function OverviewPanel({
       value: String(pending.length),
       detail:
         pending.length > 0
-          ? `${bucket.automation} mode`
+          ? 'Waiting across your plans'
           : 'Waiting on new ideas',
       positive: pending.length === 0,
     },
     {
       label: 'Completed trades',
-      value: String(planTrades.length),
-      detail: planTrades.length > 0 ? 'In your book' : 'None yet',
-      positive: planTrades.length > 0,
+      value: String(walletTrades.length),
+      detail: walletTrades.length > 0 ? 'Across your plans' : 'None yet',
+      positive: walletTrades.length > 0,
     },
     {
       label: 'Spend left',
-      value: formatUsdc(snapshot.allowanceLeft),
-      detail: snapshot.authorized ? 'Spend active' : 'Renew spend in Plans',
-      positive: snapshot.authorized && snapshot.allowanceLeft > 0n,
+      value: formatUsdc(spend.allowanceLeft),
+      detail: spend.authorized
+        ? `${spend.livePlanCount} live plan${spend.livePlanCount === 1 ? '' : 's'}`
+        : 'Renew spend in Plans',
+      positive: spend.authorized && spend.allowanceLeft > 0n,
     },
   ]
 
@@ -172,13 +190,13 @@ export function OverviewPanel({
               ) : (
                 <>
                   <p className="mt-2 font-mono text-4xl font-semibold tracking-tight">
-                    {chartIsBook ? formatBookNav(bucket.usdcTotal) : '—'}
+                    {chartIsBook ? formatBookNav(nav) : '—'}
                   </p>
                   <p className="mt-1 font-mono text-[10px] text-fg-disabled">
                     {chartIsBook
                       ? marketAsOf
-                        ? `Updated ${new Date(marketAsOf).toLocaleTimeString()}`
-                        : 'Marked to live prices'
+                        ? `Updated ${new Date(marketAsOf).toLocaleTimeString()} · all open plans`
+                        : 'Marked to live prices · all open plans'
                       : marketStatus === 'live'
                         ? 'Chart from live price history'
                         : 'No price history yet'}
@@ -193,7 +211,7 @@ export function OverviewPanel({
                 tone={marketStatus === 'live' ? 'success' : 'warning'}
                 className="normal-case tracking-normal"
               >
-                {marketStatus === 'live' ? 'Live' : bucket.risk}
+                {marketStatus === 'live' ? 'Live' : 'Wallet'}
               </Badge>
             )}
           </CardHeader>
@@ -265,134 +283,10 @@ export function OverviewPanel({
           </CardContent>
         </Card>
 
-        <Card className="flex h-full flex-col">
-          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
-            <div className="min-w-0">
-              <CardTitle>{allReady ? "You're set" : 'Needs your OK'}</CardTitle>
-              <p className="mt-0.5 text-xs text-fg-soft">
-                {allReady
-                  ? 'Wallet, spend limit, and approvals are clear.'
-                  : 'Finish these before the agent can act.'}
-              </p>
-            </div>
-            <p
-              className={cn(
-                'shrink-0 font-mono text-xs tabular-nums',
-                allReady ? 'text-brand' : 'text-fg-soft',
-              )}
-            >
-              {doneCount}/{priorities.length}
-            </p>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col pt-0">
-            <ul className="space-y-0.5" aria-label="Setup checklist">
-              {openPriorities.map((item) => {
-                const go =
-                  item.href === 'plans'
-                    ? onOpenPlans
-                    : item.href === 'approvals'
-                      ? onOpenApprovals
-                      : undefined
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      disabled={!go}
-                      onClick={() => go?.()}
-                      className={cn(
-                        'flex w-full items-start gap-3 rounded-[8px] px-2 py-2 text-left transition-colors',
-                        go
-                          ? 'hover:bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]'
-                          : 'cursor-default',
-                      )}
-                    >
-                      <span
-                        className="mt-0.5 grid size-5 shrink-0 place-items-center text-fg-disabled"
-                        aria-hidden
-                      >
-                        <Circle className="size-4" strokeWidth={1.75} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-fg">{item.label}</span>
-                        {go && (
-                          <span className="mt-0.5 block font-mono text-[10px] text-fg-disabled">
-                            Open {item.href}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-              {priorities
-                .filter((p) => p.done)
-                .map((item) => (
-                  <li key={item.id}>
-                    <div className="flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5">
-                      <span
-                        className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-softest text-brand"
-                        aria-hidden
-                      >
-                        <Check className="size-3" strokeWidth={3} />
-                      </span>
-                      <span className="text-sm text-fg-soft">{item.doneLabel}</span>
-                    </div>
-                  </li>
-                ))}
-            </ul>
-
-            <div className="mt-auto space-y-3 pt-4">
-              {pending[0] ? (
-                <div className="rounded-[10px] border border-brand/25 bg-brand-softest/50 px-3 py-3">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-brand">
-                    Next approval
-                  </p>
-                  <p className="mt-1 font-mono text-sm text-fg">
-                    {pending[0].action.toUpperCase()}{' '}
-                    {companyById(pending[0].companyId)?.ticker ??
-                      pending[0].companyId}
-                    {pending[0].usdcAmount != null && (
-                      <span className="text-fg-soft">
-                        {' '}
-                        · {formatUsdc(pending[0].usdcAmount)} USDC
-                      </span>
-                    )}
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <Button
-                      size="sm"
-                      disabled={busyKey === pending[0].key}
-                      onClick={() => void approveIntent(pending[0]!.key)}
-                    >
-                      {busyKey === pending[0].key ? 'Settling…' : 'Approve'}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={onOpenApprovals}>
-                      Open book
-                    </Button>
-                  </div>
-                </div>
-              ) : allReady ? (
-                <div className="rounded-[10px] border border-border/80 bg-surface-sunken/50 px-3 py-3">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-disabled">
-                    What happens next
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-fg-soft">
-                    The agent watches your list and proposes trades when scores
-                    clear the gate. You still approve each suggest.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={onOpenIdeas}>
-                      Open Ideas
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={onOpenApprovals}>
-                      Approvals
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+        <OverviewWalletCard
+          onOpenPlans={onOpenPlans}
+          onOpenApprovals={onOpenApprovals}
+        />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -426,12 +320,15 @@ export function OverviewPanel({
           )}
         >
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle>Allocations</CardTitle>
+            <div>
+              <CardTitle>Allocations</CardTitle>
+              <p className="mt-0.5 text-xs text-fg-soft">Across all open plans</p>
+            </div>
             {bookHydrating ? (
               <Skeleton className="h-5 w-10 rounded-[6px]" />
             ) : (
               <Badge tone="neutral" className="normal-case tracking-normal">
-                {bucket.allocations.length} / 5
+                {allocations.length} names
               </Badge>
             )}
           </CardHeader>
@@ -462,13 +359,13 @@ export function OverviewPanel({
                   <Skeleton className="h-1.5 w-full rounded-full" />
                 </li>
               </ul>
-            ) : bucket.allocations.length === 0 ? (
+            ) : allocations.length === 0 ? (
               <p className="text-sm text-fg-soft">
                 No allocations yet — pick stocks in Settings.
               </p>
             ) : (
               <ul className="space-y-4">
-                {bucket.allocations.map((item) => {
+                {allocations.map((item) => {
                   const company = companyById(item.companyId)
                   return (
                     <li key={item.companyId}>
@@ -505,12 +402,15 @@ export function OverviewPanel({
 
         <Card className="flex h-full flex-col">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle>Recent recommendations</CardTitle>
+            <div>
+              <CardTitle>Recent recommendations</CardTitle>
+              <p className="mt-0.5 text-xs text-fg-soft">Across all open plans</p>
+            </div>
             {bookHydrating ? (
               <Skeleton className="h-5 w-6 rounded-[6px]" />
             ) : (
               <Badge tone="neutral" className="normal-case tracking-normal">
-                {planIntents.length}
+                {walletIntents.length}
               </Badge>
             )}
           </CardHeader>
@@ -534,12 +434,13 @@ export function OverviewPanel({
                   </li>
                 ))}
               </ul>
-            ) : planIntents.length === 0 ? (
+            ) : walletIntents.length === 0 ? (
               <OverviewRecommendationsEmpty onOpenIdeas={onOpenIdeas} />
             ) : (
               <ul className="divide-y divide-border">
-                {planIntents.slice(0, 5).map((intent) => {
+                {walletIntents.slice(0, 5).map((intent) => {
                   const company = companyById(intent.companyId)
+                  const plan = buckets.find((b) => b.id === intent.bucketId)
                   return (
                     <li
                       key={intent.key}
@@ -550,6 +451,7 @@ export function OverviewPanel({
                           {intent.action.toUpperCase()} {company?.ticker}
                         </p>
                         <p className="mt-0.5 text-[11px] text-fg-disabled">
+                          {plan?.name ? `${plan.name} · ` : ''}
                           {intentStatusDetail(intent)}
                         </p>
                       </div>

@@ -27,8 +27,9 @@ export function WalletConnectButton() {
   if (isConnected && address) {
     return (
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
+        className="border border-border bg-transparent text-fg-soft hover:border-border-strong hover:bg-surface hover:text-fg"
         onClick={() => {
           disconnect()
           navigate('/', { replace: true })

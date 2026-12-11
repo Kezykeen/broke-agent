@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Input } from '../ui/Input'
+import { Skeleton } from '../ui/Skeleton'
 import { SpendStatusBadge } from './SpendStatusBadge'
 import { CAP_PRESETS, PERIOD_PRESETS } from '../../data/walletPlanOptions'
 import { spendPrimaryAction } from '../../functions/spendActionCopy'
@@ -197,5 +198,49 @@ function PresetChip({
     >
       {label}
     </button>
+  )
+}
+
+export function WalletSpendCardSkeleton() {
+  return (
+    <Card elevated className="h-full" role="status" aria-label="Loading spend limit">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-[10px]" />
+          <div className="min-w-0 space-y-2 pt-0.5">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-3.5 w-52 max-w-full" />
+          </div>
+        </div>
+        <Skeleton className="h-6 w-24 rounded-full" />
+      </CardHeader>
+      <CardContent className="mt-2 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-10 w-full rounded-[8px]" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-10 w-full rounded-[8px]" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+              <Skeleton className="h-7 w-10 rounded-[6px]" />
+            </div>
+          </div>
+        </div>
+        <Skeleton className="mt-4 h-3 w-56" />
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-28 rounded-[8px]" />
+          <Skeleton className="h-8 w-32 rounded-[8px]" />
+        </div>
+      </CardContent>
+    </Card>
   )
 }

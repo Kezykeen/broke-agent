@@ -39,14 +39,14 @@ function keyOf(t: DbTable, r: DbRow): DbRow | null {
 function RowDetail({ table, rowKey, authHeaders, onClose, onChanged }: {
   table: DbTable
   rowKey: DbRow
-  authHeaders: Headers
+  authHeaders: (opts?: { interactive?: boolean }) => Promise<Record<string, string>>
   onClose: () => void
   onChanged: () => void
 }) {
   const toast = useToast()
   const q = useQuery({
     queryKey: ['admin', 'db-row', table.name, JSON.stringify(rowKey)],
-    queryFn: async () => fetchDbRow(await authHeaders(), table.name, rowKey),
+    queryFn: async () => fetchDbRow(await authHeaders({ interactive: false }), table.name, rowKey),
   })
   const [draft, setDraft] = useState<Record<string, string | null>>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -133,11 +133,11 @@ function RowDetail({ table, rowKey, authHeaders, onClose, onChanged }: {
 }
 
 /** Browse every app table page by page; open a row to edit or delete it. */
-export function AdminDatabaseTab({ userId, authHeaders }: { userId: string; authHeaders: Headers }) {
+export function AdminDatabaseTab({ userId, authHeaders }: { userId: string; authHeaders: (opts?: { interactive?: boolean }) => Promise<Record<string, string>> }) {
   const qc = useQueryClient()
   const tablesQ = useQuery({
     queryKey: [...queryKeys.admin.all, 'db-tables', userId.toLowerCase()],
-    queryFn: async () => fetchDbTables(await authHeaders()),
+    queryFn: async () => fetchDbTables(await authHeaders({ interactive: false })),
     staleTime: 60_000,
   })
   const [table, setTable] = useState('')
@@ -157,7 +157,7 @@ export function AdminDatabaseTab({ userId, authHeaders }: { userId: string; auth
   const rowsKey = [...queryKeys.admin.all, 'db-rows', current?.name, page, pageSize, q, sort, dir]
   const rowsQ = useQuery({
     queryKey: rowsKey,
-    queryFn: async () => fetchDbRows(await authHeaders(), { table: current!.name, page, pageSize, q, sort, dir }),
+    queryFn: async () => fetchDbRows(await authHeaders({ interactive: false }), { table: current!.name, page, pageSize, q, sort, dir }),
     enabled: Boolean(current),
     placeholderData: keepPreviousData,
   })

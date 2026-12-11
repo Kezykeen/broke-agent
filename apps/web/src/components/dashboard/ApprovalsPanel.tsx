@@ -7,6 +7,11 @@ import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { appPath } from '../../data/dashboardNav'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
+import { openPlans } from '../../functions/bookPlans'
+import {
+  overviewSpend,
+  planSpendLooksReady,
+} from '../../functions/overviewWallet'
 import {
   intentReason,
   intentStatusDetail,
@@ -26,12 +31,15 @@ function intentTone(state: string) {
 export function ApprovalsPanel() {
   const navigate = useNavigate()
   const {
-    bucket,
+    buckets,
+    activeBucketId,
     intents,
+    trades,
     approveIntent,
     dismissPending,
     busyKey,
     snapshot,
+    capSpendOffsetByBucket,
   } = useBook()
   const toast = useToast()
 
@@ -41,7 +49,25 @@ export function ApprovalsPanel() {
         t.includes('dismissed by user') || t.includes('acknowledged'),
     )
 
-  const planIntents = intents.filter((i) => i.bucketId === bucket.id)
+  const openIds = new Set(openPlans(buckets).map((plan) => plan.id))
+  const planIntents = intents.filter((i) => openIds.has(i.bucketId))
+  const walletSpend = overviewSpend({
+    buckets,
+    trades,
+    offsets: capSpendOffsetByBucket,
+    activeId: activeBucketId,
+    snapshot,
+  })
+  const planName = (bucketId: string) =>
+    buckets.find((plan) => plan.id === bucketId)?.name
+  const canApprove = (bucketId: string) =>
+    planSpendLooksReady({
+      plan: buckets.find((plan) => plan.id === bucketId),
+      trades,
+      offset: capSpendOffsetByBucket[bucketId] ?? 0n,
+      activeId: activeBucketId,
+      snapshot,
+    })
   const actionable = planIntents.filter(
     (i) =>
       (i.state === 'created' && i.route === 'suggest') ||
@@ -63,7 +89,7 @@ export function ApprovalsPanel() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {!snapshot.authorized && (
+      {!walletSpend.authorized && (
         <Card className="border-warning/30 bg-warning-soft/30">
           <CardContent className="pt-5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-fg-warning">
@@ -119,6 +145,9 @@ export function ApprovalsPanel() {
                           )}
                         </p>
                         <p className="mt-1 text-sm text-fg-soft">
+                          {planName(intent.bucketId)
+                            ? `${planName(intent.bucketId)} · `
+                            : ''}
                           {intentReason(intent)}
                         </p>
                         <p className="mt-2 text-[11px] text-fg-disabled">
@@ -145,7 +174,7 @@ export function ApprovalsPanel() {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={busy || !snapshot.authorized}
+                            disabled={busy || !canApprove(intent.bucketId)}
                             onClick={() => void approveIntent(intent.key)}
                           >
                             {busy ? 'Settling…' : 'Override & execute'}
@@ -155,7 +184,7 @@ export function ApprovalsPanel() {
                         <>
                           <Button
                             size="sm"
-                            disabled={busy || !snapshot.authorized}
+                            disabled={busy || !canApprove(intent.bucketId)}
                             onClick={() => void approveIntent(intent.key)}
                           >
                             {busy ? 'Settling…' : 'Approve & execute'}
@@ -201,6 +230,9 @@ export function ApprovalsPanel() {
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
                       <p className="mt-0.5 text-[11px] text-fg-disabled">
+                        {planName(intent.bucketId)
+                          ? `${planName(intent.bucketId)} · `
+                          : ''}
                         {intentStatusDetail(intent)}
                       </p>
                     </div>
@@ -234,6 +266,9 @@ export function ApprovalsPanel() {
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
                       <p className="mt-0.5 text-[11px] text-fg-disabled">
+                        {planName(intent.bucketId)
+                          ? `${planName(intent.bucketId)} · `
+                          : ''}
                         {intentStatusDetail(intent)}
                       </p>
                     </div>
