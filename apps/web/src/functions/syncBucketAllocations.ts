@@ -127,6 +127,9 @@ export function fundFromSpendLimit(bucket: Bucket, spent = 0n): Bucket {
   const signed = Boolean(bucket.permission?.hash) && bucket.permission.hash !== 'pending_onchain'
   const cash = bucket.allocations.reduce((s, r) => s + r.cashLeft, 0n)
   const held = bucket.allocations.some((r) => r.tokenHeld > 0n)
+  // Cash was split but the plan total stayed lower (0, or an older limit): the daily cap (a share of the total)
+  // and the balance fallback then read $0 and cut every buy to nothing.
+  if (cash > 0n && bucket.usdcTotal < cash) return { ...bucket, usdcTotal: cash }
   if (!signed || cap <= 0n || cash > 0n || held || !bucket.allocations.length) return bucket
   const budget = cap > spent ? cap - spent : 0n
   if (budget === 0n) return bucket
@@ -143,6 +146,7 @@ export function refundFromSpendLimit(bucket: Bucket, spent = 0n): Bucket {
   const budget = cap > spent ? cap - spent : 0n
   return {
     ...bucket,
+    usdcTotal: budget,
     allocations: withCashSplit(bucket.allocations.map(({ cashLeft: _c, ...r }) => r), budget),
   }
 }
