@@ -9,6 +9,7 @@ import {
 /** Keep in sync with packages/research SIGNAL_VERSION — avoid importing research on Vercel. */
 const SIGNAL_VERSION = 'R/1.0.0'
 import { requireWalletAuth } from './walletAuth.ts'
+import { listDecisions } from './decisions.ts'
 import { parseJson, stringifyJson } from './serialize.ts'
 import type { ApiResult } from './types.ts'
 
@@ -132,6 +133,21 @@ export async function handleInsightsApi(
         })
       }
       return json(200, { ok: true, signals })
+    }
+
+    // /api/scores/decisions — every decision for the user's plans, holds included
+    if (path === '/api/scores/decisions') {
+      const userId = (searchParams.get('userId') ?? '').toLowerCase()
+      if (!userId || userId === 'anon') {
+        return json(401, { error: 'Connect a wallet', code: 'AUTH' })
+      }
+      const auth = await requireWalletAuth(headers ?? {}, userId)
+      if ('error' in auth) {
+        return json(auth.status, { error: auth.error, code: 'AUTH' })
+      }
+      const limit = Number(searchParams.get('limit') ?? '60')
+      const decisions = await listDecisions(userId, Number.isFinite(limit) ? limit : 60)
+      return json(200, { ok: true, decisions })
     }
 
     // /api/scores — wallet book decision scores

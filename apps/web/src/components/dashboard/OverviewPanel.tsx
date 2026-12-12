@@ -29,6 +29,7 @@ import { openPlans } from '../../functions/bookPlans'
 import { scaleIndexToBookNav } from '../../functions/portfolioSeries'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
+import { GettingStartedCard } from './GettingStartedCard'
 
 export function OverviewPanel({
   onOpenApprovals,
@@ -124,6 +125,7 @@ export function OverviewPanel({
 
   return (
     <div className="space-y-5 animate-fade-in">
+      <GettingStartedCard />
       {marketStatus === 'error' && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="font-mono text-sm text-fg-soft">Live prices unavailable</p>

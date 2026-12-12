@@ -1,11 +1,17 @@
-import { eq } from 'drizzle-orm'
-import type { OrderIntent } from '@broke-agent/contracts'
-import { tokens, type SystemDb } from '@broke-agent/db/pg'
+import { desc, eq } from 'drizzle-orm'
+import { TradeError, type OrderIntent } from '@broke-agent/contracts'
+import { tokenMarks, tokens, type SystemDb } from '@broke-agent/db/pg'
 import type { SettlementAdapter } from './execute.ts'
 import {
   createOnchainSettlement,
   type SettleContext,
 } from './settleOnchain.ts'
+
+/** Newest price older than this holds the trade (matches the engine's maxQuoteAgeSec). */
+function maxPriceAgeSec(): number {
+  const n = Number(process.env.PRICE_MAX_AGE_SEC ?? '1800')
+  return Number.isFinite(n) && n > 0 ? n : 1800
+}
 
 /** On-chain settlement with token addresses from Postgres `tokens`. */
 export function createDbOnchainSettlement(opts: { db: SystemDb }) {
@@ -22,6 +28,20 @@ export function createDbOnchainSettlement(opts: { db: SystemDb }) {
       return {
         address: row.address as `0x${string}`,
         decimals: row.decimals,
+      }
+    },
+    checkPrice: async (companyId) => {
+      const id = companyId.trim().toLowerCase()
+      const [mark] = await opts.db
+        .select({ readAt: tokenMarks.readAt, stale: tokenMarks.stale })
+        .from(tokenMarks)
+        .where(eq(tokenMarks.companyId, id))
+        .orderBy(desc(tokenMarks.slot))
+        .limit(1)
+      if (!mark) throw new TradeError('PRICE_STALE', `no price mark for ${id}`)
+      const ageMin = Math.round((Date.now() - Date.parse(mark.readAt)) / 60_000)
+      if (mark.stale || ageMin * 60 > maxPriceAgeSec()) {
+        throw new TradeError('PRICE_STALE', `newest ${id} mark is ${ageMin} min old (stale=${mark.stale})`, { priceAgeMin: ageMin })
       }
     },
   })

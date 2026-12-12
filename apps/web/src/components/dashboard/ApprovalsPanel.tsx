@@ -13,10 +13,12 @@ import {
   planSpendLooksReady,
 } from '../../functions/overviewWallet'
 import {
+  intentFailure,
   intentReason,
   intentStatusDetail,
   intentStatusLabel,
 } from '../../functions/intentCopy'
+import type { OrderIntent } from '@broke-agent/contracts'
 import { useToast } from '../../providers/ToastProvider'
 
 function intentTone(state: string) {
@@ -37,6 +39,7 @@ export function ApprovalsPanel() {
     trades,
     approveIntent,
     dismissPending,
+    retryIntent,
     busyKey,
     snapshot,
     capSpendOffsetByBucket,
@@ -87,6 +90,31 @@ export function ApprovalsPanel() {
       (i.state === 'rejected' && isAcknowledged(i.trace)),
   )
 
+  const whyLink = (intent: OrderIntent) =>
+    `${appPath('decisions')}?intent=${encodeURIComponent(intent.key)}`
+
+  /** The button under a failed trade: what the error says to do next. */
+  const nextStepButton = (intent: OrderIntent) => {
+    const failure = intentFailure(intent)
+    if (!failure) return null
+    const busy = busyKey === intent.key
+    if (failure.nextStep === 'renew_spend' || failure.nextStep === 'add_usdc') {
+      return (
+        <Button size="sm" variant="outline" onClick={() => navigate(appPath('portfolio'))}>
+          {failure.next}
+        </Button>
+      )
+    }
+    if (failure.retryable && (failure.nextStep === 'retry' || failure.nextStep === 'retry_later')) {
+      return (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void retryIntent(intent.key)}>
+          {busy ? 'Asking…' : 'Retry'}
+        </Button>
+      )
+    }
+    return null
+  }
+
   return (
     <div className="space-y-5 animate-fade-in">
       {!walletSpend.authorized && (
@@ -116,11 +144,11 @@ export function ApprovalsPanel() {
               body="When research and news clear your plan’s bar, trade recommendations land here for a yes or no — nothing spends without your OK."
               steps={[
                 'Keep a listen list and spend limit active',
-                'Watch Ideas for scores that clear your gate',
+                'Decisions shows why each stock was bought, sold or held',
                 'Approvals appear here before any fill',
               ]}
-              actionLabel="Open Ideas"
-              onAction={() => navigate(appPath('signals'))}
+              actionLabel="See decisions"
+              onAction={() => navigate(appPath('decisions'))}
             />
           ) : (
             <ul className="space-y-3">
@@ -152,6 +180,14 @@ export function ApprovalsPanel() {
                         </p>
                         <p className="mt-2 text-[11px] text-fg-disabled">
                           {intentStatusDetail(intent)}
+                          {' · '}
+                          <button
+                            type="button"
+                            className="text-fg-soft underline decoration-dotted underline-offset-4 hover:text-fg"
+                            onClick={() => navigate(whyLink(intent))}
+                          >
+                            Why this trade?
+                          </button>
                         </p>
                       </div>
                       <Badge tone={intentTone(intent.state)} className="normal-case tracking-normal">
@@ -237,7 +273,8 @@ export function ApprovalsPanel() {
                       </p>
                     </div>
                     <Badge tone="brand" className="normal-case tracking-normal">
-                      {intentStatusLabel(intent.state)}
+                      {/* approved (or Autopilot) but not sent yet: it waits for the trade run */}
+                      {intent.state === 'created' ? 'Queued' : intentStatusLabel(intent.state)}
                     </Badge>
                   </li>
                 )
@@ -256,28 +293,35 @@ export function ApprovalsPanel() {
             <ul className="divide-y divide-border">
               {settled.slice(0, 6).map((intent) => {
                 const company = companyById(intent.companyId)
+                const failure = intentFailure(intent)
                 return (
                   <li
                     key={intent.key}
-                    className="flex items-center justify-between gap-3 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="font-mono text-sm text-fg">
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-fg-disabled">
+                      <p className={failure ? 'mt-0.5 text-[12px] text-fg-soft' : 'mt-0.5 text-[11px] text-fg-disabled'}>
                         {planName(intent.bucketId)
                           ? `${planName(intent.bucketId)} · `
                           : ''}
                         {intentStatusDetail(intent)}
                       </p>
                     </div>
-                    <Badge
-                      tone={intentTone(intent.state)}
-                      className="normal-case tracking-normal"
-                    >
-                      {intentStatusLabel(intent.state)}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      {nextStepButton(intent)}
+                      <Button size="sm" variant="ghost" onClick={() => navigate(whyLink(intent))}>
+                        Why?
+                      </Button>
+                      <Badge
+                        tone={intentTone(intent.state)}
+                        className="normal-case tracking-normal"
+                      >
+                        {intentStatusLabel(intent.state)}
+                      </Badge>
+                    </div>
                   </li>
                 )
               })}

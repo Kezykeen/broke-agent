@@ -1,4 +1,9 @@
-import type { OrderIntent, Trade } from '@broke-agent/contracts'
+import {
+  classifyTradeError,
+  traceErrorLine,
+  type OrderIntent,
+  type Trade,
+} from '@broke-agent/contracts'
 import { isTerminal, transitionIntent } from './intentMachine.ts'
 import { sharesForUsdc, spotUsdc } from './prices.ts'
 
@@ -54,12 +59,13 @@ export async function executeIntent(
 
   const requireOnchain = opts?.requireOnchain ?? false
   if (requireOnchain && !opts?.settle) {
+    const failed = transitionIntent(
+      intent,
+      'failed',
+      'on-chain settlement required — tokenized stock router / settle adapter not configured',
+    )
     return {
-      intent: transitionIntent(
-        intent,
-        'failed',
-        'on-chain settlement required — tokenized stock router / settle adapter not configured',
-      ),
+      intent: { ...failed, trace: [...failed.trace, traceErrorLine('SETTLE_UNAVAILABLE')] },
       settlement: 'rejected',
     }
   }
@@ -112,8 +118,10 @@ export async function executeIntent(
         settlement = 'onchain'
         current = emit(transitionIntent(current, 'confirmed', 'settled on Base'))
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'settlement failed'
-        current = emit(transitionIntent(current, 'failed', msg))
+        // Raw text stays in the trace for admins; the code line is what the app shows.
+        const { code, details, raw } = classifyTradeError(err)
+        const failed = transitionIntent(current, 'failed', raw)
+        current = emit({ ...failed, trace: [...failed.trace, traceErrorLine(code, details)] })
         return { intent: current, settlement: 'rejected' }
       }
     } else {

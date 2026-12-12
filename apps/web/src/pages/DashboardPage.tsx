@@ -1,21 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Menu, X } from 'lucide-react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AdminPanel,
   ApprovalsPanel,
-  IdeasPanel,
-  ListeningPanel,
+  DecisionsPanel,
   OverviewPanel,
   PlanDetailPanel,
   PlansPanel,
-  ResearchPanel,
+  PortfolioPanel,
   Sidebar,
   TradesPanel,
   WalletConnectButton,
-  WalletPanel,
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
+import { StartupTour } from '../components/dashboard/StartupTour'
 import { WalletAuthBanner } from '../components/dashboard/WalletAuthBanner'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -25,8 +24,10 @@ import { useWalletConfig } from '../hooks/useWalletConfig'
 import { isAdminWallet } from '@broke-agent/server/admin-wallets'
 import {
   adminNavItem,
-  analyticsChildren,
+  adminAgentTabs,
+  adminTabPath,
   appPath,
+  isAdminAgentSection,
   isAppSection,
   navMain,
   planPath,
@@ -45,7 +46,6 @@ export function DashboardPage() {
   const { section: sectionParam, sub } = useParams()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [analyticsOpen, setAnalyticsOpen] = useState(true)
   const {
     bucket,
     buckets,
@@ -57,7 +57,23 @@ export function DashboardPage() {
     bookHydrating,
     userId,
     capSpendOffsetByBucket,
+    onboarding,
+    setOnboarding,
   } = useBook()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // First open after connecting (seen-state lives in the book), or ?tour=1 from
+  // Settings / the Getting started card.
+  const tourRequested = searchParams.get('tour') === '1'
+  const tourOpen =
+    !bookHydrating &&
+    Boolean(userId && userId !== 'anon') &&
+    (tourRequested || !onboarding?.tourSeenAt)
+  const closeTour = () => {
+    if (tourRequested) {
+      setSearchParams((p) => { p.delete('tour'); return p }, { replace: true })
+    }
+    if (!onboarding?.tourSeenAt) void setOnboarding({ tourSeenAt: new Date().toISOString() })
+  }
   const isAdmin = isAdminWallet(userId)
   const walletConfig = useWalletConfig()
   const networkLabel = formatNetworkLabel(walletConfig.data?.network)
@@ -97,17 +113,13 @@ export function DashboardPage() {
   }, [navigate, sectionParam])
 
   const active: AppSection = section ?? 'overview'
-  const lockPanel = active === 'settings'
+  const lockPanel = false
 
   const title = useMemo(() => {
     if (active === 'plans' && planId) {
       return bucket.id === planId ? bucket.name || 'Plan' : 'Plan'
     }
-    const all = [
-      ...navMain,
-      ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
-      adminNavItem,
-    ]
+    const all = [...navMain, adminNavItem]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
   }, [active, planId, bucket.id, bucket.name])
 
@@ -136,13 +148,23 @@ export function DashboardPage() {
     return <Navigate to={planPath(activeBucketId)} replace />
   }
   // Stray /app/wallet/:id style paths — drop the junk segment.
-  if (sub && section !== 'plans' && section !== 'settings') {
+  if (sub && section !== 'plans') {
     return <Navigate to={appPath(section)} replace />
   }
   // The admin page exists only for allowlisted wallets (the API checks again).
   // Wait for the wallet to load first, so a refresh on /app/admin doesn't bounce an admin.
   if (section === 'admin' && !isAdmin && !bookHydrating) {
     return <Navigate to={appPath('overview')} replace />
+  }
+  // Wallet became Portfolio (holdings, trade history, then the wallet itself).
+  if (section === 'wallet') {
+    return <Navigate to={appPath('portfolio')} replace />
+  }
+  // Ideas, Research and News moved into Admin: old links go to that tab, or to
+  // Overview for everyone else.
+  if (isAdminAgentSection(section) && !bookHydrating) {
+    const tab = adminAgentTabs.find((t) => t.section === section)!.tab
+    return <Navigate to={isAdmin ? adminTabPath(tab) : appPath('overview')} replace />
   }
 
   function go(id: AppSection) {
@@ -158,12 +180,12 @@ export function DashboardPage() {
         Skip to main content
       </a>
 
+      <StartupTour open={tourOpen} onDone={closeTour} />
+
       <div className="mx-auto flex h-full min-h-0 w-full">
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
-            analyticsOpen={analyticsOpen}
-            setAnalyticsOpen={setAnalyticsOpen}
             riskLabel={riskLabel}
             isAdmin={isAdmin}
           />
@@ -190,8 +212,6 @@ export function DashboardPage() {
               </div>
               <Sidebar
                 active={active}
-                analyticsOpen={analyticsOpen}
-                setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
                 riskLabel={riskLabel}
                 isAdmin={isAdmin}
@@ -277,7 +297,7 @@ export function DashboardPage() {
                 <OverviewPanel
                   onOpenApprovals={() => go('approvals')}
                   onOpenPlans={() => go('plans')}
-                  onOpenIdeas={() => go('signals')}
+                  onOpenIdeas={() => go('decisions')}
                 />
               )}
               {active === 'approvals' && <ApprovalsPanel />}
@@ -287,11 +307,9 @@ export function DashboardPage() {
                 ) : (
                   <PlansPanel />
                 ))}
-              {active === 'wallet' && <WalletPanel />}
-              {active === 'signals' && <IdeasPanel />}
+              {active === 'portfolio' && <PortfolioPanel />}
+              {active === 'decisions' && <DecisionsPanel />}
               {active === 'execution' && <TradesPanel />}
-              {active === 'research' && <ResearchPanel />}
-              {active === 'listening' && <ListeningPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
           </main>
