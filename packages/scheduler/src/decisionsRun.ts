@@ -151,12 +151,18 @@ export async function runDecisions(
       if (!out.intent) { stats.holds++; continue; }
       const intent = out.intent;
       const reason = await explainDecision(out, opts.runId, deps.infer);
-      const inserted = await db.insert(orderIntents).values({
+      const row = {
         key: intent.key, bucketId: intent.bucketId, companyId, action: intent.action as 'buy' | 'sell',
         usdcAmount: intent.usdcAmount ?? null, tokenAmount: intent.tokenAmount ?? null, route: intent.route,
         stockScoreId: intent.stockScoreId, inputs: intent.inputs, inputsHash: intent.inputsHash!, trace: intent.trace,
         reason, state: intent.state, engineVersion: intent.engineVersion, runDate, createdAt: asOf, updatedAt: asOf,
-      }).onConflictDoNothing().returning({ key: orderIntents.key });
+      };
+      // One intent per plan, stock and day (the key). A live one is never touched; one that
+      // failed, was dismissed or expired is replaced, since decide() already ignores it.
+      const { key: _key, ...fresh } = row;
+      const inserted = await db.insert(orderIntents).values(row)
+        .onConflictDoUpdate({ target: orderIntents.key, set: fresh, setWhere: inArray(orderIntents.state, DEAD_STATES) })
+        .returning({ key: orderIntents.key });
 
       if (!inserted.length) { stats.duplicates++; continue; }
       stats.intents++;

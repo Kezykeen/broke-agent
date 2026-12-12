@@ -68,6 +68,9 @@ export async function handleTradesApi(
 
     const intents = (book.intents ?? []) as OrderIntent[]
     let found = intents.find((i) => i.key === intentKey) ?? null
+    // The book may still hold a failed or dismissed copy that a newer decision with
+    // the same key (plan, stock, day) replaced in the database: use the live one.
+    if (found && ['failed', 'rejected', 'expired'].includes(found.state)) found = null
     if (!found) {
       const fromDb = await getOrderIntentByKey(intentKey)
       if (fromDb) {

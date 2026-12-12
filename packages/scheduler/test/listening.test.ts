@@ -167,6 +167,28 @@ describe('cli scenario', () => {
   });
 });
 
+describe('rerunning after a failed trade', () => {
+  it('replaces a failed intent for the same plan, stock and day, but never a live one', async () => {
+    await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
+    const first = await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'u', walletState });
+    expect(first.intent).toMatchObject({ action: 'buy' });
+    // once it failed, a new decision takes its place
+    await db.update(orderIntents).set({ state: 'failed' });
+    const later = (min: number) => new Date(ASOF.getTime() + min * 60_000);   // each run gets its own run id
+    const retry = await runScenario(db, deps(), 'buy', 'nvda', later(1), { wallet: 'u', walletState });
+    expect(retry.intent).toMatchObject({ action: 'buy', route: 'suggest' });
+    const rows = await db.select().from(orderIntents);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: 'created' });
+
+    // a completed trade is kept, and blocks another buy today
+    await db.update(orderIntents).set({ state: 'confirmed' });
+    const after = await runScenario(db, deps(), 'buy', 'nvda', later(2), { wallet: 'u', walletState });
+    expect(after).toMatchObject({ got: 'hold', stoppedAt: 'once_per_day', intent: null });
+    expect(await db.select().from(orderIntents)).toMatchObject([{ state: 'confirmed' }]);
+  });
+});
+
 describe('admin commands', () => {
   it('runs a queued command once and stores its output; a failure stores the error', async () => {
     await db.insert(adminCommands).values([
