@@ -2,7 +2,7 @@
 // Browser-safe (no imports), shared by the worker (runs them), the API (validates
 // them) and the admin page (draws a form for each).
 
-export type ArgKind = 'company' | 'date' | 'choice';
+export type ArgKind = 'company' | 'date' | 'choice' | 'text';
 
 export interface ArgSpec {
   name: string;
@@ -10,13 +10,15 @@ export interface ArgSpec {
   kind: ArgKind;
   required: boolean;
   choices?: { value: string; label: string }[];
+  /** For 'text': the value must match this regular expression (source, no slashes). */
+  pattern?: string;
   help: string;
 }
 
 export interface CommandSpec {
   id: string;
   label: string;
-  group: 'Data' | 'News' | 'Decisions' | 'Testing';
+  group: 'Data' | 'News' | 'Decisions' | 'Testing' | 'Trades';
   help: string;
   args: ArgSpec[];
   /** Shown before running: what it costs or touches. */
@@ -64,6 +66,15 @@ export const ADMIN_COMMANDS: CommandSpec[] = [
     caution: 'Approving a suggestion makes a real trade.' },
   { id: 'scenario-clean', label: 'Remove scenario data', group: 'Testing', args: [],
     help: 'Delete the fake articles, their clusters and scores, and any scenario suggestion you did not act on.' },
+  { id: 'record-trade', label: 'Record a landed trade', group: 'Trades',
+    args: [
+      { name: 'intentKey', label: 'Intent key', kind: 'text', required: true, pattern: '^[A-Za-z0-9:_-]{8,128}$',
+        help: 'The order intent the swap was for (Admin > Errors shows it under the trade).' },
+      { name: 'txHash', label: 'Swap transaction', kind: 'text', required: true, pattern: '^0x[0-9a-fA-F]{64}$',
+        help: 'The swap transaction hash on Basescan.' },
+    ],
+    help: 'For a buy whose swap landed on Base but was never saved: reads the transaction, checks it delivered the stock to that wallet, then marks the trade done and adds it to the history and holdings.',
+    caution: 'Changes the user\'s trade history. Check the transaction on Basescan first.' },
 ];
 
 export const commandSpec = (id: string): CommandSpec | undefined => ADMIN_COMMANDS.find((c) => c.id === id);
@@ -80,6 +91,7 @@ export function validateArgs(spec: CommandSpec, raw: Record<string, unknown>): {
     if (a.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: `${a.label} must be YYYY-MM-DD` };
     if (a.kind === 'company' && !/^[a-z0-9._-]{1,32}$/.test(v)) return { error: `${a.label} is not a company id` };
     if (a.kind === 'choice' && !a.choices?.some((c) => c.value === v)) return { error: `${a.label} must be one of ${a.choices?.map((c) => c.value).join(', ')}` };
+    if (a.kind === 'text' && (v.length > 200 || (a.pattern && !new RegExp(a.pattern).test(v)))) return { error: `${a.label} is not valid` };
     args[a.name] = v;
   }
   return { args };

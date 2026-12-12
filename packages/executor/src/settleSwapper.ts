@@ -134,6 +134,10 @@ export async function buyThroughSwapper(opts: {
   fee: number
   minOut: bigint
   intentKey: string
+  /** Most to wait for the receipt, in ms. */
+  timeoutMs?: number
+  /** Called as soon as the transaction is broadcast. */
+  onSent?: (hash: Hex) => void
 }): Promise<Hex> {
   const p = stored(opts.spendPermission)
   if (!p) throw new TradeError('SPEND_LIMIT_EXPIRED', 'spend permission on the book has no signature')
@@ -179,7 +183,14 @@ export async function buyThroughSwapper(opts: {
     account: opts.account,
     chain: opts.wallet.chain,
   })
-  const receipt = await opts.pub.waitForTransactionReceipt({ hash })
+  opts.onSent?.(hash)
+  let receipt: Awaited<ReturnType<PublicClient['waitForTransactionReceipt']>>
+  try {
+    receipt = await opts.pub.waitForTransactionReceipt({ hash, timeout: opts.timeoutMs })
+  } catch (err) {
+    // Sent but unconfirmed: it may still land. Retrying now could buy twice.
+    throw new TradeError('SETTLE_PENDING', `buy ${hash} was sent but no receipt came back: ${String((err as Error).message ?? err).split('\n')[0]}`)
+  }
   if (receipt.status !== 'success') {
     throw new TradeError('SWAP_REVERTED', `buy reverted on-chain (${hash}); no USDC moved`)
   }

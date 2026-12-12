@@ -1,25 +1,11 @@
-import {
-  applyTradeToBucket,
-  approveForExecution,
-  executeIntent,
-  type SettlementAdapter,
-} from '@broke-agent/executor'
-import { bindDbSettlement } from '@broke-agent/executor/onchain'
+import { logTradeEvent, runTrade } from '@broke-agent/executor/onchain'
 import { randomUUID } from 'node:crypto'
-import { adminCommands, buckets, getPgDb } from '@broke-agent/db/pg'
-import {
-  getOrderIntentByKey,
-  persistOrderIntentState,
-  readBookRecord,
-  writeBookRecord,
-} from '@broke-agent/db'
+import { adminCommands, buckets, getPgDb, type SystemDb } from '@broke-agent/db/pg'
+import { getOrderIntentByKey } from '@broke-agent/db'
 import {
   classifyTradeError,
   errorFromTrace,
   tradeErrorBody,
-  type Bucket,
-  type OrderIntent,
-  type Trade,
   type TradeErrorBody,
   type TradeErrorCode,
 } from '@broke-agent/contracts'
@@ -39,12 +25,7 @@ const STATUS_BY_CODE: Partial<Record<TradeErrorCode, number>> = {
   BOOK_CONFLICT: 409,
 }
 
-/** One JSON line per trade event, so one search finds a trade end to end in the logs. */
-function logTrade(fields: Record<string, unknown>) {
-  const line = JSON.stringify({ at: new Date().toISOString(), scope: 'trade', ...fields })
-  if (fields.level === 'error') console.error(line)
-  else console.log(line)
-}
+const db = () => getPgDb() as unknown as SystemDb
 
 /** A failed trade: our code and message for the app (`error` kept for older clients). */
 function tradeFailure(body: TradeErrorBody): ApiResult {
@@ -57,7 +38,8 @@ const RETRYABLE_STATES = new Set(['failed', 'rejected', 'expired'])
 /**
  * POST /api/trades/execute
  * Body: { userId, intentKey }
- * Loads the wallet book, settles on-chain via spend permission + Uniswap, persists.
+ * Approves and settles the intent on Base (spend permission + Uniswap) through the
+ * shared trade runner, then returns the saved book. See executor/src/runTrade.ts.
  */
 export async function handleTradesApi(
   method: string,
@@ -97,109 +79,28 @@ export async function handleTradesApi(
   }
 
   try {
-    const book = await readBookRecord(userId)
-    if (!book) {
-      return json(404, { error: 'book not found', code: 'BOOK_NOT_FOUND' })
-    }
-
-    const intents = (book.intents ?? []) as OrderIntent[]
-    let found = intents.find((i) => i.key === intentKey) ?? null
-    // The book may still hold a failed or dismissed copy that a newer decision with
-    // the same key (plan, stock, day) replaced in the database: use the live one.
-    if (found && ['failed', 'rejected', 'expired'].includes(found.state)) found = null
-    if (!found) {
-      const fromDb = await getOrderIntentByKey(intentKey)
-      if (fromDb) {
-        const [b] = await getPgDb()
-          .select()
-          .from(buckets)
-          .where(eq(buckets.id, fromDb.bucketId))
-          .limit(1)
-        if (!b || b.userId.toLowerCase() !== userId) {
-          return json(404, { error: 'intent not found', code: 'INTENT_NOT_FOUND' })
-        }
-        found = fromDb
+    const r = await runTrade(db(), { userId, intentKey, approve: true, source: 'app' })
+    if (!r.ok) return json(r.status, r.body)
+    if (!r.record) {
+      // The outcome is in order_intents, but the book could not be saved.
+      if (r.intent.state === 'confirmed') {
+        return tradeFailure({ ...tradeErrorBody('DB_UNREACHABLE'), message: 'The stock was bought, but saving it failed. Refresh to see it.' })
       }
+      return tradeFailure(r.failure ?? tradeErrorBody('DB_UNREACHABLE'))
     }
-    if (!found) {
-      return json(404, { error: 'intent not found', code: 'INTENT_NOT_FOUND' })
-    }
-
-    let working = found
-    if (found.route === 'suggest') {
-      working = approveForExecution(found)
-    }
-    if (working.route !== 'execute') {
-      return json(400, { error: 'intent is not executable' })
-    }
-
-    const db = getPgDb()
-    const steps: string[] = []
-    const settle: SettlementAdapter = bindDbSettlement(db, {
-      userId,
-      spendPermission: book.spendPermission ?? null,
-      onStep: (step, txHash) => {
-        steps.push(`tx:${step} ${txHash}`)
-        logTrade({ intentKey, userId, step, txHash, status: 'landed' })
-      },
-    })
-
-    logTrade({ intentKey, userId, step: 'execute', status: 'start', companyId: working.companyId, usdcAmount: working.usdcAmount?.toString() })
-    const executed = await executeIntent(working, {
-      requireOnchain: true,
-      settle,
-      delayMs: 0,
-    })
-    // Each landed transaction's hash goes on the intent, so its trail survives.
-    const result = steps.length
-      ? { ...executed, intent: { ...executed.intent, trace: [...executed.intent.trace, ...steps] } }
-      : executed
-    const failure = result.intent.state === 'failed' ? errorFromTrace(result.intent.trace) : null
-    logTrade({
-      level: failure ? 'error' : 'info', intentKey, userId, step: 'execute',
-      status: result.intent.state, code: failure?.code,
-      raw: failure ? result.intent.trace.filter((t) => !t.startsWith('error:') && !t.startsWith('tx:')).at(-1) : undefined,
-    })
-
-    await persistOrderIntentState(result.intent).catch(() => {
-      /* book write is still authoritative for UI */
-    })
-
-    const trades = result.trade
-      ? [result.trade as Trade, ...((book.trades ?? []) as Trade[])]
-      : ((book.trades ?? []) as Trade[])
-
-    let bucket = book.bucket as Bucket
-    if (result.trade && result.intent.state === 'confirmed') {
-      bucket = applyTradeToBucket(bucket, result.trade)
-    }
-
-    const nextIntents = intents.map((i) =>
-      i.key === intentKey ? result.intent : i,
-    )
-    if (!nextIntents.some((i) => i.key === intentKey)) {
-      nextIntents.unshift(result.intent)
-    }
-
-    const record = await writeBookRecord(userId, {
-      ...book,
-      bucket,
-      intents: nextIntents,
-      trades,
-    })
-
     return json(200, {
       ok: true,
-      settlement: result.settlement,
-      intent: result.intent,
-      trade: result.trade ?? null,
-      record,
+      settlement: r.settlement,
+      intent: r.intent,
+      trade: r.trade,
+      record: r.record,
       // Set when the trade failed: the code, message and next step to show.
-      failure,
+      failure: r.failure,
     })
   } catch (err) {
+    // Before anything was sent (reading the book, claiming the intent).
     const { code, details, raw } = classifyTradeError(err)
-    logTrade({ level: 'error', intentKey, userId, step: 'execute', status: 'error', code, raw })
+    await logTradeEvent(db(), { level: 'error', intentKey, userId, step: 'execute', status: 'error', code, message: raw })
     return tradeFailure(tradeErrorBody(code, details))
   }
 }
@@ -230,8 +131,7 @@ async function handleRetry(
   try {
     const intent = await getOrderIntentByKey(intentKey)
     if (!intent) return json(404, { error: 'intent not found', code: 'INTENT_NOT_FOUND' })
-    const db = getPgDb()
-    const [b] = await db.select().from(buckets).where(eq(buckets.id, intent.bucketId)).limit(1)
+    const [b] = await db().select().from(buckets).where(eq(buckets.id, intent.bucketId)).limit(1)
     if (!b || b.userId.toLowerCase() !== userId) {
       return json(404, { error: 'intent not found', code: 'INTENT_NOT_FOUND' })
     }
@@ -242,7 +142,7 @@ async function handleRetry(
     if (failure && !failure.retryable) {
       return json(409, { ...failure, error: failure.message })
     }
-    await db.insert(adminCommands).values({
+    await db().insert(adminCommands).values({
       id: randomUUID(),
       command: 'retry-decision',
       args: { bucketId: intent.bucketId, companyId: intent.companyId, intentKey },
@@ -250,7 +150,7 @@ async function handleRetry(
       requestedBy: userId,
       requestedAt: new Date().toISOString(),
     })
-    logTrade({ intentKey, userId, step: 'retry', status: 'queued', previousCode: failure?.code })
+    await logTradeEvent(db(), { intentKey, userId, step: 'retry', status: 'queued', code: failure?.code ?? null })
     return json(202, {
       ok: true,
       queued: true,
@@ -258,7 +158,7 @@ async function handleRetry(
     })
   } catch (err) {
     const { code, details, raw } = classifyTradeError(err)
-    logTrade({ level: 'error', intentKey, userId, step: 'retry', status: 'error', code, raw })
+    await logTradeEvent(db(), { level: 'error', intentKey, userId, step: 'retry', status: 'error', code, message: raw })
     return tradeFailure(tradeErrorBody(code, details))
   }
 }

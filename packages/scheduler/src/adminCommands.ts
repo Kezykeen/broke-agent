@@ -9,6 +9,7 @@ import { runDecisions } from './decisionsRun.ts';
 import { listeningDeps } from './listeningWorkers.ts';
 import { cleanScenarios, runScenario, type Scenario } from './scenarios.ts';
 import { defaultWalletState } from './workers.ts';
+import { chainReceiptReader, recordLandedTrade } from '@broke-agent/executor/onchain';
 
 type Row = typeof adminCommands.$inferSelect;
 
@@ -39,6 +40,7 @@ export async function runAdminCommand(db: SystemDb, row: Pick<Row, 'id' | 'comma
     // decide again for one plan and stock with today's data.
     case 'retry-decision': return runDecisions(db, { runId, asOf: now, companyId: a.companyId, bucketId: a.bucketId },
       { walletState: defaultWalletState, infer: deps().infer });
+    case 'record-trade': return recordLandedTrade(db, { intentKey: a.intentKey, txHash: a.txHash, by: row.requestedBy }, chainReceiptReader());
     default: throw new Error(`unknown command ${row.command}`);
   }
 }
