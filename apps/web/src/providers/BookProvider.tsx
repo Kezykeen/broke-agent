@@ -51,6 +51,7 @@ import {
   clearWalletAuth,
   clearWalletLoginIntent,
   getWalletAuthHeaders,
+  hasWalletLoginIntent,
   peekWalletAuthHeaders,
   WalletAuthRequiredError,
 } from '../lib/walletAuth'
@@ -363,8 +364,9 @@ export function BookProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  // Ask the wallet once when this address has no valid session.
-  // A closed or blocked popup leaves Sign in available; it does not loop.
+  // A valid session loads the desk with no wallet prompt.
+  // Right after Connect, ask the wallet once. Otherwise wait for Continue,
+  // so the Base request starts from that click.
   useEffect(() => {
     if (!wagmiAddress) {
       setWalletAuthBlocked(false)
@@ -380,6 +382,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
     if (walletAuthSigning || walletAuthBlocked) return
     if (walletAuthPromptedRef.current === userId) return
     walletAuthPromptedRef.current = userId
+    if (!hasWalletLoginIntent()) {
+      setWalletAuthBlocked(true)
+      return
+    }
     void confirmWalletAuth().catch(() => {
       setWalletAuthBlocked(true)
     })

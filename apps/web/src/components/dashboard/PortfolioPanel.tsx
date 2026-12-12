@@ -1,20 +1,17 @@
-import { WalletPanel } from './WalletPanel'
+import { PortfolioActivity } from './PortfolioActivity'
+import { PortfolioSummary } from './PortfolioSummary'
 import { YourStocksCard } from './YourStocksCard'
 
 /**
- * Portfolio (was Wallet): what you own, then your wallet itself (USDC, spend
- * limit, data budget). The trade history lives on the Trades tab.
+ * Portfolio: what the wallet holds, then the stocks, then the quieter
+ * trading and data figures.
  */
 export function PortfolioPanel() {
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 animate-fade-in">
+      <PortfolioSummary />
       <YourStocksCard />
-      <section aria-labelledby="portfolio-wallet" className="space-y-3">
-        <h2 id="portfolio-wallet" className="text-lg font-semibold tracking-tight text-fg">
-          Wallet and spend limit
-        </h2>
-        <WalletPanel />
-      </section>
+      <PortfolioActivity />
     </div>
   )
 }

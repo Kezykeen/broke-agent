@@ -1,148 +1,139 @@
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
-import { Button } from '../ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
+import { PortfolioHoldingsEmpty } from './PortfolioHoldingsEmpty'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { appPath, planPath } from '../../data/dashboardNav'
-import { formatDollars, formatGain, formatShares, gainTone, holdingsFrom } from '../../functions/holdings'
+import {
+  formatDollars,
+  formatGain,
+  formatShares,
+  gainTone,
+  holdingsFrom,
+} from '../../functions/holdings'
+import { cn } from '../../lib/cn'
 
-/** "Your stocks" on Portfolio: what the user owns now, what it cost, and the gain or loss. */
+/** Stocks in the wallet, with value, cost, and the plans that hold them. */
 export function YourStocksCard() {
   const navigate = useNavigate()
   const { buckets, quotes, trades, bookHydrating, marketStatus } = useBook()
-  const { rows, total, unpriced, paidTotal, gainTotal, gainPct } = holdingsFrom(buckets, quotes, trades)
+  const { rows, total, unpriced } = holdingsFrom(buckets, quotes, trades)
   const pricesLoading = marketStatus === 'loading'
 
   return (
-    <Card data-tour="holdings">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+    <section
+      data-tour="holdings"
+      aria-labelledby="portfolio-holdings"
+      className="rounded-[16px] border border-border bg-surface px-4 py-4 sm:px-5 sm:py-5"
+    >
+      <div className="mb-4 flex items-end justify-between gap-3">
         <div>
-          <CardTitle>Your stocks</CardTitle>
-          <p className="mt-1 text-sm text-fg-soft">
-            Stock tokens the agent bought for you. They sit in your own wallet.
+          <h2 id="portfolio-holdings" className="text-base font-semibold tracking-tight text-fg">
+            Holdings
+          </h2>
+          <p className="mt-0.5 text-sm text-fg-soft">
+            {rows.length === 0
+              ? 'Stock tokens bought for you'
+              : `${rows.length} stock${rows.length === 1 ? '' : 's'} across your plans`}
           </p>
         </div>
-        {rows.length > 0 && (
-          <div className="text-right">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-fg-soft">Total value</p>
-            <p className="text-xl font-semibold text-fg">
-              {pricesLoading ? <Skeleton className="ml-auto h-6 w-20" /> : formatDollars(total)}
-            </p>
-            {!pricesLoading && paidTotal > 0 && (
-              <p className="mt-0.5 font-mono text-[12px]">
-                <span className={gainTone(gainTotal)}>{formatGain(gainTotal, gainPct)}</span>
-                <span className="text-fg-soft"> since you bought</span>
-              </p>
-            )}
-          </div>
-        )}
-      </CardHeader>
-      <CardContent>
-        {bookHydrating ? (
-          <div className="space-y-2">
-            {Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-dashed border-border px-4 py-5">
-            <p className="text-sm text-fg-soft">
-              You don't own any stocks yet. When a trade completes, the shares show up here.
-            </p>
-            <Button size="sm" variant="outline" onClick={() => navigate(appPath('approvals'))}>
-              Open Approvals
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm sm:min-w-[640px]">
-                <thead>
-                  <tr className="font-mono text-[10px] uppercase tracking-wider text-fg-soft">
-                    <th className="pb-2 pr-3 font-normal">Stock</th>
-                    <th className="pb-2 pr-3 text-right font-normal">Shares</th>
-                    <th className="hidden pb-2 pr-3 text-right font-normal sm:table-cell">Price</th>
-                    <th className="pb-2 pr-3 text-right font-normal">Value</th>
-                    <th className="hidden pb-2 pr-3 text-right font-normal sm:table-cell">Paid</th>
-                    <th className="pb-2 pr-3 text-right font-normal">Gain/Loss</th>
-                    <th className="hidden pb-2 font-normal md:table-cell">Plan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const company = companyById(r.companyId)
-                    return (
-                      <tr key={r.companyId} className="border-t border-border">
-                        <td className="py-2.5 pr-3">
-                          <span className="font-mono font-medium text-fg">{company?.ticker ?? r.companyId.toUpperCase()}</span>
-                          {company && <span className="ml-2 hidden text-[12px] text-fg-soft sm:inline">{company.name}</span>}
-                          <span className="mt-0.5 block text-[11px] text-fg-disabled md:hidden">
-                            {r.plans.map((p) => p.name + (p.closed ? ' (closed)' : '')).join(', ')}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right font-mono text-fg">{formatShares(r.shares)}</td>
-                        <td className="hidden py-2.5 pr-3 text-right font-mono text-fg-soft sm:table-cell">
-                          {pricesLoading ? '…' : r.price != null && r.price > 0 ? formatDollars(r.price) : 'No price'}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right font-mono text-fg">
-                          {pricesLoading ? '…' : r.price != null && r.price > 0 ? formatDollars(r.value) : '—'}
-                        </td>
-                        <td className="hidden py-2.5 pr-3 text-right font-mono text-fg-soft sm:table-cell">
-                          {r.paid != null ? formatDollars(r.paid) : '—'}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right font-mono">
-                          {pricesLoading ? (
-                            '…'
-                          ) : r.gain != null ? (
-                            <span className={gainTone(r.gain)}>
-                              <span className="sm:hidden">{formatGain(r.gain, null)}</span>
-                              <span className="hidden sm:inline">{formatGain(r.gain, r.gainPct)}</span>
-                              <span className="block text-[11px] sm:hidden">
-                                {r.gainPct != null ? `${r.gainPct >= 0 ? '+' : '−'}${Math.abs(r.gainPct).toFixed(1)}%` : ''}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-fg-disabled">—</span>
-                          )}
-                        </td>
-                        <td className="hidden py-2.5 md:table-cell">
-                          <span className="flex flex-wrap gap-1">
-                            {r.plans.map((p) => (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onClick={() => navigate(planPath(p.id))}
-                                className="text-[12px] text-fg-soft underline decoration-dotted underline-offset-4 hover:text-fg"
-                              >
-                                {p.name}
-                                {p.closed && <Badge tone="neutral" className="ml-1 px-1 py-0 normal-case tracking-normal">closed</Badge>}
-                              </button>
-                            ))}
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!pricesLoading && unpriced.length > 0 && (
-              <p className="mt-3 text-[12px] text-fg-soft">
-                No live price for {unpriced.map((id) => companyById(id)?.ticker ?? id.toUpperCase()).join(', ')}, so
-                it isn't counted in the total. Add it to your Preferences list to get its price.
-              </p>
-            )}
-            {!pricesLoading && rows.some((r) => r.paid == null) && (
-              <p className="mt-2 text-[12px] text-fg-soft">
-                "—" under Gain/Loss means there's no completed buy on record for that stock, so we can't tell what it cost.
-              </p>
-            )}
-            <p className="mt-2 text-[11px] text-fg-disabled">
-              Paid is the average price of your completed buys. Selling some shares takes its share of the cost with it.
-            </p>
-          </>
-        )}
-      </CardContent>
-    </Card>
+        {rows.length > 0 ? (
+          <p className="font-mono text-xs text-fg-soft">
+            {pricesLoading ? 'Pricing…' : formatDollars(total)}
+          </p>
+        ) : null}
+      </div>
+
+      {bookHydrating ? (
+        <div className="space-y-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-[12px]" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <PortfolioHoldingsEmpty onOpenApprovals={() => navigate(appPath('approvals'))} />
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => {
+            const company = companyById(row.companyId)
+            const ticker = company?.ticker ?? row.companyId.toUpperCase()
+            const priced = row.price != null && row.price > 0
+            const share = total > 0 && priced ? Math.max(2, (row.value / total) * 100) : 0
+            return (
+              <li
+                key={row.companyId}
+                className="rounded-[12px] border border-border/80 bg-surface-sunken/35 px-3.5 py-3 sm:px-4"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-border bg-surface font-mono text-[11px] font-medium text-fg">
+                    {ticker.slice(0, 4)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-fg">
+                          {company?.name ?? ticker}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-fg-soft">
+                          {ticker} · {formatShares(row.shares)} shares
+                          {priced ? ` · ${formatDollars(row.price!)}` : ''}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono text-sm font-semibold tabular-nums text-fg">
+                          {pricesLoading ? '…' : priced ? formatDollars(row.value) : '—'}
+                        </p>
+                        <p className={cn('mt-0.5 font-mono text-[11px]', row.gain != null ? gainTone(row.gain) : 'text-fg-disabled')}>
+                          {pricesLoading
+                            ? '…'
+                            : row.gain != null
+                              ? formatGain(row.gain, row.gainPct)
+                              : 'Cost unknown'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-border">
+                      <span
+                        className="block h-full rounded-full bg-brand/80"
+                        style={{ width: `${share}%` }}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-mono text-[11px] text-fg-disabled">
+                        {row.paid != null ? `Paid ${formatDollars(row.paid)}` : 'No buy on record'}
+                        {total > 0 && priced ? ` · ${((row.value / total) * 100).toFixed(0)}%` : ''}
+                      </span>
+                      {row.plans.map((plan) => (
+                        <button
+                          key={plan.id}
+                          type="button"
+                          onClick={() => navigate(planPath(plan.id))}
+                          className="text-[12px] text-fg-soft underline decoration-dotted underline-offset-4 hover:text-fg"
+                        >
+                          {plan.name}
+                          {plan.closed ? (
+                            <Badge tone="neutral" className="ml-1 px-1 py-0 normal-case tracking-normal">
+                              closed
+                            </Badge>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {!pricesLoading && unpriced.length > 0 ? (
+        <p className="mt-3 text-xs text-fg-soft">
+          No live price for {unpriced.map((id) => companyById(id)?.ticker ?? id.toUpperCase()).join(', ')}, so
+          {unpriced.length === 1 ? ' it is' : ' they are'} left out of the total.
+        </p>
+      ) : null}
+    </section>
   )
 }

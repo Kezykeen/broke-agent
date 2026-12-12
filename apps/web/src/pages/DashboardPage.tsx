@@ -16,7 +16,7 @@ import {
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
 import { StartupTour } from '../components/dashboard/StartupTour'
-import { WalletAuthResume } from '../components/dashboard/WalletAuthGate'
+import { WalletSignInPanel } from '../components/dashboard/WalletSignInPanel'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -56,6 +56,8 @@ export function DashboardPage() {
     marketStatus,
     refreshMarket,
     bookHydrating,
+    walletAuthNeeded,
+    walletAuthSigning,
     userId,
     capSpendOffsetByBucket,
     onboarding,
@@ -65,8 +67,10 @@ export function DashboardPage() {
   // First open after connecting (seen-state lives in the book), or ?tour=1 from
   // Settings / the Getting started card.
   const tourRequested = searchParams.get('tour') === '1'
+  const needsSignIn = walletAuthNeeded || walletAuthSigning
   const wantsTour =
     !bookHydrating &&
+    !needsSignIn &&
     Boolean(userId && userId !== 'anon') &&
     (tourRequested || !onboarding?.tourSeenAt)
   // The tour moves between pages (dropping ?tour=1), so it stays open on its own
@@ -273,8 +277,9 @@ export function DashboardPage() {
                     : 'Prices idle'}
               </Badge>
             )}
-            <SpendStatusBadge spend={spend} className="hidden sm:inline-flex" />
-            <WalletAuthResume />
+            {needsSignIn ? null : (
+              <SpendStatusBadge spend={spend} className="hidden sm:inline-flex" />
+            )}
             <WalletConnectButton />
           </header>
 
@@ -287,6 +292,10 @@ export function DashboardPage() {
                 : 'overflow-y-auto overscroll-contain',
             )}
           >
+            {needsSignIn ? (
+              <WalletSignInPanel />
+            ) : (
+              <>
             <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                 {title}
@@ -322,6 +331,8 @@ export function DashboardPage() {
               {active === 'execution' && <TradesPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
+              </>
+            )}
           </main>
         </div>
       </div>
