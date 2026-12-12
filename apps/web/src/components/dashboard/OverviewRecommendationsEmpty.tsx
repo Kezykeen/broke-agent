@@ -32,7 +32,7 @@ export function OverviewRecommendationsEmpty({
             className="mt-4 w-fit"
             onClick={onOpenIdeas}
           >
-            Open Ideas
+            See decisions
           </Button>
         ) : null}
       </div>

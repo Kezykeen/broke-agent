@@ -185,10 +185,7 @@ export function SettingsAllocationTab() {
                         {' '}
                         · {focused.company?.name}
                       </span>
-                      <span
-                        className="ml-2 font-mono tabular-nums"
-                        style={{ color: focused.color }}
-                      >
+                      <span className="ml-2 font-mono tabular-nums text-fg">
                         {focused.pct}%
                       </span>
                     </p>
@@ -288,7 +285,7 @@ export function SettingsAllocationTab() {
                     <div className="flex min-w-0 items-center gap-3">
                       <span
                         className={cn(
-                          'size-2.5 shrink-0 rounded-full transition-transform duration-200',
+                          'size-2.5 shrink-0 rounded-full ring-2 ring-[color-mix(in_srgb,var(--fg)_12%,transparent)] transition-transform duration-200',
                           active && 'scale-125',
                         )}
                         style={{ background: row.color }}
@@ -366,18 +363,9 @@ export function SettingsAllocationTab() {
 
                     <p
                       className={cn(
-                        'justify-self-end font-mono text-2xl tabular-nums tracking-tight sm:text-[1.75rem]',
+                        'justify-self-end font-mono text-2xl tabular-nums tracking-tight text-fg sm:text-[1.75rem]',
                         row.pct === 0 && 'text-fg-disabled',
                       )}
-                      style={
-                        row.pct === 0
-                          ? undefined
-                          : {
-                              color: active
-                                ? row.color
-                                : 'var(--fg)',
-                            }
-                      }
                     >
                       {row.pct}
                       <span className="text-sm text-fg-disabled">%</span>

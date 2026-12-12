@@ -88,6 +88,13 @@ export interface AdminOverview {
   trading: {
     intentsByState: Record<string, number>; lastIntentAt: string | null
     buckets: Record<string, number>; walletBooks: number
+    /** Trades that failed in the last hour (three or more raises a warning). */
+    failedLastHour: number
+    /** The server wallet that pays gas today (Gas option A). */
+    gas: {
+      address: string | null; balanceEth: string; tradesLeft: number
+      empty: boolean; low: boolean; error?: string
+    } | null
   }
   spend: {
     llm: { todayUsd: number; capUsd: number; calls: number; cacheHits: number; errors: number; unpriced: number; byTask: { task: string; calls: number; usd: number }[] }
@@ -95,3 +102,39 @@ export interface AdminOverview {
   }
   warnings: string[]
 }
+
+// Decisions page: GET /api/scores/decisions (packages/server/src/decisions.ts)
+export interface DecisionNews {
+  id: string
+  claim: string
+  direction: number
+  validity: number
+  sources: { publisher: string; url: string; tier: number; publishedAt: string }[]
+}
+
+export interface DecisionRow {
+  id: string
+  companyId: string
+  bucketId: string
+  planName: string
+  asOf: string
+  action: 'buy' | 'sell' | 'hold'
+  gate: number
+  S: number
+  E: number
+  D: number
+  R: number
+  F: number
+  trace: import('@broke-agent/contracts').TraceStep[]
+  /** The buy or sell this decision created, with where it got to. Null for holds. */
+  intent: {
+    key: string
+    state: string
+    route: 'suggest' | 'execute'
+    usdcAmount: string | null
+    reason: string | null
+    trace: string[]
+  } | null
+  news: DecisionNews[]
+}
+

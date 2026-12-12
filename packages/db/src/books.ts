@@ -19,6 +19,8 @@ export type BookRecord = {
   spendByBucket?: unknown
   spendPermission: unknown | null
   watchedSymbols: string[]
+  /** Startup tour state (usability plan); free-form, owned by the web app. */
+  onboarding?: { tourSeenAt: string | null; checklistHiddenAt?: string | null }
   updatedAt: string
 }
 
@@ -132,6 +134,7 @@ export async function writeBookRecord(
     spendByBucket: record.spendByBucket ?? {},
     spendPermission: record.spendPermission ?? null,
     watchedSymbols,
+    ...(record.onboarding ? { onboarding: record.onboarding } : {}),
     updatedAt: new Date().toISOString(),
   }
 

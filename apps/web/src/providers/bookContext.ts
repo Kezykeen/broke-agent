@@ -32,14 +32,28 @@ export type BookContextValue = BookState & {
   closeBucket: (bucketId: string) => Promise<void>
   approveIntent: (key: string) => Promise<void>
   dismissPending: (key: string) => void
+  /** Save startup-tour state (seen, checklist hidden) in the book. */
+  setOnboarding: (patch: Partial<NonNullable<BookState['onboarding']>>) => Promise<void>
+  /** Ask the agent to decide again for a failed trade's plan and stock. */
+  retryIntent: (key: string) => Promise<void>
   runDataSpend: (kind: 'quote' | 'metrics') => Promise<void>
   busyKey: string | null
   chainUsdcBalance: bigint | null
   spendPermissionOnChain: boolean
   x402SettlementLast: 'cdp' | 'offchain-budget' | null
   bookHydrating: boolean
-  /** Wallet personal_sign headers for authenticated /api calls. */
-  authHeaders: () => Promise<Record<string, string>>
+  /** True when the book cannot load until the wallet signs again. */
+  walletAuthNeeded: boolean
+  /** Sign from a click, then reload the book. */
+  confirmWalletAuth: () => Promise<void>
+  /**
+   * Wallet personal_sign headers for authenticated /api calls.
+   * Background polls must pass `{ interactive: false }` so Coinbase
+   * is not prompted without a user gesture.
+   */
+  authHeaders: (opts?: {
+    interactive?: boolean
+  }) => Promise<Record<string, string>>
 }
 
 export const BookContext = createContext<BookContextValue | null>(null)

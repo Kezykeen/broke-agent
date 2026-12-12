@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Layers, Plus } from 'lucide-react'
 import type { Bucket } from '@broke-agent/contracts'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { Skeleton } from '../ui/Skeleton'
 import {
   WalletPlanCreateModal,
   type PlanDraft,
@@ -74,12 +75,19 @@ export function PlansPanel() {
   const [draft, setDraft] = useState<PlanDraft>(() =>
     draftFrom(bucket, `Plan ${buckets.length + 1}`),
   )
+  const [revealKey, setRevealKey] = useState(0)
 
+  const tableLoading = bookHydrating
   const busy = busyKey != null || bookHydrating
   const rows = sortPlans(buckets)
   const openCount = openPlans(buckets).length
   const endedCount = buckets.length - openCount
   const liveCount = buckets.filter((b) => b.status === 'active').length
+
+  useEffect(() => {
+    if (bookHydrating) return
+    setRevealKey((n) => n + 1)
+  }, [bookHydrating])
 
   const openCreate = () => {
     setDraft(draftFrom(bucket, `Plan ${buckets.length + 1}`))
@@ -96,21 +104,40 @@ export function PlansPanel() {
 
   return (
     <div className="space-y-4 animate-fade-in">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div
+        className={cn(
+          'grid gap-3 sm:grid-cols-3',
+          tableLoading && 'table-soft-loading',
+          !tableLoading && revealKey > 0 && 'table-soft-ready',
+        )}
+      >
         <Stat
           label="Open"
-          value={String(openCount)}
+          value={tableLoading ? '—' : String(openCount)}
           hint="Ready to configure"
+          loading={tableLoading}
         />
-        <Stat label="Live spend" value={String(liveCount)} hint="On-chain active" />
+        <Stat
+          label="Live spend"
+          value={tableLoading ? '—' : String(liveCount)}
+          hint="On-chain active"
+          loading={tableLoading}
+        />
         <Stat
           label="Ended"
-          value={String(endedCount)}
+          value={tableLoading ? '—' : String(endedCount)}
           hint="Archived in history"
+          loading={tableLoading}
         />
       </div>
 
-      <Card elevated>
+      <Card elevated className="relative overflow-hidden">
+        {tableLoading ? (
+          <div className="table-loader-track" aria-hidden>
+            <div className="table-loader-fill" />
+          </div>
+        ) : null}
+
         <CardHeader className="flex flex-row flex-wrap items-start gap-3 pb-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-border bg-surface-sunken text-fg">
             <Layers className="size-4" aria-hidden />
@@ -131,111 +158,133 @@ export function PlansPanel() {
             New plan
           </Button>
         </CardHeader>
-        <CardContent className="overflow-x-auto pb-5">
-          {rows.length === 0 ? (
-            <div className="rounded-[10px] border border-dashed border-border px-4 py-10 text-center">
-              <p className="font-mono text-sm font-semibold text-fg">
-                No plans yet
-              </p>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-fg-soft">
-                Create a plan to set risk, automation, and a spend limit for the
-                agent.
-              </p>
-              <Button
-                size="sm"
-                className="mt-4"
-                disabled={busy}
-                onClick={openCreate}
-              >
-                New plan
-              </Button>
-            </div>
-          ) : (
-            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
-              <thead>
-                <tr className={HEAD}>
-                  <th className="py-2 pl-4 pr-3 font-medium">Plan</th>
-                  <th className="py-2 pr-3 font-medium">Status</th>
-                  <th className="py-2 pr-3 font-medium">Risk</th>
-                  <th className="py-2 pr-3 font-medium">Automation</th>
-                  <th className="py-2 pr-3 font-medium">Book</th>
-                  <th className="py-2 pr-3 font-medium">Cap</th>
-                  <th className="py-2 pl-3 pr-4 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((plan) => {
-                  const ended = plan.status === 'closed'
-                  return (
-                    <tr
-                      key={plan.id}
-                      role="link"
-                      tabIndex={0}
-                      aria-label={`View ${plan.name || 'plan'}`}
-                      className={cn(
-                        'transition-colors',
-                        '[&>td]:border-b [&>td]:border-border/70',
-                        'last:[&>td]:border-b-0',
-                        busy
-                          ? 'opacity-60'
-                          : 'cursor-pointer hover:[&>td]:bg-fg/[0.03] focus-visible:[&>td]:bg-fg/[0.03] focus-visible:outline-none',
-                        'hover:[&>td:first-child]:rounded-l-[8px] hover:[&>td:last-child]:rounded-r-[8px]',
-                        'focus-visible:[&>td:first-child]:rounded-l-[8px] focus-visible:[&>td:last-child]:rounded-r-[8px]',
-                      )}
-                      onClick={() => {
-                        if (!busy) viewPlan(plan.id)
-                      }}
-                      onKeyDown={(e) => {
-                        if (busy) return
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          viewPlan(plan.id)
+
+        <CardContent
+          className="overflow-x-auto pb-5"
+          aria-busy={tableLoading}
+        >
+          <div
+            key={revealKey}
+            className={cn(
+              tableLoading && 'table-soft-loading',
+              !tableLoading && 'table-soft-ready',
+            )}
+          >
+            {tableLoading && rows.length === 0 ? (
+              <PlansTableSkeleton />
+            ) : rows.length === 0 ? (
+              <div className="rounded-[10px] border border-dashed border-border px-4 py-10 text-center">
+                <p className="font-mono text-sm font-semibold text-fg">
+                  No plans yet
+                </p>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-fg-soft">
+                  Create a plan to set risk, automation, and a spend limit for
+                  the agent.
+                </p>
+                <Button
+                  size="sm"
+                  className="mt-4"
+                  disabled={busy}
+                  onClick={openCreate}
+                >
+                  New plan
+                </Button>
+              </div>
+            ) : (
+              <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
+                <thead>
+                  <tr className={HEAD}>
+                    <th className="py-2 pl-4 pr-3 font-medium">Plan</th>
+                    <th className="py-2 pr-3 font-medium">Status</th>
+                    <th className="py-2 pr-3 font-medium">Risk</th>
+                    <th className="py-2 pr-3 font-medium">Automation</th>
+                    <th className="py-2 pr-3 font-medium">Book</th>
+                    <th className="py-2 pr-3 font-medium">Cap</th>
+                    <th className="py-2 pl-3 pr-4 text-right font-medium">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((plan, index) => {
+                    const ended = plan.status === 'closed'
+                    return (
+                      <tr
+                        key={plan.id}
+                        role="link"
+                        tabIndex={tableLoading ? -1 : 0}
+                        aria-label={`View ${plan.name || 'plan'}`}
+                        className={cn(
+                          'transition-colors',
+                          '[&>td]:border-b [&>td]:border-border/70',
+                          'last:[&>td]:border-b-0',
+                          !tableLoading && 'animate-table-row-in',
+                          busy
+                            ? 'cursor-default'
+                            : 'cursor-pointer hover:[&>td]:bg-fg/[0.03] focus-visible:[&>td]:bg-fg/[0.03] focus-visible:outline-none',
+                          'hover:[&>td:first-child]:rounded-l-[8px] hover:[&>td:last-child]:rounded-r-[8px]',
+                          'focus-visible:[&>td:first-child]:rounded-l-[8px] focus-visible:[&>td:last-child]:rounded-r-[8px]',
+                        )}
+                        style={
+                          !tableLoading
+                            ? { animationDelay: `${Math.min(index, 8) * 40}ms` }
+                            : undefined
                         }
-                      }}
-                    >
-                      <td className="py-3 pl-4 pr-3 align-middle">
-                        <p className="font-mono text-sm font-semibold tracking-tight text-fg">
-                          {plan.name || 'Untitled'}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-3 align-middle">
-                        <Badge tone={statusTone(plan.status)}>
-                          {statusLabel(plan.status)}
-                        </Badge>
-                      </td>
-                      <td className="py-3 pr-3 align-middle font-mono text-sm text-fg-soft">
-                        {labelOf(RISK_OPTIONS, plan.risk)}
-                      </td>
-                      <td className="py-3 pr-3 align-middle font-mono text-sm text-fg-soft">
-                        {labelOf(AUTO_OPTIONS, plan.automation)}
-                      </td>
-                      <td className="py-3 pr-3 align-middle font-mono text-sm tabular-nums text-fg">
-                        ${formatUsdc(plan.usdcTotal)}
-                      </td>
-                      <td className="py-3 pr-3 align-middle font-mono text-sm tabular-nums text-fg">
-                        {formatUsdc(plan.permission.usdcCap)}
-                      </td>
-                      <td className="py-3 pl-3 pr-4 align-middle">
-                        <div className="flex justify-end">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              viewPlan(plan.id)
-                            }}
-                          >
-                            {ended ? 'Review' : 'View'}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
+                        onClick={() => {
+                          if (!busy) viewPlan(plan.id)
+                        }}
+                        onKeyDown={(e) => {
+                          if (busy) return
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            viewPlan(plan.id)
+                          }
+                        }}
+                      >
+                        <td className="py-3 pl-4 pr-3 align-middle">
+                          <p className="font-mono text-sm font-semibold tracking-tight text-fg">
+                            {plan.name || 'Untitled'}
+                          </p>
+                        </td>
+                        <td className="py-3 pr-3 align-middle">
+                          <Badge tone={statusTone(plan.status)}>
+                            {statusLabel(plan.status)}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pr-3 align-middle font-mono text-sm text-fg-soft">
+                          {labelOf(RISK_OPTIONS, plan.risk)}
+                        </td>
+                        <td className="py-3 pr-3 align-middle font-mono text-sm text-fg-soft">
+                          {labelOf(AUTO_OPTIONS, plan.automation)}
+                        </td>
+                        <td className="py-3 pr-3 align-middle font-mono text-sm tabular-nums text-fg">
+                          ${formatUsdc(plan.usdcTotal)}
+                        </td>
+                        <td className="py-3 pr-3 align-middle font-mono text-sm tabular-nums text-fg">
+                          {formatUsdc(plan.permission.usdcCap)}
+                        </td>
+                        <td className="py-3 pl-3 pr-4 align-middle">
+                          <div className="flex justify-end">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                viewPlan(plan.id)
+                              }}
+                            >
+                              {ended ? 'Review' : 'View'}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -266,23 +315,76 @@ export function PlansPanel() {
   )
 }
 
+function PlansTableSkeleton() {
+  return (
+    <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
+      <thead>
+        <tr className={HEAD}>
+          <th className="py-2 pl-4 pr-3 font-medium">Plan</th>
+          <th className="py-2 pr-3 font-medium">Status</th>
+          <th className="py-2 pr-3 font-medium">Risk</th>
+          <th className="py-2 pr-3 font-medium">Automation</th>
+          <th className="py-2 pr-3 font-medium">Book</th>
+          <th className="py-2 pr-3 font-medium">Cap</th>
+          <th className="py-2 pl-3 pr-4 text-right font-medium">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: 3 }, (_, i) => (
+          <tr key={i} className="[&>td]:border-b [&>td]:border-border/70">
+            <td className="py-3 pl-4 pr-3">
+              <Skeleton className="h-4 w-28" />
+            </td>
+            <td className="py-3 pr-3">
+              <Skeleton className="h-5 w-14 rounded-full" />
+            </td>
+            <td className="py-3 pr-3">
+              <Skeleton className="h-4 w-20" />
+            </td>
+            <td className="py-3 pr-3">
+              <Skeleton className="h-4 w-16" />
+            </td>
+            <td className="py-3 pr-3">
+              <Skeleton className="h-4 w-16" />
+            </td>
+            <td className="py-3 pr-3">
+              <Skeleton className="h-4 w-14" />
+            </td>
+            <td className="py-3 pl-3 pr-4">
+              <div className="flex justify-end">
+                <Skeleton className="h-8 w-14 rounded-[8px]" />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function Stat({
   label,
   value,
   hint,
+  loading = false,
 }: {
   label: string
   value: string
   hint: string
+  loading?: boolean
 }) {
   return (
     <div className="rounded-[10px] border border-border bg-surface px-4 py-3 shadow-panel">
       <p className="font-mono text-[10px] uppercase tracking-wider text-fg-soft">
         {label}
       </p>
-      <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-tight text-fg">
-        {value}
-      </p>
+      {loading ? (
+        <Skeleton className="mt-2 h-8 w-12" />
+      ) : (
+        <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-tight text-fg">
+          {value}
+        </p>
+      )}
       <p className="mt-0.5 text-[11px] text-fg-disabled">{hint}</p>
     </div>
   )

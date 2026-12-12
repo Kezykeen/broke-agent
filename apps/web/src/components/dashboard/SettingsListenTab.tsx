@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, Radio, Search, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Check, Radio, Search, Star, X } from 'lucide-react'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -13,12 +14,17 @@ import {
 import {
   STOCK_SECTORS,
   STOCK_UNIVERSE,
+  STOCK_UNIVERSE_SORTED,
   stockByTicker,
 } from '../../data/stockUniverse'
 import { useBook } from '../../providers/BookProvider'
 import { useToast } from '../../providers/ToastProvider'
 
+/** Filter chip that shows only the highlighted names. */
+const FEATURED = 'Featured'
+
 export function SettingsListenTab() {
+  const [, setParams] = useSearchParams()
   const {
     watchedSymbols,
     setWatchedSymbols,
@@ -36,8 +42,10 @@ export function SettingsListenTab() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return STOCK_UNIVERSE.filter((entry) => {
-      if (sector !== 'All' && entry.sector !== sector) return false
+    return STOCK_UNIVERSE_SORTED.filter((entry) => {
+      if (sector === FEATURED) {
+        if (!entry.featured) return false
+      } else if (sector !== 'All' && entry.sector !== sector) return false
       if (!q) return true
       return (
         entry.ticker.toLowerCase().includes(q) ||
@@ -112,11 +120,20 @@ export function SettingsListenTab() {
                 {MAX_WATCHED_SYMBOLS}.
               </p>
             </div>
-            {connectedAddress && (
-              <p className="rounded-[7px] border border-border bg-surface-sunken/80 px-2.5 py-1.5 font-mono text-[10px] text-fg-soft">
-                {connectedAddress.slice(0, 6)}…{connectedAddress.slice(-4)}
-              </p>
-            )}
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setParams((p) => { p.set('tour', '1'); return p })}
+              >
+                Replay the tour
+              </Button>
+              {connectedAddress && (
+                <p className="rounded-[7px] border border-border bg-surface-sunken/80 px-2.5 py-1.5 font-mono text-[10px] text-fg-soft">
+                  {connectedAddress.slice(0, 6)}…{connectedAddress.slice(-4)}
+                </p>
+              )}
+            </div>
           </div>
 
           <dl className="grid grid-cols-3 gap-2">
@@ -255,7 +272,7 @@ export function SettingsListenTab() {
           role="tablist"
           aria-label="Filter by sector"
         >
-          {['All', ...STOCK_SECTORS].map((s) => {
+          {['All', FEATURED, ...STOCK_SECTORS].map((s) => {
             const active = sector === s
             return (
               <button
@@ -273,6 +290,9 @@ export function SettingsListenTab() {
                   'disabled:opacity-50',
                 )}
               >
+                {s === FEATURED && (
+                  <Star className="mr-1 inline size-2.5 -translate-y-px fill-current" aria-hidden />
+                )}
                 {s}
               </button>
             )
@@ -323,7 +343,9 @@ export function SettingsListenTab() {
                       'disabled:opacity-45',
                       checked
                         ? 'border-brand/45 bg-brand-softest/60 shadow-signal'
-                        : 'border-border bg-surface-sunken/40 hover:border-brand/40 hover:bg-brand-softest/20 hover:shadow-signal',
+                        : entry.featured
+                          ? 'border-brand/25 bg-brand-softest/15 hover:border-brand/40 hover:bg-brand-softest/25 hover:shadow-signal'
+                          : 'border-border bg-surface-sunken/40 hover:border-brand/40 hover:bg-brand-softest/20 hover:shadow-signal',
                     )}
                   >
                     <span
@@ -346,8 +368,14 @@ export function SettingsListenTab() {
                           {entry.name}
                         </span>
                       </span>
-                      <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-wider text-fg-disabled">
-                        {entry.sector}
+                      <span className="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-fg-disabled">
+                        {entry.featured && (
+                          <span className="inline-flex items-center gap-0.5 text-brand">
+                            <Star className="size-2.5 fill-current" aria-hidden />
+                            Featured
+                          </span>
+                        )}
+                        <span className="truncate">{entry.sector}</span>
                       </span>
                     </span>
                     <span
@@ -362,6 +390,7 @@ export function SettingsListenTab() {
                       <Check className="size-2.5" strokeWidth={3} />
                     </span>
                     <span className="sr-only">
+                      {entry.featured ? 'Featured. ' : ''}
                       {checked
                         ? 'Selected'
                         : blocked

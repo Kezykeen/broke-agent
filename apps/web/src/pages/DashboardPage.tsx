@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Menu, X } from 'lucide-react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AdminPanel,
   ApprovalsPanel,
-  IdeasPanel,
-  ListeningPanel,
+  DecisionsPanel,
   OverviewPanel,
   PlanDetailPanel,
   PlansPanel,
-  ResearchPanel,
+  PortfolioPanel,
   SettingsPanel,
   Sidebar,
   TradesPanel,
   WalletConnectButton,
-  WalletPanel,
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
+import { StartupTour } from '../components/dashboard/StartupTour'
+import { WalletAuthBanner } from '../components/dashboard/WalletAuthBanner'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -25,8 +25,10 @@ import { useWalletConfig } from '../hooks/useWalletConfig'
 import { isAdminWallet } from '@broke-agent/server/admin-wallets'
 import {
   adminNavItem,
-  analyticsChildren,
+  adminAgentTabs,
+  adminTabPath,
   appPath,
+  isAdminAgentSection,
   isAppSection,
   isSettingsTab,
   navMain,
@@ -37,15 +39,45 @@ import {
 } from '../data/dashboardNav'
 import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
+import {
+  overviewRiskLabel,
+  overviewSpend,
+  overviewSpendLock,
+} from '../functions/overviewWallet'
 import { cn } from '../lib/cn'
 
 export function DashboardPage() {
   const { section: sectionParam, sub } = useParams()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [analyticsOpen, setAnalyticsOpen] = useState(true)
-  const { bucket, snapshot, marketStatus, refreshMarket, bookHydrating, userId } =
-    useBook()
+  const {
+    bucket,
+    buckets,
+    activeBucketId,
+    trades,
+    snapshot,
+    marketStatus,
+    refreshMarket,
+    bookHydrating,
+    userId,
+    capSpendOffsetByBucket,
+    onboarding,
+    setOnboarding,
+  } = useBook()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // First open after connecting (seen-state lives in the book), or ?tour=1 from
+  // Settings / the Getting started card.
+  const tourRequested = searchParams.get('tour') === '1'
+  const tourOpen =
+    !bookHydrating &&
+    Boolean(userId && userId !== 'anon') &&
+    (tourRequested || !onboarding?.tourSeenAt)
+  const closeTour = () => {
+    if (tourRequested) {
+      setSearchParams((p) => { p.delete('tour'); return p }, { replace: true })
+    }
+    if (!onboarding?.tourSeenAt) void setOnboarding({ tourSeenAt: new Date().toISOString() })
+  }
   const isAdmin = isAdminWallet(userId)
   const walletConfig = useWalletConfig()
   const networkLabel = formatNetworkLabel(walletConfig.data?.network)
@@ -98,15 +130,24 @@ export function DashboardPage() {
         settingsChildren.find((c) => c.id === settingsTab)?.label ?? 'Settings'
       )
     }
-    const all = [
-      ...navMain,
-      ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
-      adminNavItem,
-    ]
+    const all = [...navMain, adminNavItem]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
   }, [active, planId, settingsTab, bucket.id, bucket.name])
 
-  const spend = spendLockReason(bucket, snapshot)
+  const planScoped = active === 'plans' || active === 'settings'
+  const spend = planScoped
+    ? spendLockReason(bucket, snapshot)
+    : overviewSpendLock(
+        overviewSpend({
+          buckets,
+          trades,
+          offsets: capSpendOffsetByBucket,
+          activeId: activeBucketId,
+          snapshot,
+        }),
+        buckets,
+      )
+  const riskLabel = planScoped ? bucket.risk : overviewRiskLabel(buckets)
 
   if (!sectionParam) {
     return <Navigate to={appPath('overview')} replace />
@@ -126,6 +167,16 @@ export function DashboardPage() {
   if (section === 'admin' && !isAdmin && !bookHydrating) {
     return <Navigate to={appPath('overview')} replace />
   }
+  // Wallet became Portfolio (holdings, trade history, then the wallet itself).
+  if (section === 'wallet') {
+    return <Navigate to={appPath('portfolio')} replace />
+  }
+  // Ideas, Research and News moved into Admin: old links go to that tab, or to
+  // Overview for everyone else.
+  if (isAdminAgentSection(section) && !bookHydrating) {
+    const tab = adminAgentTabs.find((t) => t.section === section)!.tab
+    return <Navigate to={isAdmin ? adminTabPath(tab) : appPath('overview')} replace />
+  }
 
   function go(id: AppSection) {
     navigate(appPath(id))
@@ -140,14 +191,14 @@ export function DashboardPage() {
         Skip to main content
       </a>
 
+      <StartupTour open={tourOpen} onDone={closeTour} />
+
       <div className="mx-auto flex h-full min-h-0 w-full">
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
             settingsTab={settingsTab}
-            analyticsOpen={analyticsOpen}
-            setAnalyticsOpen={setAnalyticsOpen}
-            riskLabel={bucket.risk}
+            riskLabel={riskLabel}
             isAdmin={isAdmin}
           />
         </aside>
@@ -174,10 +225,8 @@ export function DashboardPage() {
               <Sidebar
                 active={active}
                 settingsTab={settingsTab}
-                analyticsOpen={analyticsOpen}
-                setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
-                riskLabel={bucket.risk}
+                riskLabel={riskLabel}
                 isAdmin={isAdmin}
               />
             </aside>
@@ -198,7 +247,8 @@ export function DashboardPage() {
             </Button>
             <div className="min-w-0 flex-1">
               <p className="truncate font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                App · {networkLabel} · {bucket.automation}
+                App · {networkLabel}
+                {planScoped ? ` · ${bucket.automation}` : ' · All plans'}
               </p>
             </div>
             {bookHydrating || marketStatus === 'loading' ? (
@@ -239,6 +289,7 @@ export function DashboardPage() {
                 : 'overflow-y-auto overscroll-contain',
             )}
           >
+            <WalletAuthBanner />
             <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                 {title}
@@ -259,7 +310,7 @@ export function DashboardPage() {
                 <OverviewPanel
                   onOpenApprovals={() => go('approvals')}
                   onOpenPlans={() => go('plans')}
-                  onOpenIdeas={() => go('signals')}
+                  onOpenIdeas={() => go('decisions')}
                 />
               )}
               {active === 'approvals' && <ApprovalsPanel />}
@@ -269,14 +320,12 @@ export function DashboardPage() {
                 ) : (
                   <PlansPanel />
                 ))}
-              {active === 'wallet' && <WalletPanel />}
-              {active === 'signals' && <IdeasPanel />}
+              {active === 'portfolio' && <PortfolioPanel />}
+              {active === 'decisions' && <DecisionsPanel />}
               {active === 'execution' && <TradesPanel />}
               {active === 'settings' && settingsTab && (
                 <SettingsPanel tab={settingsTab} />
               )}
-              {active === 'research' && <ResearchPanel />}
-              {active === 'listening' && <ListeningPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
           </main>

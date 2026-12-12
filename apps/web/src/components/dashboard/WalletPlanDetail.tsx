@@ -4,8 +4,8 @@ import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Input } from '../ui/Input'
-import { Select } from '../ui/Select'
 import { Skeleton } from '../ui/Skeleton'
+import { PlanPolicyPicker } from './PlanPolicyPicker'
 import { allocationTone } from '../../data/allocationTones'
 import { AUTO_OPTIONS, RISK_OPTIONS } from '../../data/walletPlanOptions'
 import { companyById } from '../../data/companies'
@@ -139,7 +139,7 @@ export function WalletPlanDetail({
                       className="flex items-center gap-3 rounded-[10px] bg-surface-sunken/40 px-3 py-2.5"
                     >
                       <span
-                        className="size-2.5 shrink-0 rounded-full"
+                        className="size-2.5 shrink-0 rounded-full ring-2 ring-[color-mix(in_srgb,var(--fg)_12%,transparent)]"
                         style={{ background: tone }}
                         aria-hidden
                       />
@@ -151,10 +151,7 @@ export function WalletPlanDetail({
                           {c?.name ?? '—'}
                         </span>
                       </span>
-                      <span
-                        className="shrink-0 font-mono text-base font-semibold tabular-nums"
-                        style={{ color: tone }}
-                      >
+                      <span className="shrink-0 font-mono text-base font-semibold tabular-nums text-fg">
                         {a.pct}%
                       </span>
                     </li>
@@ -167,45 +164,24 @@ export function WalletPlanDetail({
 
         {editing ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="block space-y-1.5 sm:col-span-2">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                  Name
-                </span>
-                <Input
-                  value={name}
-                  onChange={(e) => onNameChange(e.target.value)}
-                  placeholder="Core book"
-                  disabled={saving}
-                />
-              </label>
-              <div className="block space-y-1.5">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                  Risk
-                </span>
-                <Select
-                  aria-label="Risk"
-                  value={risk}
-                  options={RISK_OPTIONS}
-                  onChange={(v) => onRiskChange(v as Bucket['risk'])}
-                  disabled={saving}
-                />
-              </div>
-              <div className="block space-y-1.5">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                  Automation
-                </span>
-                <Select
-                  aria-label="Automation"
-                  value={automation}
-                  options={AUTO_OPTIONS}
-                  onChange={(v) =>
-                    onAutomationChange(v as Bucket['automation'])
-                  }
-                  disabled={saving}
-                />
-              </div>
-            </div>
+            <label className="block space-y-1.5">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
+                Name
+              </span>
+              <Input
+                value={name}
+                onChange={(e) => onNameChange(e.target.value)}
+                placeholder="Core book"
+                disabled={saving}
+              />
+            </label>
+            <PlanPolicyPicker
+              risk={risk}
+              automation={automation}
+              disabled={saving}
+              onRiskChange={onRiskChange}
+              onAutomationChange={onAutomationChange}
+            />
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <Button size="sm" loading={saving} onClick={onSave}>
                 {saving ? 'Saving…' : 'Save changes'}
@@ -222,8 +198,8 @@ export function WalletPlanDetail({
           </>
         ) : closed ? (
           <p className="border-t border-border pt-3 text-[11px] text-fg-disabled">
-            This plan is ended. Create a new plan to trade again, or review it
-            from history.
+            This plan is ended. Reopen it with a new spend period, or create a
+            new plan.
           </p>
         ) : null}
       </CardContent>
@@ -231,18 +207,24 @@ export function WalletPlanDetail({
   )
 }
 
-function WalletPlanDetailSkeleton() {
+export function WalletPlanDetailSkeleton() {
   return (
-    <Card elevated role="status" aria-label="Loading plan">
+    <Card elevated role="status" aria-label="Loading plan details">
       <CardHeader className="flex flex-row items-start gap-3 pb-3">
         <Skeleton className="size-9 rounded-[10px]" />
         <div className="min-w-0 flex-1 space-y-2 pt-0.5">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-3.5 w-64 max-w-full" />
         </div>
+        <Skeleton className="h-8 w-16 rounded-[8px]" />
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         <Skeleton className="h-3 w-full rounded-full" />
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-[10px]" />
+          ))}
+        </div>
       </CardContent>
     </Card>
   )

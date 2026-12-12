@@ -3,8 +3,15 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import type { Bucket } from '@broke-agent/contracts'
 import { Button } from '../ui/Button'
-import { WalletPlanDetail } from './WalletPlanDetail'
-import { WalletSpendCard } from './WalletSpendCard'
+import { Skeleton } from '../ui/Skeleton'
+import {
+  WalletPlanDetail,
+  WalletPlanDetailSkeleton,
+} from './WalletPlanDetail'
+import {
+  WalletSpendCard,
+  WalletSpendCardSkeleton,
+} from './WalletSpendCard'
 import { useBook } from '../../providers/BookProvider'
 import { spendLockReason } from '../../functions/spendLockReason'
 import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
@@ -80,13 +87,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
     return <Navigate to={planPath()} replace />
   }
 
-  if (!ready || bucket.id !== planId) {
-    return (
-      <div className="animate-fade-in space-y-4">
-        <BackLink />
-        <p className="text-sm text-fg-soft">Loading plan…</p>
-      </div>
-    )
+  if (bookHydrating || !ready || bucket.id !== planId) {
+    return <PlanDetailSkeleton />
   }
 
   const spend = spendLockReason(bucket, snapshot)
@@ -109,6 +111,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
     : null
   const closed = bucket.status === 'closed'
   const ending = busyKey === 'close'
+  const hasOnChainGrant =
+    Boolean(spendPermission) && bucket.permission.hash !== 'pending_onchain'
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -142,6 +146,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         busyKey={busyKey}
         connected={Boolean(connectedAddress)}
         planActive={bucket.status === 'active'}
+        planClosed={closed}
+        hasOnChainGrant={hasOnChainGrant}
         readOnly={closed}
         onCapChange={setCapUsdc}
         onPeriodChange={setPeriodDays}
@@ -167,7 +173,6 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         automation={automation}
         editing={editing}
         busyKey={busyKey}
-        loading={bookHydrating}
         onNameChange={setName}
         onRiskChange={setRisk}
         onAutomationChange={setAutomation}
@@ -194,6 +199,24 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
             })
         }}
       />
+    </div>
+  )
+}
+
+function PlanDetailSkeleton() {
+  return (
+    <div
+      className="space-y-4 animate-fade-in"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading plan"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackLink />
+        <Skeleton className="h-8 w-24 rounded-[8px]" />
+      </div>
+      <WalletSpendCardSkeleton />
+      <WalletPlanDetailSkeleton />
     </div>
   )
 }

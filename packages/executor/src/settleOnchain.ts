@@ -1,4 +1,4 @@
-import type { OrderIntent } from '@broke-agent/contracts'
+import { TradeError, type OrderIntent } from '@broke-agent/contracts'
 import {
   createPublicClient,
   createWalletClient,
@@ -9,6 +9,7 @@ import {
 } from 'viem'
 import { nonceManager, privateKeyToAccount } from 'viem/accounts'
 import type { SettlementAdapter } from './execute.ts'
+import { assertGas, assertSpendPermission, assertUsdc } from './preflight.ts'
 import {
   executionChain,
   executionRpcUrl,
@@ -45,6 +46,8 @@ const swapRouterAbi = [
 export type SettleContext = {
   userId: string
   spendPermission: unknown | null
+  /** Called after each transaction lands, so the trade leaves a trail of hashes. */
+  onStep?: (step: 'spend' | 'approve' | 'swap' | 'refund', txHash: string) => void
 }
 
 export type OnchainSettlementDeps = {
@@ -52,6 +55,8 @@ export type OnchainSettlementDeps = {
     address: `0x${string}`
     decimals: number
   } | null>
+  /** Throws PRICE_STALE when the newest price for the stock is too old. */
+  checkPrice?: (companyId: string) => Promise<void>
 }
 
 /**
@@ -98,7 +103,8 @@ export function createOnchainSettlement(
       throw new Error('user wallet required for settlement')
     }
     if (!ctx.spendPermission) {
-      throw new Error(
+      throw new TradeError(
+        'SPEND_LIMIT_EXPIRED',
         'No spend permission on the book — renew spend in Wallet before trading',
       )
     }
@@ -126,6 +132,14 @@ export function createOnchainSettlement(
     if (spendAmount <= 0n) {
       throw new Error('settle amount must be > 0')
     }
+
+    // Pre-trade checks: a failed one is a named error and nothing is sent.
+    await deps.checkPrice?.(intent.companyId)
+    if (intent.action === 'buy') {
+      await assertSpendPermission(ctx.spendPermission, amountIn)
+      await assertUsdc(user, amountIn, publicClient as never)
+    }
+    await assertGas(publicClient as never)
 
     const spendCalls = await prepareSpendCallData(
       ctx.spendPermission as Parameters<typeof prepareSpendCallData>[0],
@@ -155,6 +169,7 @@ export function createOnchainSettlement(
         }
       }
       await publicClient.waitForTransactionReceipt({ hash: lastTx })
+      ctx.onStep?.('spend', lastTx)
     }
 
     const fees = swapFeeTier()
@@ -172,6 +187,7 @@ export function createOnchainSettlement(
         account,
       })
       await publicClient.waitForTransactionReceipt({ hash: approveHash })
+      ctx.onStep?.('approve', approveHash)
 
       for (const fee of fees) {
         try {
@@ -279,8 +295,30 @@ export function createOnchainSettlement(
     }
 
     if (!swapHash) {
-      throw lastErr ?? new Error('Uniswap swap failed on all fee tiers')
+      const raw = lastErr?.message ?? 'Uniswap swap failed on all fee tiers'
+      // The USDC was already pulled from the user: send it back, so a failed
+      // swap never leaves their money sitting in the server wallet.
+      let refunded = intent.action !== 'buy'
+      if (intent.action === 'buy') {
+        try {
+          const refund = await walletClient.writeContract({
+            address: usdc,
+            abi: erc20Abi,
+            functionName: 'transfer',
+            args: [user, amountIn],
+            chain,
+            account,
+          })
+          await publicClient.waitForTransactionReceipt({ hash: refund })
+          ctx.onStep?.('refund', refund)
+          refunded = true
+        } catch (err) {
+          console.error(JSON.stringify({ level: 'error', code: 'SWAP_REVERTED', intentKey: intent.key, userId: user, refund: 'failed', raw: err instanceof Error ? err.message : String(err) }))
+        }
+      }
+      throw new TradeError('SWAP_REVERTED', raw, { refunded })
     }
+    ctx.onStep?.('swap', swapHash)
 
     return {
       txHash: swapHash,

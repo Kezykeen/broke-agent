@@ -5,7 +5,7 @@ import { usdcToMicro } from '@broke-agent/x402'
 import { companyIdsForSymbols } from '../data/companies'
 import {
   bucketPermissionFromSpend,
-  renewOnChainSpendPermission,
+  replaceOnChainSpendPermission,
   revokeOnChainSpendPermission,
   type StoredSpendPermission,
 } from '../lib/chain/spendPermission'
@@ -37,7 +37,12 @@ export function useSpendPermissionActions(
   const qc = useQueryClient()
 
   const renew = useMutation({
-    mutationFn: async (input: { usdcCapUsdc: number; periodDays: number }) => {
+    mutationFn: async (input: {
+      usdcCapUsdc: number
+      periodDays: number
+      /** Live grant to revoke before authorizing the replacement. */
+      previous?: StoredSpendPermission | null
+    }) => {
       if (!address) throw new Error('Connect your wallet first')
       const cfg = walletConfig.data
       if (!cfg?.spenderConfigured || !cfg.spender) {
@@ -58,14 +63,14 @@ export function useSpendPermissionActions(
           await switchChainAsync({ chainId: targetChainId })
         } catch {
           throw new Error(
-            'Switch your wallet to Base mainnet, then try renew again',
+            'Switch your wallet to Base mainnet, then try again',
           )
         }
       }
       const provider = await getBaseProvider(connector)
       let permission: StoredSpendPermission
       try {
-        permission = (await renewOnChainSpendPermission({
+        permission = (await replaceOnChainSpendPermission({
           account: address,
           spender: cfg.spender,
           token: cfg.usdc,
@@ -73,6 +78,7 @@ export function useSpendPermissionActions(
           allowance: usdcToMicro(input.usdcCapUsdc),
           periodInDays: Math.max(1, input.periodDays),
           provider: provider as never,
+          previous: input.previous ?? null,
         })) as StoredSpendPermission
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
@@ -81,7 +87,7 @@ export function useSpendPermissionActions(
             'Spend limits need Base mainnet — switch the app to Base and try again',
           )
         }
-        throw err instanceof Error ? err : new Error(msg || 'Spend renew failed')
+        throw err instanceof Error ? err : new Error(msg || 'Spend update failed')
       }
 
       const tokenPermissions = companyIdsForSymbols(watchedSymbols).map(
@@ -96,6 +102,7 @@ export function useSpendPermissionActions(
             ? tokenPermissions
             : ['trade:nvda', 'trade:aapl', 'trade:msft', 'trade:meta'],
         ),
+        replaced: Boolean(input.previous),
       }
     },
     onSuccess: () => {

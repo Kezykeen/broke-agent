@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { CountUpValue } from '../shared/CountUpValue'
 import { useBook } from '../../providers/BookProvider'
 import { computeWalletMetrics } from '../../functions/walletMetrics'
+import { overviewSpend } from '../../functions/overviewWallet'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { formatNetworkLabel } from '../../functions/formatNetworkLabel'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
@@ -25,8 +26,8 @@ export function WalletPanel() {
   const toast = useToast()
   const walletConfig = useWalletConfig()
   const {
-    bucket,
     buckets,
+    activeBucketId,
     trades,
     receipts,
     budget,
@@ -35,7 +36,20 @@ export function WalletPanel() {
     chainUsdcBalance,
     refreshSnapshot,
     bookHydrating,
+    capSpendOffsetByBucket,
   } = useBook()
+
+  const walletSpend = useMemo(
+    () =>
+      overviewSpend({
+        buckets,
+        trades,
+        offsets: capSpendOffsetByBucket,
+        activeId: activeBucketId,
+        snapshot,
+      }),
+    [buckets, trades, capSpendOffsetByBucket, activeBucketId, snapshot],
+  )
 
   const metrics = useMemo(
     () =>
@@ -45,9 +59,9 @@ export function WalletPanel() {
         receipts,
         budget,
         chainUsdc: chainUsdcBalance,
-        spendLeft: snapshot.allowanceLeft,
-        periodCap: bucket.permission.usdcCap,
-        spendAuthorized: snapshot.authorized,
+        spendLeft: walletSpend.allowanceLeft,
+        periodCap: walletSpend.periodCap,
+        spendAuthorized: walletSpend.authorized,
       }),
     [
       buckets,
@@ -55,9 +69,9 @@ export function WalletPanel() {
       receipts,
       budget,
       chainUsdcBalance,
-      snapshot.allowanceLeft,
-      snapshot.authorized,
-      bucket.permission.usdcCap,
+      walletSpend.allowanceLeft,
+      walletSpend.authorized,
+      walletSpend.periodCap,
     ],
   )
 
@@ -157,7 +171,7 @@ export function WalletPanel() {
           value={<CountUpValue target={spendLeftUsdc} decimals={2} />}
           hint={
             metrics.spendAuthorized
-              ? `Of ${formatUsdc(metrics.periodCap)} period cap`
+              ? `Of ${formatUsdc(metrics.periodCap)} live caps`
               : metrics.openCaps > 0n
                 ? `Open caps ${formatUsdc(metrics.openCaps)}`
                 : 'No live limit'
@@ -265,9 +279,9 @@ export function WalletPanel() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => navigate(appPath('research'))}
+                onClick={() => navigate(appPath('decisions'))}
               >
-                Research
+                Decisions
               </Button>
             </div>
           </CardContent>

@@ -30,23 +30,29 @@ export function Modal({
   const titleId = useId()
   const descId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
+  onCloseRef.current = onClose
+  dismissibleRef.current = dismissible
 
+  // Focus the panel only when the dialog opens. Re-running on onClose/dismissible
+  // changes steals focus from inputs/buttons and scrolls the body back to top.
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissible) onClose()
+      if (e.key === 'Escape' && dismissibleRef.current) onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
     const original = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    panelRef.current?.focus()
+    panelRef.current?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = original
-      prev?.focus?.()
+      prev?.focus?.({ preventScroll: true })
     }
-  }, [open, onClose, dismissible])
+  }, [open])
 
   if (!open || typeof document === 'undefined') return null
 
