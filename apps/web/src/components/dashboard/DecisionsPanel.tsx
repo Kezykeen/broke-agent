@@ -35,7 +35,7 @@ function ScoreBar({ label, hint, value, lines }: { label: string; hint: string; 
   const v = Math.max(-1, Math.min(1, value))
   const width = `${Math.abs(v) * 50}%`
   return (
-    <div>
+    <div data-tour="decisions">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[12px] text-fg-soft">
           {label} <span className="text-fg-disabled">· {hint}</span>

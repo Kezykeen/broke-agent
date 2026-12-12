@@ -50,6 +50,7 @@ export function Sidebar({
             <NavLink
               key={item.id}
               to={appPath(item.id)}
+              data-tour={`nav-${item.id}`}
               onClick={onNavigate}
               className={cn(
                 'flex w-full cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors duration-75',
@@ -71,6 +72,7 @@ export function Sidebar({
             <NavLink
               key={item.id}
               to={appPath(item.id)}
+              data-tour={`nav-${item.id}`}
               onClick={onNavigate}
               className={cn(
                 'flex w-full cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors duration-75',

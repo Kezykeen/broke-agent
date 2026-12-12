@@ -19,7 +19,7 @@ export function GettingStartedCard() {
   if (done === items.length) return null
 
   return (
-    <Card>
+    <Card data-tour="getting-started">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
           <CardTitle>Getting started</CardTitle>

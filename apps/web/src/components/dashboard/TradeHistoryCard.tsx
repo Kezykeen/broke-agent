@@ -40,7 +40,7 @@ export function TradeHistoryCard({ onRenew }: { onRenew?: () => void }) {
   const shown = rows.filter(FILTERS.find((f) => f.id === filter)!.match)
 
   return (
-    <Card>
+    <Card data-tour="trade-history">
       <CardHeader className="space-y-3">
         <div>
           <CardTitle>Trade history</CardTitle>

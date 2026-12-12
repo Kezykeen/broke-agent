@@ -116,7 +116,7 @@ export function ApprovalsPanel() {
   }
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-5 animate-fade-in" data-tour="approvals">
       {!walletSpend.authorized && (
         <Card className="border-warning/30 bg-warning-soft/30">
           <CardContent className="pt-5">

@@ -16,7 +16,7 @@ export function YourStocksCard() {
   const pricesLoading = marketStatus === 'loading'
 
   return (
-    <Card>
+    <Card data-tour="holdings">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
           <CardTitle>Your stocks</CardTitle>

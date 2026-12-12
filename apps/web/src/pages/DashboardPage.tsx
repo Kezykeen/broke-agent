@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Menu, X } from 'lucide-react'
+import { openPlans } from '../functions/bookPlans'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AdminPanel,
@@ -67,11 +68,20 @@ export function DashboardPage() {
   // First open after connecting (seen-state lives in the book), or ?tour=1 from
   // Settings / the Getting started card.
   const tourRequested = searchParams.get('tour') === '1'
-  const tourOpen =
+  const wantsTour =
     !bookHydrating &&
     Boolean(userId && userId !== 'anon') &&
     (tourRequested || !onboarding?.tourSeenAt)
+  // The tour moves between pages (dropping ?tour=1), so it stays open on its own
+  // state until finished or skipped.
+  const [tourOpen, setTourOpen] = useState(false)
+  useEffect(() => {
+    if (wantsTour) setTourOpen(true)
+  }, [wantsTour])
+  const tourPlanId =
+    openPlans(buckets).find((p) => p.id === activeBucketId)?.id ?? openPlans(buckets)[0]?.id ?? null
   const closeTour = () => {
+    setTourOpen(false)
     if (tourRequested) {
       setSearchParams((p) => { p.delete('tour'); return p }, { replace: true })
     }
@@ -183,7 +193,7 @@ export function DashboardPage() {
         Skip to main content
       </a>
 
-      <StartupTour open={tourOpen} onDone={closeTour} />
+      <StartupTour open={tourOpen} onDone={closeTour} firstPlanId={tourPlanId} />
 
       <div className="mx-auto flex h-full min-h-0 w-full">
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
