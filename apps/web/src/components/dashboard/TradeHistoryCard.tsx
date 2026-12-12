@@ -8,7 +8,7 @@ import { Skeleton } from '../ui/Skeleton'
 import { useBook } from '../../providers/BookProvider'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
 import { companyById } from '../../data/companies'
-import { appPath } from '../../data/dashboardNav'
+import { appPath, planPath } from '../../data/dashboardNav'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { formatDollars, formatShares } from '../../functions/holdings'
 import { tradeHistory, type HistoryRow } from '../../functions/tradeHistory'
@@ -29,8 +29,8 @@ const STATUS = {
   pending: { label: 'In progress', tone: 'warning' },
 } as const
 
-/** Portfolio: every buy and sell the user went ahead with, completed or not. */
-export function TradeHistoryCard({ onRenew }: { onRenew?: () => void }) {
+/** Trades tab: every buy and sell the user went ahead with, completed or not. */
+export function TradeHistoryCard() {
   const navigate = useNavigate()
   const { intents, trades, buckets, bookHydrating, retryIntent, busyKey } = useBook()
   const network = useWalletConfig().data?.network
@@ -124,7 +124,13 @@ export function TradeHistoryCard({ onRenew }: { onRenew?: () => void }) {
                       </Button>
                     )}
                     {f && (f.nextStep === 'renew_spend' || f.nextStep === 'add_usdc') && (
-                      <Button size="sm" variant="outline" onClick={onRenew}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          navigate(f.nextStep === 'renew_spend' ? planPath(r.planId) : appPath('portfolio'))
+                        }
+                      >
                         {f.next}
                       </Button>
                     )}

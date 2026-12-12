@@ -15,6 +15,7 @@ export type HistoryRow = {
   shares: bigint | null
   price: number | null
   txHash: string | null
+  planId: string
   planName: string
   failure: TradeErrorBody | null
 }
@@ -58,6 +59,7 @@ export function tradeHistory(
       shares: t?.amountOut ?? i.tokenAmount ?? null,
       price: t?.price ?? null,
       txHash: chainTx,
+      planId: i.bucketId,
       planName: planName(i.bucketId),
       failure: intentFailure(i),
     })
@@ -76,6 +78,7 @@ export function tradeHistory(
       shares: t.amountOut,
       price: t.price,
       txHash: /^0x[0-9a-f]{64}$/i.test(t.txHash) ? t.txHash : null,
+      planId: t.bucketId,
       planName: planName(t.bucketId),
       failure: null,
     })
