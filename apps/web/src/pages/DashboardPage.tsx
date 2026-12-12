@@ -8,11 +8,11 @@ import {
   OverviewPanel,
   PlanDetailPanel,
   PlansPanel,
+  PortfolioPanel,
   SettingsPanel,
   Sidebar,
   TradesPanel,
   WalletConnectButton,
-  WalletPanel,
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
 import { StartupTour } from '../components/dashboard/StartupTour'
@@ -167,6 +167,10 @@ export function DashboardPage() {
   if (section === 'admin' && !isAdmin && !bookHydrating) {
     return <Navigate to={appPath('overview')} replace />
   }
+  // Wallet became Portfolio (holdings, trade history, then the wallet itself).
+  if (section === 'wallet') {
+    return <Navigate to={appPath('portfolio')} replace />
+  }
   // Ideas, Research and News moved into Admin: old links go to that tab, or to
   // Overview for everyone else.
   if (isAdminAgentSection(section) && !bookHydrating) {
@@ -316,7 +320,7 @@ export function DashboardPage() {
                 ) : (
                   <PlansPanel />
                 ))}
-              {active === 'wallet' && <WalletPanel />}
+              {active === 'portfolio' && <PortfolioPanel />}
               {active === 'decisions' && <DecisionsPanel />}
               {active === 'execution' && <TradesPanel />}
               {active === 'settings' && settingsTab && (
