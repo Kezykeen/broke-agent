@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { usePageScroll } from "../hooks/usePageScroll";
 import {
   AnnouncementBar,
   CtaSection,
@@ -6,15 +8,21 @@ import {
   HowItWorksSection,
   IntegrationsMarquee,
   OutcomesSection,
-  PricingSection,
+  // PricingSection,
   SiteFooter,
   SiteHeader,
   StoriesSection,
-} from '../components/landing'
+} from "../components/landing";
 
 export function LandingPage() {
+  const scroller = useRef<HTMLDivElement>(null);
+  usePageScroll(scroller);
   return (
-    <div className="h-full min-h-full overflow-y-auto overscroll-contain bg-bg text-fg">
+    <div
+      ref={scroller}
+      data-scroll-root
+      className="h-full min-h-full overflow-y-auto overscroll-contain bg-bg text-fg"
+    >
       <AnnouncementBar />
       <SiteHeader />
       <main id="marketing-main">
@@ -24,10 +32,10 @@ export function LandingPage() {
         <HowItWorksSection />
         <OutcomesSection />
         <StoriesSection />
-        <PricingSection />
+        {/* <PricingSection /> */}
         <CtaSection />
       </main>
       <SiteFooter />
     </div>
-  )
+  );
 }

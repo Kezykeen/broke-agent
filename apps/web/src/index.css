@@ -967,7 +967,8 @@
     stroke-dashoffset: 0 !important;
   }
 
-  html {
+  html,
+  [data-scroll-root] {
     scroll-behavior: auto;
   }
 }
@@ -982,6 +983,18 @@
   html {
     height: 100%;
     scroll-behavior: smooth;
+  }
+
+  [data-scroll-root] {
+    scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html,
+    [data-scroll-root] {
+      scroll-behavior: auto;
+    }
   }
 
   body {
