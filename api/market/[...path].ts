@@ -8,7 +8,7 @@ import {
 } from '../_lib/respond.js'
 
 /**
- * Market data on Vercel — bootstrap|quotes|quote|history|metrics|filing|health
+ * Market data on Vercel — bootstrap|quotes|quote|series|history|metrics|filing|health
  * Imports marketdata only (does not load the DB client).
  */
 export default async function handler(req: VercelReq, res: VercelRes) {

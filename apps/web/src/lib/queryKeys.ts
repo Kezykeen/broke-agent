@@ -4,6 +4,8 @@ export const queryKeys = {
     bootstrap: (symbols?: string[]) =>
       [...queryKeys.market.all, 'bootstrap', symbols?.join(',') ?? 'default'] as const,
     quote: (symbol: string) => [...queryKeys.market.all, 'quote', symbol] as const,
+    series: (symbols: string[], range: string) =>
+      [...queryKeys.market.all, 'series', range, symbols.join(',')] as const,
     metrics: (symbol: string) =>
       [...queryKeys.market.all, 'metrics', symbol] as const,
     filing: (symbol: string) => [...queryKeys.market.all, 'filing', symbol] as const,
