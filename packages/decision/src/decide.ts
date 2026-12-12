@@ -8,6 +8,7 @@ import type {
 import { canonicalize, intentKey, sha256Hex } from './canonical.ts';
 
 const PPM = 1_000_000n; // sizes are worked out in parts per million to keep bigint maths exact
+const SHARE_UNIT = 1_000_000n; // one whole share in micro-shares
 
 /** Round half away from zero to 2 decimals: the precision scores are shown at. */
 export function round2(x: number): number {
@@ -134,7 +135,10 @@ export function decide(input: DecisionInput): DecisionOutput {
       detail: `${usd(amount)} buy (minimum ${usd(config.guardrails.minTradeUsdc)})` })) return hold();
   } else {
     amount = minBig(amount, allocation.tokenHeld);
-    const worth: MicroUsdc = (amount * quote.dex) / 10n ** BigInt(quote.tokenDecimals);
+    // Holdings (tokenHeld, tokenAmount) are 6-decimal micro-shares everywhere in the
+    // app (book, bucket_allocations, executor), whatever the token's own decimals;
+    // quote.dex is micro-USDC per whole token.
+    const worth: MicroUsdc = (amount * quote.dex) / SHARE_UNIT;
     if (!step({ step: 'guardrail:min_trade', passed: amount > 0n && worth >= config.guardrails.minTradeUsdc,
       detail: amount > 0n ? `Sell worth about ${usd(worth)} (minimum ${usd(config.guardrails.minTradeUsdc)})`
                           : 'Nothing held in this bucket to sell' })) return hold();

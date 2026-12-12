@@ -11,7 +11,8 @@
     "./onchain": "./src/onchain.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-org/account": "^2.5.1",
@@ -19,5 +20,8 @@
     "@broke-agent/db": "0.0.0",
     "drizzle-orm": "^0.45.4",
     "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

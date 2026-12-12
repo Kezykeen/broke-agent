@@ -96,12 +96,12 @@ describe('guardrails', () => {
 
 describe('sells and routing', () => {
   const bearish = { ...makeInput().news, S: -0.82 }; // with R = -0.2, F = -0.51: the mirror of the $11 buy
-  const holding = { ...bigTech.allocations[0], tokenHeld: 100_000_000_000_000_000n }; // 0.1 token
+  const holding = { ...bigTech.allocations[0], tokenHeld: 100_000n }; // 0.1 share, in micro-shares
 
   it('sells part of the holding', () => {
     const out = decide(makeInput({ news: bearish, research: { ...makeInput().research, R: -0.2 }, allocation: holding }));
     expect(out.intent?.action).toBe('sell');
-    expect(out.intent?.tokenAmount).toBe(22_000_000_000_000_000n); // 22% of 0.1 token
+    expect(out.intent?.tokenAmount).toBe(22_000n); // 22% of 0.1 share
     expect(out.intent?.route).toBe('execute');
   });
 

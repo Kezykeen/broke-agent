@@ -22,7 +22,6 @@ import {
   approveForExecution,
   dismissIntent,
   getWalletSnapshot,
-  sharesForUsdc,
   spentAgainstCap,
 } from '@broke-agent/executor'
 import { BudgetTracker, usdcToMicro } from '@broke-agent/x402'
@@ -1275,7 +1274,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
 
       if (found.action === 'sell') {
         const row = plan.allocations.find((a) => a.companyId === found.companyId)
-        const need = sharesForUsdc(found.companyId, found.usdcAmount ?? 0n)
+        // Sells carry tokenAmount in micro-shares, the same unit as tokenHeld.
+        const need = found.tokenAmount ?? 0n
         if (!row || row.tokenHeld < need) {
           throw new Error('Not enough shares to sell — buy first or dismiss')
         }

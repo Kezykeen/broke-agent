@@ -5,9 +5,25 @@
 export {
   createOnchainSettlement,
   bindSettlement,
+  receivedRaw,
+  toMicroShares,
+  type SettleClients,
   type SettleContext,
+  type SettleStep,
   type OnchainSettlementDeps,
 } from './settleOnchain.ts'
+export {
+  chainReceiptReader,
+  logTradeEvent,
+  recordLandedTrade,
+  runTrade,
+  spendPermissionFor,
+  type ReceiptReader,
+  type RunTradeDeps,
+  type RunTradeOptions,
+  type RunTradeResult,
+  type TradeEventFields,
+} from './runTrade.ts'
 export {
   createDbOnchainSettlement,
   bindDbSettlement,

@@ -24,7 +24,8 @@ export async function fetchAdminOverview(
 export interface AdminArgSpec {
   name: string
   label: string
-  kind: 'company' | 'date' | 'choice'
+  kind: 'company' | 'date' | 'choice' | 'text'
+  pattern?: string
   required: boolean
   choices?: { value: string; label: string }[]
   help: string
@@ -33,7 +34,7 @@ export interface AdminArgSpec {
 export interface AdminCommandSpec {
   id: string
   label: string
-  group: 'Data' | 'News' | 'Decisions' | 'Testing'
+  group: 'Data' | 'News' | 'Decisions' | 'Testing' | 'Trades'
   help: string
   args: AdminArgSpec[]
   caution?: string
@@ -119,3 +120,50 @@ export const deleteDbRow = (h: Record<string, string>, table: string, key: DbRow
 
 export const updateDbRow = (h: Record<string, string>, table: string, key: DbRow, values: Record<string, unknown>) =>
   adminFetch<{ row: DbRow }>('/api/admin/db-update', h, { method: 'POST', body: JSON.stringify({ table, key, values }) })
+
+// ---------------------------------------------------------------------------
+// Errors tab: trade steps and failures stored in trade_events
+// ---------------------------------------------------------------------------
+
+export interface TradeEventRow {
+  id: number
+  at: string
+  level: 'info' | 'warn' | 'error'
+  intentKey: string | null
+  userId: string | null
+  companyId: string | null
+  step: string
+  status: string
+  code: string | null
+  txHash: string | null
+  message: string | null
+}
+
+export const fetchTradeEvents = (h: Record<string, string>, level: 'problems' | 'all') =>
+  adminFetch<{ events: TradeEventRow[] }>(`/api/admin/errors?level=${level}`, h)
+
+// ---------------------------------------------------------------------------
+// Trades tab: every approved or Autopilot trade and what happened on Base
+// ---------------------------------------------------------------------------
+
+export interface AdminTradeRow {
+  intentKey: string
+  at: string
+  userId: string
+  planName: string
+  bucketId: string
+  companyId: string
+  action: 'buy' | 'sell'
+  state: string
+  scenario: boolean
+  usdcAmount: string | null
+  tokenAmount: string | null
+  amountOut: string | null
+  price: number | null
+  txHash: string | null
+  steps: [string, string][]
+  failure: { code: string; message: string } | null
+}
+
+export const fetchAdminTrades = (h: Record<string, string>) =>
+  adminFetch<{ trades: AdminTradeRow[] }>('/api/admin/trades', h)

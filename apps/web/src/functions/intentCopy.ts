@@ -92,6 +92,7 @@ export type FailureStep = { label: string; tx?: string }
 const STEP_LABEL: Record<string, string> = {
   spend: 'Took the USDC from your wallet under your spend limit',
   approve: 'Allowed the exchange to use that USDC',
+  swap_sent: 'Sent the swap to Base',
   swap: 'Swapped USDC for the stock',
   refund: 'Sent your USDC back to your wallet',
 }
