@@ -8,6 +8,7 @@ import type {
 import { canonicalize, intentKey, sha256Hex } from './canonical.ts';
 
 const PPM = 1_000_000n; // sizes are worked out in parts per million to keep bigint maths exact
+const SHARE_UNIT = 1_000_000n; // one whole share in micro-shares
 
 /** Round half away from zero to 2 decimals: the precision scores are shown at. */
 export function round2(x: number): number {
@@ -81,13 +82,10 @@ export function decide(input: DecisionInput): DecisionOutput {
       : `F ${F.toFixed(2)} is inside the dead zone (-${config.deadZone} to +${config.deadZone})` })) return hold();
   const action: 'buy' | 'sell' = F > 0 ? 'buy' : 'sell';
 
-  // 7. One action per bucket and stock per day, and no repeat trades on old news.
+  // 7. No repeat trades on old news. (There is no once-a-day limit: the daily
+  //    spend cap and this check keep repeat buys in line.)
   const last = input.lastAction;
-  const runDate = input.asOf.slice(0, 10);
   if (last) {
-    if (!step({ step: 'once_per_day', passed: last.at.slice(0, 10) !== runDate,
-      detail: last.at.slice(0, 10) !== runDate ? 'No trade yet today for this stock'
-                                               : `Already ${last.action === 'buy' ? 'bought' : 'sold'} this stock today` })) return hold();
     const sameWay = last.action === action;
     const moved = Math.abs(F - last.F) >= config.minFChange;
     const fresh = !sameWay || last.reArmed || moved;
@@ -137,7 +135,10 @@ export function decide(input: DecisionInput): DecisionOutput {
       detail: `${usd(amount)} buy (minimum ${usd(config.guardrails.minTradeUsdc)})` })) return hold();
   } else {
     amount = minBig(amount, allocation.tokenHeld);
-    const worth: MicroUsdc = (amount * quote.dex) / 10n ** BigInt(quote.tokenDecimals);
+    // Holdings (tokenHeld, tokenAmount) are 6-decimal micro-shares everywhere in the
+    // app (book, bucket_allocations, executor), whatever the token's own decimals;
+    // quote.dex is micro-USDC per whole token.
+    const worth: MicroUsdc = (amount * quote.dex) / SHARE_UNIT;
     if (!step({ step: 'guardrail:min_trade', passed: amount > 0n && worth >= config.guardrails.minTradeUsdc,
       detail: amount > 0n ? `Sell worth about ${usd(worth)} (minimum ${usd(config.guardrails.minTradeUsdc)})`
                           : 'Nothing held in this bucket to sell' })) return hold();
@@ -154,7 +155,7 @@ export function decide(input: DecisionInput): DecisionOutput {
 
   const inputs = canonicalize(input);
   const intent: OrderIntent = {
-    key: intentKey({ bucketId: bucket.id, companyId, runDate, engineVersion: config.engineVersion }),
+    key: intentKey({ bucketId: bucket.id, companyId, asOf: input.asOf, engineVersion: config.engineVersion }),
     bucketId: bucket.id, companyId, action,
     ...(action === 'buy' ? { usdcAmount: amount } : { tokenAmount: amount }),
     route, stockScoreId: score.id,

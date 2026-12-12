@@ -86,3 +86,54 @@ export function intentStatusLabel(state: OrderIntent['state']): string {
       return state
   }
 }
+
+export type FailureStep = { label: string; tx?: string }
+
+const STEP_LABEL: Record<string, string> = {
+  spend: 'Took the USDC from your wallet under your spend limit',
+  approve: 'Allowed the exchange to use that USDC',
+  swap_sent: 'Sent the swap to Base',
+  swap: 'Swapped USDC for the stock',
+  refund: 'Sent your USDC back to your wallet',
+}
+
+/**
+ * What a failed trade did on Base, step by step, and the technical error, for
+ * the "Details" view under its one-line reason.
+ */
+export function failureDetails(intent: OrderIntent): {
+  steps: FailureStep[]
+  technical: string | null
+} {
+  const steps: FailureStep[] = []
+  let lastSpend: string | null = null
+  for (const line of intent.trace) {
+    const m = /^tx:(\w+)\s+(0x[0-9a-fA-F]{64})/.exec(line)
+    if (!m) continue
+    const [, step, tx] = m
+    // The old flow logged a second "spend" for a no-op self-transfer; show it once.
+    if (step === 'spend' && lastSpend) continue
+    if (step === 'spend') lastSpend = tx!
+    steps.push({ label: STEP_LABEL[step!] ?? step!, tx })
+  }
+  const raw = [...intent.trace].reverse().find((t) => !MACHINE_LINE.test(t) && /fail|revert|error|exceed|insufficient|timeout/i.test(t))
+  const refund = raw && /refunded to your wallet \((0x[0-9a-fA-F]{64})\)/.exec(raw)
+  const refundTx = refund?.[1] ?? steps.find((s) => s.label === STEP_LABEL.refund)?.tx
+  const before = steps.filter((s) => s.label !== STEP_LABEL.refund)
+  if (refundTx) {
+    steps.length = 0
+    steps.push(...before, { label: 'The swap failed, so no stock was bought' }, { label: STEP_LABEL.refund!, tx: refundTx })
+  } else if (steps.length) {
+    steps.push({ label: 'The trade stopped here' })
+  }
+  if (!steps.length) steps.push({ label: 'Nothing was sent to Base, so no money moved' })
+  // Keep the technical text short: the cause and viem's one-line detail, not the calldata dump.
+  const technical = raw
+    ? raw
+        .split('\n')
+        .filter((l) => l.trim() && !/^\s*(data|value|chain|from|to):/.test(l) && !/^Request Arguments:|^Version:/.test(l.trim()))
+        .join('\n')
+        .slice(0, 600)
+    : null
+  return { steps, technical }
+}

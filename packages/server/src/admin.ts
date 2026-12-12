@@ -10,11 +10,12 @@
 //   trading   order intents (fills) by state, buckets and wallet books
 //   spend     LLM spend today against the daily cap, by task; rate-limited API usage
 //   warnings  plain-language problems worth a look, worked out from the above
-import { sql } from 'drizzle-orm'
-import { getPgDb, type SystemDb } from '@broke-agent/db/pg'
+import { desc, inArray, sql } from 'drizzle-orm'
+import { getPgDb, tradeEvents, type SystemDb } from '@broke-agent/db/pg'
 import { JOBS } from '@broke-agent/scheduler/jobs'
 import { GAS_ALERT_TRADES, readSpenderGas } from '@broke-agent/executor/onchain'
 import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
+import { listAdminTrades } from './adminTrades.ts'
 import { AdminDbError, deleteRow, getRow, listTables, tableRows, updateRow } from './adminDb.ts'
 import { isAdminWallet } from './adminWallets.ts'
 import { requireWalletAuth } from './walletSession.ts'
@@ -273,6 +274,16 @@ function json(status: number, body: unknown): ApiResult {
   return { status, body: JSON.parse(stringifyJson(body)) }
 }
 
+/** Latest trade events: problems only (warn + error), or every step. Newest first. */
+async function listTradeEvents(level: 'all' | 'problems') {
+  const db = getPgDb()
+  const q = db.select().from(tradeEvents)
+  const rows = await (level === 'all' ? q : q.where(inArray(tradeEvents.level, ['warn', 'error'])))
+    .orderBy(desc(tradeEvents.at))
+    .limit(200)
+  return rows
+}
+
 export async function handleAdminApi(
   method: string,
   pathname: string,
@@ -320,6 +331,21 @@ export async function handleAdminApi(
     } catch (err) {
       if (err instanceof AdminDbError) return json(err.status, { error: err.message })
       if (err instanceof SyntaxError) return json(400, { error: 'invalid key' })
+      return json(500, { error: describeDbError(err) })
+    }
+  }
+  if (path === '/api/admin/trades') {
+    try {
+      return json(200, { ok: true, trades: await listAdminTrades(getPgDb() as unknown as SystemDb) })
+    } catch (err) {
+      return json(500, { error: describeDbError(err) })
+    }
+  }
+  if (path === '/api/admin/errors') {
+    try {
+      const level = searchParams.get('level') === 'all' ? 'all' : 'problems'
+      return json(200, { ok: true, events: await listTradeEvents(level) })
+    } catch (err) {
       return json(500, { error: describeDbError(err) })
     }
   }

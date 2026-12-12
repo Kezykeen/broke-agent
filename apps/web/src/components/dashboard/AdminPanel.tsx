@@ -9,6 +9,8 @@ import { useBook } from '../../providers/BookProvider'
 import { useAdminOverview } from '../../hooks/useAdminOverview'
 import { AdminActionsTab } from './AdminActionsTab'
 import { AdminDatabaseTab } from './AdminDatabaseTab'
+import { AdminErrorsTab } from './AdminErrorsTab'
+import { AdminTradesTab } from './AdminTradesTab'
 import { IdeasPanel } from './IdeasPanel'
 import { ListeningPanel } from './ListeningPanel'
 import { ResearchPanel } from './ResearchPanel'
@@ -325,6 +327,8 @@ function SpendTab({ o }: { o: AdminOverview }) {
 
 const TABS = [
   { id: 'health', label: 'Health' },
+  { id: 'trades', label: 'Trades' },
+  { id: 'errors', label: 'Errors' },
   { id: 'jobs', label: 'Jobs' },
   { id: 'runs', label: 'Runs' },
   { id: 'flows', label: 'Data flows' },
@@ -338,7 +342,7 @@ const TABS = [
 ] as const
 
 /** Tabs that read their own data, so they show even while the overview loads or fails. */
-const STANDALONE_TABS = new Set<TabId>(['actions', 'database', 'ideas', 'research', 'news'])
+const STANDALONE_TABS = new Set<TabId>(['trades', 'errors', 'actions', 'database', 'ideas', 'research', 'news'])
 type TabId = (typeof TABS)[number]['id']
 
 /** The red or amber count shown on a tab, so problems are visible from any tab. */
@@ -407,6 +411,8 @@ export function AdminPanel() {
 
       {STANDALONE_TABS.has(tab) ? (
         <div role="tabpanel">
+          {tab === 'trades' && <AdminTradesTab userId={userId} authHeaders={authHeaders} />}
+          {tab === 'errors' && <AdminErrorsTab userId={userId} authHeaders={authHeaders} />}
           {tab === 'actions' && <AdminActionsTab userId={userId} authHeaders={authHeaders} />}
           {tab === 'database' && <AdminDatabaseTab userId={userId} authHeaders={authHeaders} />}
           {tab === 'ideas' && <IdeasPanel />}

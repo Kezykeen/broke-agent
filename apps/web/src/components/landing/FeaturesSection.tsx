@@ -2,6 +2,7 @@ import { Radio, ShieldCheck, Wallet, Zap, type LucideIcon } from 'lucide-react'
 import { features, type FeatureIconKey } from '../../data/landing'
 import { cn } from '../../lib/cn'
 import { Reveal } from '../shared/Reveal'
+import { ScoresExplainer } from './ScoresExplainer'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 
 const featureIcons: Record<FeatureIconKey, LucideIcon> = {
@@ -73,6 +74,8 @@ export function FeaturesSection() {
             )
           })}
         </ul>
+
+        <ScoresExplainer />
       </div>
     </section>
   )

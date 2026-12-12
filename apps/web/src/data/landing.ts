@@ -42,14 +42,9 @@ export const features: Feature[] = [
     iconKey: "shield",
   },
   {
-    title: "Money only moves when allowed",
-    body: "Trades need your spend limits and approvals. The agent can recommend freely; it cannot spend freely.",
+    title: "Set spend limits",
+    body: "Set a USDC cap and period for the agent, and approve trades if you want to. It can recommend freely but can never spend past your limits. Pause anytime.",
     iconKey: "wallet",
-  },
-  {
-    title: "Clear spend limits",
-    body: "Set a USDC cap and period for the agent. Pause anytime. Every trade stays inside the rules you approve.",
-    iconKey: "zap",
   },
   {
     title: "Risk and automation you set once",

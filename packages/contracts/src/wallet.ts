@@ -14,6 +14,8 @@ export interface Trade {
   id: string; intentKey?: string; userAction?: 'sell'; bucketId: string; companyId: string;
   txHash: string; userOpHash: string; amountIn: bigint; amountOut: bigint;
   price: number; fees: { gasSponsored: boolean; slippageBps: number };
+  /** When the fill was recorded (ISO). Older trades have none. */
+  at?: string;
 }
 
 export interface Withdrawal { bucketId: string; kind: 'sell' | 'shrink' | 'close'; amount: MicroUsdc; txHash?: string }

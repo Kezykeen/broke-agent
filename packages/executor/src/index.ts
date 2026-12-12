@@ -13,7 +13,7 @@ export {
   type ExecuteResult,
   type SettlementAdapter,
 } from './execute.ts'
-export { applyTradeToBucket, spentAgainstCap } from './applyTrade.ts'
+export { applyFillToBook, applyTradeToBucket, spentAgainstCap, type FillableBook } from './applyTrade.ts'
 export {
   getLiveSpots,
   setLiveSpots,

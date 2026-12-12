@@ -13,6 +13,8 @@ export type TradeErrorCode =
   | 'BOOK_CONFLICT'
   | 'DB_UNREACHABLE'
   | 'SETTLE_UNAVAILABLE'
+  | 'SETTLE_PENDING'
+  | 'SELL_IN_WALLET'
   | 'TRADE_FAILED';
 
 /** What the app offers as the button under the message. */
@@ -98,6 +100,18 @@ export const TRADE_ERRORS: Record<TradeErrorCode, Spec> = {
   SETTLE_UNAVAILABLE: {
     message: () => 'Trading isn\'t set up for this stock yet. Nothing was spent.',
     next: 'Try again later', nextStep: 'none', who: 'operator', retryable: false,
+  },
+  // The swap was sent but no receipt came back in time. It may still land, so
+  // nothing is refunded automatically: an admin checks the transaction.
+  SETTLE_PENDING: {
+    message: () => 'Your trade was sent to Base but not confirmed yet. Don\'t retry: an admin will check it and it will show in your history once it lands.',
+    next: 'Check back soon', nextStep: 'none', who: 'operator', retryable: false,
+  },
+  // The agent may only spend USDC (spend permission); it can never move stock out
+  // of the user's wallet, so sells must be signed by the user.
+  SELL_IN_WALLET: {
+    message: () => 'The agent can only spend USDC, so it can\'t sell your shares for you. Nothing was sold or spent.',
+    next: 'Dismiss', nextStep: 'none', who: 'user', retryable: false,
   },
   TRADE_FAILED: {
     message: () => 'The trade didn\'t go through. We logged the cause.',
