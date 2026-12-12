@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CartesianGrid,
   Line,
@@ -13,6 +14,8 @@ import { Card, CardContent, CardHeader } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
 import { useBook } from '../../providers/BookProvider'
 import { useMarketSeries } from '../../hooks/useMarketSeries'
+import { companyByTicker } from '../../data/companies'
+import { settingsPath } from '../../data/dashboardNav'
 import { formatBookNav } from '../../functions/emptyBook'
 import { overviewBookNav } from '../../functions/overviewWallet'
 import {
@@ -35,6 +38,7 @@ const AXIS_TICK = { fill: 'var(--fg-soft)', fontSize: 11, fontFamily: 'IBM Plex 
  * once they do, the same movement is scaled to their portfolio value.
  */
 export function OverviewChartCard() {
+  const navigate = useNavigate()
   const { buckets, quotes, watchedSymbols, bookHydrating, marketStatus } = useBook()
   const [range, setRange] = useState<ChartRange>(savedChartRange)
   const series = useMarketSeries(watchedSymbols, range, !bookHydrating)
@@ -60,6 +64,11 @@ export function OverviewChartCard() {
   const yScale = useMemo(() => (points.length ? chartScale(points.map((p) => p.value)) : null), [points])
   const yDecimals = yScale ? (yScale.domain[1] - yScale.domain[0] < 3 ? 2 : yScale.domain[1] >= 100 ? 0 : 1) : 0
   const change = data?.changePct ?? null
+  // The stocks behind the line, with each one's own move once prices arrive.
+  const members =
+    data && data.range === shown && data.members?.length
+      ? data.members
+      : watchedSymbols.map((symbol) => ({ symbol: symbol.toUpperCase(), changePct: null }))
   const loading = bookHydrating || (series.isLoading && !data)
   const switching = series.isFetching && data?.range !== range
   const closedDay = shown === '1d' && data != null && data.marketState !== 'REGULAR'
@@ -125,6 +134,41 @@ export function OverviewChartCard() {
           ))}
         </div>
       </CardHeader>
+      <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2">
+        <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-fg-disabled">
+          Average of
+        </span>
+        {members.map((m) => {
+          const company = companyByTicker(m.symbol)
+          return (
+            <span
+              key={m.symbol}
+              title={
+                company
+                  ? `${company.name}: ${m.changePct != null ? formatChangePct(m.changePct) : 'no prices'} ${option.period}`
+                  : undefined
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-sunken/40 px-2.5 py-0.5 font-mono text-[11px]"
+            >
+              <span className="text-fg">{m.symbol}</span>
+              {m.changePct != null ? (
+                <span className={m.changePct >= 0 ? 'text-fg-success' : 'text-fg-danger'}>
+                  {formatChangePct(m.changePct)}
+                </span>
+              ) : (
+                <span className="text-fg-disabled">{data ? 'no prices' : '…'}</span>
+              )}
+            </span>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => navigate(settingsPath('preferences'))}
+          className="ml-1 font-mono text-[11px] text-fg-soft underline decoration-dotted underline-offset-4 hover:text-fg"
+        >
+          Edit list
+        </button>
+      </div>
       <CardContent className={cn('h-56 pt-1 transition-opacity', switching && 'opacity-50')}>
         {loading ? (
           <div className="flex h-full items-end gap-1.5 px-1 pb-1" role="status" aria-label="Loading chart">

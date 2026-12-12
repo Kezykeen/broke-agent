@@ -27,6 +27,8 @@ export type IndexSeries = {
   points: IndexPoint[]
   /** Change over the range, in percent; null when there is no data. */
   changePct: number | null
+  /** Each stock in the index and its own change over the range (null: no prices came back). */
+  members: { symbol: string; changePct: number | null }[]
   /** REGULAR, PRE, POST or CLOSED, from the first symbol that answered. */
   marketState: string
   asOf: string
@@ -89,6 +91,15 @@ export async function fetchIndexSeries(symbols: string[], range: ChartRange): Pr
     points,
     changePct:
       first != null && end != null && first > 0 ? Math.round((end / first - 1) * 10000) / 100 : null,
+    members: symbols.map((symbol, i) => {
+      const pts = results[i]?.points ?? []
+      const a = pts[0]?.close
+      const b = pts.at(-1)?.close
+      return {
+        symbol: symbol.toUpperCase(),
+        changePct: a != null && b != null && a > 0 ? Math.round((b / a - 1) * 10000) / 100 : null,
+      }
+    }),
     marketState: ok[0]?.marketState ?? 'CLOSED',
     asOf: new Date().toISOString(),
   }
