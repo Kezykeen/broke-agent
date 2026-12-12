@@ -3,6 +3,12 @@ import {
   latestStockScoresForBucket,
 } from '@broke-agent/db'
 import { readBookRecord, writeBookRecord, type BookRecord } from './bookStore.ts'
+import {
+  REGION_BLOCKED_CODE,
+  REGION_BLOCKED_MESSAGE,
+  planCreationIn,
+  regionCheck,
+} from './region.ts'
 import { parseJson, stringifyJson } from './serialize.ts'
 import { requireWalletAuth } from './walletSession.ts'
 import type { ApiResult } from './types.ts'
@@ -33,6 +39,12 @@ export async function handleBookStateApi(
 ): Promise<ApiResult | null> {
   const path = pathname.replace(/\/+$/, '') || '/'
   const hdrs = headersOf(headers)
+
+  // Whether this visitor's location may create plans (the app greys out the buttons).
+  if (path === '/api/book/region' && method === 'GET') {
+    const region = regionCheck(hdrs)
+    return json(200, { ...region, message: region.blocked ? REGION_BLOCKED_MESSAGE : null })
+  }
 
   if (path !== '/api/book/state') return null
 
@@ -116,6 +128,19 @@ export async function handleBookStateApi(
               'Book was updated elsewhere — reload and retry (stale updatedAt)',
             code: 'BOOK_CONFLICT',
             currentUpdatedAt: existing.updatedAt,
+          })
+        }
+      }
+
+      // Location-based restriction: no new plans or spend limits from blocked countries.
+      const region = regionCheck(hdrs)
+      if (region.blocked) {
+        const why = planCreationIn(existing, body)
+        if (why) {
+          return json(451, {
+            error: REGION_BLOCKED_MESSAGE,
+            code: REGION_BLOCKED_CODE,
+            country: region.country,
           })
         }
       }

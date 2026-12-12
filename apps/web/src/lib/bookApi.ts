@@ -118,6 +118,18 @@ export async function fetchBookState(
   }
 }
 
+/** Whether this visitor's location may create plans (from the request's IP country). */
+export type PlanRegion = { country: string | null; blocked: boolean; message: string | null }
+
+export const REGION_BLOCKED_MESSAGE =
+  "Plans aren't available in your location. People in the United States can't create a plan or set a spend limit."
+
+export async function fetchPlanRegion(): Promise<PlanRegion> {
+  const res = await fetch('/api/book/region', { headers: { Accept: 'application/json' } })
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})))
+  return (await res.json()) as PlanRegion
+}
+
 export async function putBookState(
   record: BookDurableRecord,
   authHeaders: AuthHeaders,

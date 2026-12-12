@@ -15,6 +15,7 @@ export const queryKeys = {
     all: ['book'] as const,
     state: (userId: string) =>
       [...queryKeys.book.all, 'state', userId.toLowerCase()] as const,
+    region: () => [...queryKeys.book.all, 'region'] as const,
   },
   wallet: {
     all: ['wallet'] as const,
