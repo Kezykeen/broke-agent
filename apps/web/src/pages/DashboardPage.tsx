@@ -76,17 +76,22 @@ export function DashboardPage() {
   // The tour moves between pages (dropping ?tour=1), so it stays open on its own
   // state until finished or skipped.
   const [tourOpen, setTourOpen] = useState(false)
+  const [tourClosed, setTourClosed] = useState(false)
   useEffect(() => {
-    if (wantsTour) setTourOpen(true)
-  }, [wantsTour])
+    if (tourRequested) setTourClosed(false)
+  }, [tourRequested])
+  useEffect(() => {
+    if (wantsTour && !tourClosed) setTourOpen(true)
+  }, [wantsTour, tourClosed])
   const tourPlanId =
     openPlans(buckets).find((p) => p.id === activeBucketId)?.id ?? openPlans(buckets)[0]?.id ?? null
   const closeTour = () => {
+    setTourClosed(true)
     setTourOpen(false)
     if (tourRequested) {
       setSearchParams((p) => { p.delete('tour'); return p }, { replace: true })
     }
-    if (!onboarding?.tourSeenAt) void setOnboarding({ tourSeenAt: new Date().toISOString() })
+    void setOnboarding({ tourSeenAt: new Date().toISOString() })
   }
   const isAdmin = isAdminWallet(userId)
   const walletConfig = useWalletConfig()

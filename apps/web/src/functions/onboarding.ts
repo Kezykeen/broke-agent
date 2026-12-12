@@ -20,13 +20,14 @@ export function gettingStarted(book: Pick<
   'userId' | 'buckets' | 'spendByBucket' | 'spendPermissionOnChain' | 'chainUsdcBalance' | 'intents'
 >): ChecklistItem[] {
   const plans = openPlans(book.buckets)
+  const planTo = plans[0] ? planPath(plans[0].id) : planPath()
   return [
     {
       id: 'wallet',
       label: 'Wallet connected',
       hint: 'Your money stays in your own wallet.',
       done: Boolean(book.userId && book.userId !== 'anon'),
-      to: appPath('portfolio'),
+      to: appPath('overview'),
     },
     {
       id: 'plan',
@@ -40,14 +41,14 @@ export function gettingStarted(book: Pick<
       label: 'Spend limit signed',
       hint: 'Lets the app swap USDC for your plan\'s stocks, up to your limit.',
       done: book.spendPermissionOnChain || Object.values(book.spendByBucket ?? {}).some(Boolean),
-      to: appPath('portfolio'),
+      to: planTo,
     },
     {
       id: 'usdc',
       label: 'USDC on Base',
-      hint: 'Trades are paid in USDC. Gas is paid by the app.',
+      hint: 'Trades are paid in USDC. You pay gas from your wallet.',
       done: book.chainUsdcBalance != null && book.chainUsdcBalance > 0n,
-      to: appPath('portfolio'),
+      to: planTo,
     },
     {
       id: 'review',

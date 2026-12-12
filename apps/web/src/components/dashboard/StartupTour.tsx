@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../ui/Button'
 import { cn } from '../../lib/cn'
-import { appPath, planPath, settingsPath } from '../../data/dashboardNav'
+import { appPath, planPath } from '../../data/dashboardNav'
 
 /** One stop of the tour: the page it opens and the element it points at (`data-tour`). */
 type TourStep = {
@@ -38,12 +38,12 @@ export function tourSteps(firstPlanId: string | null): TourStep[] {
           path: planPath(firstPlanId),
           target: 'spend-limit',
           title: 'Set a spend limit',
-          body: 'Open a plan to sign its spend limit. It lets the app swap only your USDC for the plan\'s stocks, sent straight to your own wallet, up to this amount per period. You need USDC on Base; the app pays the gas.',
+          body: 'Open a plan to sign its spend limit. It lets the app swap only your USDC for the plan\'s stocks, sent straight to your own wallet, up to this amount per period. You need USDC on Base, and gas is paid from your wallet.',
         }
       : {
           path: planPath(),
           title: 'Then set a spend limit',
-          body: 'Each plan has its own spend limit, inside the plan once you create it. It lets the app swap only your USDC for the plan\'s stocks, sent straight to your own wallet. You need USDC on Base; the app pays the gas.',
+          body: 'Each plan has its own spend limit, inside the plan once you create it. It lets the app swap only your USDC for the plan\'s stocks, sent straight to your own wallet. You need USDC on Base, and gas is paid from your wallet.',
         },
     {
       path: appPath('approvals'),
@@ -64,17 +64,22 @@ export function tourSteps(firstPlanId: string | null): TourStep[] {
       body: 'Portfolio shows the stocks in your wallet and what they are worth.',
     },
     {
-      path: appPath('portfolio'),
+      path: appPath('execution'),
       target: 'trade-history',
       title: 'Every trade, on the record',
       body: 'Completed and failed trades, with links to each transaction on Base.',
     },
-    {
-      path: settingsPath('preferences'),
-      target: 'settings',
-      title: 'Settings',
-      body: 'Choose which stocks the agent follows and tune your preferences. You can replay this tour from here at any time.',
-    },
+    firstPlanId
+      ? {
+          path: planPath(firstPlanId),
+          title: 'Plan preferences',
+          body: 'Each plan keeps its own stocks and allocation. You can replay this tour from Getting started.',
+        }
+      : {
+          path: planPath(),
+          title: 'Plan preferences',
+          body: 'Each plan keeps its own stocks and allocation. You can replay this tour from Getting started.',
+        },
     {
       path: appPath('overview'),
       title: 'You\'re ready',
@@ -243,7 +248,7 @@ export function StartupTour({
               </Button>
             )}
             <Button size="sm" onClick={() => (last ? finish() : setI(i + 1))}>
-              {last ? 'Get started' : 'Next'}
+              {last ? 'Finish' : 'Next'}
             </Button>
           </div>
         </div>

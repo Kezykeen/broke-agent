@@ -1395,11 +1395,26 @@ export function BookProvider({ children }: { children: ReactNode }) {
       stateRef.current = next
       setState(next)
       // Best effort: the tour still closes if the save fails; it just shows again next time.
-      await flushBook(next).catch((err) => {
-        console.warn('[book] could not save onboarding state', err)
-      })
+      try {
+        await flushBook(next)
+      } catch (err) {
+        const conflict =
+          (err instanceof ApiError && err.status === 409) ||
+          (err instanceof Error && /conflict|409|updated elsewhere/i.test(err.message))
+        if (!conflict) {
+          console.warn('[book] could not save onboarding state', err)
+          return
+        }
+        try {
+          const latest = await fetchBookState(next.userId, await authHeaders({ interactive: false }))
+          if (latest?.updatedAt) bookUpdatedAtRef.current = latest.updatedAt
+          await flushBook({ ...stateRef.current, onboarding: next.onboarding })
+        } catch (retryErr) {
+          console.warn('[book] could not save onboarding state', retryErr)
+        }
+      }
     },
-    [flushBook],
+    [authHeaders, flushBook],
   )
 
   const retryIntent = useCallback(async (key: string) => {
