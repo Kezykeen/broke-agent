@@ -279,9 +279,9 @@ export function WalletPanel() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => navigate(appPath('research'))}
+                onClick={() => navigate(appPath('decisions'))}
               >
-                Research
+                Decisions
               </Button>
             </div>
           </CardContent>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Check, Radio, Search, Star, X } from 'lucide-react'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -23,6 +24,7 @@ import { useToast } from '../../providers/ToastProvider'
 const FEATURED = 'Featured'
 
 export function SettingsListenTab() {
+  const [, setParams] = useSearchParams()
   const {
     watchedSymbols,
     setWatchedSymbols,
@@ -118,11 +120,20 @@ export function SettingsListenTab() {
                 {MAX_WATCHED_SYMBOLS}.
               </p>
             </div>
-            {connectedAddress && (
-              <p className="rounded-[7px] border border-border bg-surface-sunken/80 px-2.5 py-1.5 font-mono text-[10px] text-fg-soft">
-                {connectedAddress.slice(0, 6)}…{connectedAddress.slice(-4)}
-              </p>
-            )}
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setParams((p) => { p.set('tour', '1'); return p })}
+              >
+                Replay the tour
+              </Button>
+              {connectedAddress && (
+                <p className="rounded-[7px] border border-border bg-surface-sunken/80 px-2.5 py-1.5 font-mono text-[10px] text-fg-soft">
+                  {connectedAddress.slice(0, 6)}…{connectedAddress.slice(-4)}
+                </p>
+              )}
+            </div>
           </div>
 
           <dl className="grid grid-cols-3 gap-2">

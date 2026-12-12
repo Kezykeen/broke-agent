@@ -164,7 +164,12 @@ export async function runDecisions(
         .onConflictDoUpdate({ target: orderIntents.key, set: fresh, setWhere: inArray(orderIntents.state, DEAD_STATES) })
         .returning({ key: orderIntents.key });
 
-      if (!inserted.length) { stats.duplicates++; continue; }
+      // Never drop silently: say why no new intent was written.
+      if (!inserted.length) {
+        stats.duplicates++;
+        skip(`kept today's live ${intent.action} (intent ${intent.key.slice(0, 12)}…); a new one replaces it only after it fails or is dismissed`);
+        continue;
+      }
       stats.intents++;
       if (intent.route === 'execute') await deps.enqueueTrade?.(intent.key);
     }

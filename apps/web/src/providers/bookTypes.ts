@@ -52,4 +52,13 @@ export type BookState = {
   spendPermission: StoredSpendPermission | null
   /** Yahoo tickers the agent listens on (market feed universe). */
   watchedSymbols: string[]
+  /** Startup tour: saved in the book so it follows the wallet across devices. */
+  onboarding?: BookOnboarding
+}
+
+export type BookOnboarding = {
+  /** When the 5-step guide was finished or skipped; null shows it on next open. */
+  tourSeenAt: string | null
+  /** When the user hid the Getting started checklist on Overview. */
+  checklistHiddenAt?: string | null
 }

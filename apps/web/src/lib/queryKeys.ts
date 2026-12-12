@@ -41,5 +41,7 @@ export const queryKeys = {
       [...queryKeys.insights.all, 'research', symbols.join(',')] as const,
     scores: (userId: string) =>
       [...queryKeys.insights.all, 'scores', userId.toLowerCase()] as const,
+    decisions: (userId: string) =>
+      [...queryKeys.insights.all, 'decisions', userId.toLowerCase()] as const,
   },
 }

@@ -35,6 +35,10 @@ export async function runAdminCommand(db: SystemDb, row: Pick<Row, 'id' | 'comma
     case 'scenario': return runScenario(db, deps(), a.scenario as Scenario, a.companyId, now,
       a.target === 'mine' ? { wallet: row.requestedBy, walletState: defaultWalletState } : {});
     case 'scenario-clean': return cleanScenarios(db);
+    // Queued by the app's Retry button (POST /api/trades/retry), not shown on the admin page:
+    // decide again for one plan and stock with today's data.
+    case 'retry-decision': return runDecisions(db, { runId, asOf: now, companyId: a.companyId, bucketId: a.bucketId },
+      { walletState: defaultWalletState, infer: deps().infer });
     default: throw new Error(`unknown command ${row.command}`);
   }
 }

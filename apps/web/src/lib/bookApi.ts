@@ -19,6 +19,7 @@ export type BookDurableRecord = {
   spendByBucket?: BookState['spendByBucket']
   spendPermission?: BookState['spendPermission']
   watchedSymbols: BookState['watchedSymbols']
+  onboarding?: BookState['onboarding']
   updatedAt?: string
 }
 
@@ -38,6 +39,7 @@ export function durableFromBook(state: BookState): BookDurableRecord {
     spendByBucket: state.spendByBucket,
     spendPermission: state.spendPermission,
     watchedSymbols: state.watchedSymbols,
+    onboarding: state.onboarding,
     updatedAt: undefined,
   }
 }

@@ -126,7 +126,7 @@ describe('admin overview', () => {
         research: { lastPriceDate: null, lastSignalDate: null, signalsOnLastDate: 0, lastMarkAt: '2026-12-10T14:45:00Z', staleMarks: 0, marksOnLastSlot: 5 },
         decisions: { lastScoreAt: null, scores24h: {} },
       },
-      trading: { intentsByState: {}, lastIntentAt: null, buckets: {}, walletBooks: 0 },
+      trading: { intentsByState: {}, lastIntentAt: null, buckets: {}, walletBooks: 0, failedLastHour: 0, gas: null },
       spend: { llm: { todayUsd: 0.5, capUsd: 0.5, calls: 10, cacheHits: 0, errors: 0, unpriced: 0, byTask: [] }, apiUsage: [] },
       warnings: [],
     }

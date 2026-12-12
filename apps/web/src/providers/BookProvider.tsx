@@ -9,7 +9,15 @@ import {
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from 'wagmi'
-import type { Bucket, Trade, X402Receipt } from '@broke-agent/contracts'
+import {
+  isTradeErrorCode,
+  tradeErrorBody,
+  type Bucket,
+  type Trade,
+  type TradeErrorBody,
+  type X402Receipt,
+} from '@broke-agent/contracts'
+import { ApiError } from '../lib/apiClient'
 import {
   approveForExecution,
   dismissIntent,
@@ -35,7 +43,7 @@ import {
   putBookState,
   type BookDurableRecord,
 } from '../lib/bookApi'
-import { executeTradeOnchain } from '../lib/tradesApi'
+import { executeTradeOnchain, retryTrade } from '../lib/tradesApi'
 import { readSpendPermissionStatus } from '../lib/chain/spendPermission'
 import {
   clearWalletAuth,
@@ -219,6 +227,7 @@ function hydrateFromRecord(
     receipts: record.receipts ?? [],
     budget: record.budget ?? base.budget,
     watchedSymbols,
+    onboarding: record.onboarding ?? { tourSeenAt: null },
     snapshot: snapshotFor(
       normalized.bucket,
       trades,
@@ -1056,9 +1065,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         spendActions.walletConfig.data?.spenderConfigured,
       )
       if (spenderConfigured && (!chain || !chain.isActive)) {
-        throw new Error(
-          'Active spend is required — activate or renew it in Plans',
-        )
+        throw tradeErrorBody('SPEND_LIMIT_EXPIRED')
       }
       const snap = snapshotFor(
         plan,
@@ -1073,12 +1080,20 @@ export function BookProvider({ children }: { children: ReactNode }) {
           : null,
       )
       if (!snap.authorized) {
-        throw new Error('Spend is locked — renew spend in Plans')
+        throw tradeErrorBody('SPEND_LIMIT_EXPIRED')
       }
       if (found.usdcAmount != null && found.usdcAmount > snap.allowanceLeft) {
-        throw new Error(
-          `This trade needs ${Number(found.usdcAmount) / 1e6} USDC but only ${Number(snap.allowanceLeft) / 1e6} remains on your cap`,
-        )
+        throw tradeErrorBody('SPEND_LIMIT_USED', {
+          needMicro: found.usdcAmount.toString(),
+          haveMicro: snap.allowanceLeft.toString(),
+        })
+      }
+      const walletUsdc = usdcQuery.data?.balance
+      if (found.action === 'buy' && found.usdcAmount != null && walletUsdc != null && walletUsdc < found.usdcAmount) {
+        throw tradeErrorBody('USDC_LOW', {
+          needMicro: found.usdcAmount.toString(),
+          haveMicro: walletUsdc.toString(),
+        })
       }
 
       if (found.action === 'sell') {
@@ -1151,6 +1166,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
 
       if (result.intent.state === 'confirmed' && result.settlement === 'onchain') {
         toast.success('Trade completed on Base', 'Done')
+      } else if (result.failure) {
+        toast.error(`${result.failure.message} Next: ${result.failure.next}.`, 'Trade stopped')
       } else if (
         result.intent.state === 'failed' ||
         result.intent.state === 'rejected'
@@ -1169,11 +1186,19 @@ export function BookProvider({ children }: { children: ReactNode }) {
           setState(reverted)
         }
       }
-      toast.error(humanizeError(err, 'Could not complete trade'), 'Trade failed')
+      const known = tradeErrorFrom(err)
+      if (known?.code === 'BOOK_CONFLICT') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.book.state(stateRef.current.userId) })
+      }
+      toast.error(
+        known ? `${known.message} Next: ${known.next}.` : humanizeError(err, 'Could not complete trade'),
+        known ? 'Trade not sent' : 'Trade failed',
+      )
     } finally {
       setBusyKey(null)
     }
   }, [
+    queryClient,
     authHeaders,
     flushBook,
     spendActions.walletConfig.data?.spenderConfigured,
@@ -1181,6 +1206,44 @@ export function BookProvider({ children }: { children: ReactNode }) {
     toast,
     usdcQuery.data?.balance,
   ])
+
+  const setOnboarding = useCallback(
+    async (patch: Partial<NonNullable<BookState['onboarding']>>) => {
+      const prev = stateRef.current
+      const next: BookState = {
+        ...prev,
+        onboarding: { tourSeenAt: null, ...prev.onboarding, ...patch },
+      }
+      stateRef.current = next
+      setState(next)
+      // Best effort: the tour still closes if the save fails; it just shows again next time.
+      await flushBook(next).catch((err) => {
+        console.warn('[book] could not save onboarding state', err)
+      })
+    },
+    [flushBook],
+  )
+
+  const retryIntent = useCallback(async (key: string) => {
+    setBusyKey(key)
+    try {
+      const userId = stateRef.current.userId
+      const res = await retryTrade({ userId, intentKey: key }, await authHeaders())
+      toast.info(res.message, 'Deciding again')
+      // The worker picks the job up within seconds; reload the book a little later
+      // so a new suggestion shows without a manual refresh.
+      for (const ms of [20_000, 60_000]) {
+        setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.book.state(userId) })
+        }, ms)
+      }
+    } catch (err) {
+      const known = tradeErrorFrom(err)
+      toast.error(known?.message ?? humanizeError(err, 'Could not retry this trade'), 'Retry failed')
+    } finally {
+      setBusyKey(null)
+    }
+  }, [authHeaders, queryClient, toast])
 
   const dismissPending = useCallback(
     (key: string) => {
@@ -1300,6 +1363,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       closeBucket,
       approveIntent,
       dismissPending,
+      retryIntent,
+      setOnboarding,
       runDataSpend,
       busyKey,
       chainUsdcBalance: usdcQuery.data?.balance ?? null,
@@ -1329,6 +1394,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       closeBucket,
       approveIntent,
       dismissPending,
+      retryIntent,
+      setOnboarding,
       runDataSpend,
       busyKey,
       authHeaders,
@@ -1343,6 +1410,16 @@ export function BookProvider({ children }: { children: ReactNode }) {
   )
 
   return <BookContext.Provider value={value}>{children}</BookContext.Provider>
+}
+
+/** A trade error body thrown by our own checks or returned by the API. */
+function tradeErrorFrom(err: unknown): TradeErrorBody | null {
+  const body = err instanceof ApiError ? err.body : err
+  if (body && typeof body === 'object' && 'code' in body && 'message' in body) {
+    const code = (body as { code: unknown }).code
+    if (isTradeErrorCode(code)) return body as TradeErrorBody
+  }
+  return null
 }
 
 export function useBook() {

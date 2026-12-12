@@ -9,6 +9,9 @@ import { useBook } from '../../providers/BookProvider'
 import { useAdminOverview } from '../../hooks/useAdminOverview'
 import { AdminActionsTab } from './AdminActionsTab'
 import { AdminDatabaseTab } from './AdminDatabaseTab'
+import { IdeasPanel } from './IdeasPanel'
+import { ListeningPanel } from './ListeningPanel'
+import { ResearchPanel } from './ResearchPanel'
 import type { AdminOverview, JobSummary } from '../../lib/adminApi'
 import { cn } from '../../lib/cn'
 
@@ -111,11 +114,18 @@ function HealthTab({ o, now }: { o: AdminOverview; now: number }) {
           )}
         </CardContent>
       </Card>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
         <Stat label="Worker" tip="The background process (yarn workspace @broke-agent/scheduler worker) that runs every scheduled job. Running = a job started in the last 20 minutes. One-off CLI commands do not count." value={workerState.label} hint={workerState.hint} tone={workerState.tone} />
         <Stat label="Jobs failing" tip="Job queues with at least one failed run in the last 24 hours. Details on the Jobs tab." value={failingJobs} tone={failingJobs ? 'danger' : undefined} />
         <Stat label="Last news" tip="When the newest article was stored. news.collect should add items every 10 minutes during the day." value={ago(o.pipeline.news.lastFetchedAt, now)} />
         <Stat label="Last price mark" tip="When prices.watch last read token prices. It runs every 15 minutes." value={ago(o.pipeline.research.lastMarkAt, now)} />
+        <Stat
+          label="Gas wallet"
+          tip="ETH in the server wallet that pays network fees for every trade (SPENDER_PRIVATE_KEY). Trading pauses with GAS_LOW when it can't pay for one more trade."
+          value={!o.trading.gas ? 'unknown' : !o.trading.gas.address ? 'not set' : `${Number(o.trading.gas.balanceEth).toFixed(4)} ETH`}
+          hint={o.trading.gas?.address ? (o.trading.gas.error ? 'could not read balance' : `about ${o.trading.gas.tradesLeft} trades left`) : undefined}
+          tone={!o.trading.gas || !o.trading.gas.address || o.trading.gas.empty ? 'danger' : o.trading.gas.low ? 'warning' : undefined}
+        />
         <Stat label="LLM spend" tip="Model cost so far today (UTC) against the daily cap. News analysis pauses when the cap is reached." value={`${usd(llm.todayUsd)} / ${usd(llm.capUsd)}`} tone={llm.todayUsd >= llm.capUsd ? 'danger' : llm.todayUsd >= llm.capUsd * 0.8 ? 'warning' : undefined} />
       </div>
     </div>
@@ -321,7 +331,14 @@ const TABS = [
   { id: 'spend', label: 'Spend' },
   { id: 'actions', label: 'Actions' },
   { id: 'database', label: 'Database' },
+  // The agent's working, moved out of the user menu (usability plan, Dec 2026).
+  { id: 'ideas', label: 'Ideas' },
+  { id: 'research', label: 'Research' },
+  { id: 'news', label: 'News' },
 ] as const
+
+/** Tabs that read their own data, so they show even while the overview loads or fails. */
+const STANDALONE_TABS = new Set<TabId>(['actions', 'database', 'ideas', 'research', 'news'])
 type TabId = (typeof TABS)[number]['id']
 
 /** The red or amber count shown on a tab, so problems are visible from any tab. */
@@ -388,7 +405,15 @@ export function AdminPanel() {
         </div>
       </div>
 
-      {q.isError ? (
+      {STANDALONE_TABS.has(tab) ? (
+        <div role="tabpanel">
+          {tab === 'actions' && <AdminActionsTab userId={userId} authHeaders={authHeaders} />}
+          {tab === 'database' && <AdminDatabaseTab userId={userId} authHeaders={authHeaders} />}
+          {tab === 'ideas' && <IdeasPanel />}
+          {tab === 'research' && <ResearchPanel />}
+          {tab === 'news' && <ListeningPanel />}
+        </div>
+      ) : q.isError ? (
         <Card><CardContent className="py-6 text-sm text-fg-danger">Could not load admin data: {(q.error as Error).message}</CardContent></Card>
       ) : !q.data ? (
         <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-[10px]" />)}</div>
@@ -399,8 +424,6 @@ export function AdminPanel() {
           {tab === 'runs' && <RunsTab o={q.data} now={now} />}
           {tab === 'flows' && <FlowsTab o={q.data} now={now} />}
           {tab === 'spend' && <SpendTab o={q.data} />}
-          {tab === 'actions' && <AdminActionsTab userId={userId} authHeaders={authHeaders} />}
-          {tab === 'database' && <AdminDatabaseTab userId={userId} authHeaders={authHeaders} />}
         </div>
       )}
     </div>

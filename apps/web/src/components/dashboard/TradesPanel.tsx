@@ -42,14 +42,14 @@ export function TradesPanel() {
                       'Completed fills will land on this list',
                     ]
                   : [
-                      'Ideas and news feed recommendations into Approvals',
+                      'Research and news feed suggestions into Approvals',
                       'Confirm a trade when you’re ready',
                       'Settled fills appear here with Base receipt details',
                     ]
               }
-              actionLabel={pending > 0 ? 'Review Approvals' : 'Open Ideas'}
+              actionLabel={pending > 0 ? 'Review Approvals' : 'See decisions'}
               onAction={() =>
-                navigate(appPath(pending > 0 ? 'approvals' : 'signals'))
+                navigate(appPath(pending > 0 ? 'approvals' : 'decisions'))
               }
             />
           ) : (

@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm'
 import { getPgDb, type SystemDb } from '@broke-agent/db/pg'
 import { JOBS } from '@broke-agent/scheduler/jobs'
+import { GAS_ALERT_TRADES, readSpenderGas } from '@broke-agent/executor/onchain'
 import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
 import { AdminDbError, deleteRow, getRow, listTables, tableRows, updateRow } from './adminDb.ts'
 import { isAdminWallet } from './adminWallets.ts'
@@ -113,8 +114,9 @@ export async function adminOverview(db: SystemDb, now = new Date()): Promise<Adm
   const day = now.toISOString().slice(0, 10)
   const since24 = new Date(now.getTime() - 24 * 3600_000).toISOString()
   const since48 = new Date(now.getTime() - 48 * 3600_000).toISOString()
+  const since1h = new Date(now.getTime() - 3600_000).toISOString()
 
-  const [jobs, runRows, news, pending, analysed, collectors, clusters, lastNews, research, marks, scores, intents, bucketRows, books, llm, llmByTask, apiUsage] = await Promise.all([
+  const [jobs, runRows, news, pending, analysed, collectors, clusters, lastNews, research, marks, scores, intents, bucketRows, books, llm, llmByTask, apiUsage, failedHour, gas] = await Promise.all([
     jobsSection(db),
     rows(db, sql`select id, job, key, status, started_at, finished_at, error, stats from runs order by started_at desc limit 40`),
     one(db, sql`select max(fetched_at) as last, count(*) filter (where fetched_at > ${since24})::int as n from raw_items`),
@@ -145,6 +147,8 @@ export async function adminOverview(db: SystemDb, now = new Date()): Promise<Adm
     rows(db, sql`select task, count(*)::int as calls, coalesce(sum(cost_micro_usd), 0)::text as micro
       from llm_calls where at >= ${`${day}T00:00:00.000Z`} group by task order by task`),
     rows(db, sql`select source, count from api_usage where day = ${day} order by source`),
+    one(db, sql`select count(*)::int as n from order_intents where state = 'failed' and updated_at > ${since1h}`),
+    readSpenderGas().catch(() => null),
   ])
 
   const lastScoreAt = scores.reduce<string | null>((m, r) => {
@@ -186,6 +190,11 @@ export async function adminOverview(db: SystemDb, now = new Date()): Promise<Adm
     trading: {
       intentsByState: Object.fromEntries(intents.map((r) => [String(r.state), num(r.n)])), lastIntentAt,
       buckets: Object.fromEntries(bucketRows.map((r) => [String(r.status), num(r.n)])), walletBooks: num(books.n),
+      failedLastHour: num(failedHour.n),
+      gas: gas && {
+        address: gas.address, balanceEth: gas.balanceEth, tradesLeft: gas.tradesLeft,
+        empty: gas.empty, low: gas.low, ...(gas.error ? { error: gas.error } : {}),
+      },
     },
     spend: {
       llm: {
@@ -207,6 +216,11 @@ export async function adminOverview(db: SystemDb, now = new Date()): Promise<Adm
 /** Problems worth a look, in plain language. Thresholds follow each job's schedule. */
 export function warningsFor(o: AdminOverview, now: Date): string[] {
   const w: string[] = []
+  const gas = o.trading.gas
+  if (gas && !gas.address) w.push('No server wallet is set (SPENDER_PRIVATE_KEY), so approved trades cannot be sent.')
+  else if (gas?.empty) w.push(`The server wallet ${gas.address} has ${Number(gas.balanceEth).toFixed(5)} ETH, not enough gas for one trade: trading is paused with GAS_LOW. Send ETH on Base to top it up.`)
+  else if (gas?.low) w.push(`The server wallet ${gas.address} has gas for about ${gas.tradesLeft} more trades (alert below ${GAS_ALERT_TRADES}). Top it up with ETH on Base.`)
+  if (o.trading.failedLastHour >= 3) w.push(`${o.trading.failedLastHour} trades failed in the last hour: check the trade logs (scope "trade") for their codes.`)
   const age = (at: string | null) => ageMinutes(at, now)
   if (!o.jobs.available) w.push('The worker has never run against this database, so no scheduled jobs are running.')
   else {
