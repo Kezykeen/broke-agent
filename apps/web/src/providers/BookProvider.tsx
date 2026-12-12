@@ -22,7 +22,6 @@ import {
   approveForExecution,
   dismissIntent,
   getWalletSnapshot,
-  sharesForUsdc,
   spentAgainstCap,
 } from '@broke-agent/executor'
 import { BudgetTracker, usdcToMicro } from '@broke-agent/x402'
@@ -550,7 +549,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
       // A failed or dismissed trade can be replaced by a new decision with the same key.
       const dead = new Set(['failed', 'rejected', 'expired'])
       const replaced = new Map(record.intents!
-        .filter((i) => { const mine = known.get(i.key); return mine && dead.has(mine.state) && !dead.has(i.state) })
+        .filter((i) => {
+          const mine = known.get(i.key)
+          if (!mine) return false
+          // A failed or dismissed trade revived by a new decision with the same key, or
+          // an unapproved suggestion the server superseded with a newer one.
+          return (dead.has(mine.state) && !dead.has(i.state)) ||
+            (mine.state === 'created' && mine.route === 'suggest' && dead.has(i.state))
+        })
         .map((i) => [i.key, i]))
       if (!fresh.length && !replaced.size) return prev
       return {
@@ -1268,7 +1274,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
 
       if (found.action === 'sell') {
         const row = plan.allocations.find((a) => a.companyId === found.companyId)
-        const need = sharesForUsdc(found.companyId, found.usdcAmount ?? 0n)
+        // Sells carry tokenAmount in micro-shares, the same unit as tokenHeld.
+        const need = found.tokenAmount ?? 0n
         if (!row || row.tokenHeld < need) {
           throw new Error('Not enough shares to sell — buy first or dismiss')
         }

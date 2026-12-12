@@ -22,6 +22,9 @@ import { SIGNAL_VERSION } from '@broke-agent/research';
 export const NEWS_MAX_AGE_HOURS = 36; // an older news score counts as "no news today"
 const DEAD_STATES = ['failed', 'rejected', 'expired'];
 
+/** A suggestion nobody has approved yet: not a trade, so a newer decision may replace it. */
+const pendingSuggestion = and(eq(orderIntents.state, 'created'), eq(orderIntents.route, 'suggest'));
+
 export interface DecisionsDeps {
   /** PeeKay's walletState(): balance, allowance left and whether the permission is valid. */
   walletState: (bucket: Bucket, ctx: { db: SystemDb; asOf: Date }) => Promise<WalletSnapshot>;
@@ -112,7 +115,10 @@ export async function runDecisions(
         : [];
 
       // Spending today, and the last trade on this bucket and stock
-      const live = and(eq(orderIntents.bucketId, bucket.id), notInArray(orderIntents.state, DEAD_STATES), lte(orderIntents.createdAt, asOf));
+      // Only trades that happened or are under way count. An unapproved suggestion
+      // isn't one: counting it said "you already bought today" before the user had.
+      const live = and(eq(orderIntents.bucketId, bucket.id), notInArray(orderIntents.state, DEAD_STATES),
+        sql`not (${pendingSuggestion})`, lte(orderIntents.createdAt, asOf));
       const [spent] = await db.select({ total: sum(orderIntents.usdcAmount) }).from(orderIntents)
         .where(and(live, eq(orderIntents.action, 'buy'), eq(orderIntents.runDate, runDate)));
       const [last] = await db.select({ i: orderIntents, F: stockScores.F }).from(orderIntents)
@@ -157,11 +163,19 @@ export async function runDecisions(
         stockScoreId: intent.stockScoreId, inputs: intent.inputs, inputsHash: intent.inputsHash!, trace: intent.trace,
         reason, state: intent.state, engineVersion: intent.engineVersion, runDate, createdAt: asOf, updatedAt: asOf,
       };
-      // One intent per plan, stock and day (the key). A live one is never touched; one that
-      // failed, was dismissed or expired is replaced, since decide() already ignores it.
+      // An older suggestion for this plan and stock that nobody approved is superseded by
+      // this newer decision, so Approvals shows one up-to-date suggestion per stock.
+      await db.update(orderIntents)
+        .set({ state: 'expired', updatedAt: asOf,
+          trace: sql`${orderIntents.trace} || ${JSON.stringify(['replaced by a newer suggestion'])}::jsonb` })
+        .where(and(eq(orderIntents.bucketId, bucket.id), eq(orderIntents.companyId, companyId),
+          pendingSuggestion, ne(orderIntents.key, intent.key), lte(orderIntents.createdAt, asOf)));
+
+      // The key is per plan, stock and decision time: re-running the same run never
+      // duplicates. A dead or still-pending intent with this key is replaced.
       const { key: _key, ...fresh } = row;
       const inserted = await db.insert(orderIntents).values(row)
-        .onConflictDoUpdate({ target: orderIntents.key, set: fresh, setWhere: inArray(orderIntents.state, DEAD_STATES) })
+        .onConflictDoUpdate({ target: orderIntents.key, set: fresh, setWhere: sql`${inArray(orderIntents.state, DEAD_STATES)} or (${pendingSuggestion})` })
         .returning({ key: orderIntents.key });
 
       // Never drop silently: say why no new intent was written.

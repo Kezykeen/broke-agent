@@ -92,6 +92,14 @@ function CommandForm({ spec, companies, onRun, busy }: {
               <span>{a.label}{a.required ? '' : ' (optional)'}</span>
               {a.kind === 'date' ? (
                 <Input type="date" value={args[a.name] ?? ''} onChange={(e) => set(a.name, e.target.value)} />
+              ) : a.kind === 'text' ? (
+                <Input
+                  value={args[a.name] ?? ''}
+                  onChange={(e) => set(a.name, e.target.value.trim())}
+                  pattern={a.pattern}
+                  spellCheck={false}
+                  className="font-mono"
+                />
               ) : (
                 <Select
                   aria-label={a.label}
@@ -152,7 +160,7 @@ export function AdminActionsTab({
   if (q.isError) return <Card><CardContent className="py-6 text-sm text-fg-danger">Could not load commands: {(q.error as Error).message}</CardContent></Card>
   if (!q.data) return <Skeleton className="h-64 w-full rounded-[10px]" />
 
-  const groups = ['Testing', 'Data', 'News', 'Decisions'] as const
+  const groups = ['Testing', 'Trades', 'Data', 'News', 'Decisions'] as const
   const waiting = q.data.history.find((h) => h.status === 'queued')
   const workerIdle = waiting && Date.now() - Date.parse(waiting.requestedAt) > 30_000
 

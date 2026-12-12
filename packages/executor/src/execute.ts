@@ -16,6 +16,8 @@ export type ExecuteResult = {
 export type SettlementAdapter = (intent: OrderIntent) => Promise<{
   txHash: string
   userOpHash: string
+  /** Stock actually received, in 6-decimal micro-shares, read from the swap receipt. */
+  amountOut?: bigint
 }>
 
 export type ExecuteOptions = {
@@ -102,6 +104,7 @@ export async function executeIntent(
 
   let txHash: string
   let userOpHash: string
+  let settledOut: bigint | undefined
   let settlement: 'onchain' | 'book' = 'book'
 
   if (current.state === 'submitted') {
@@ -115,11 +118,17 @@ export async function executeIntent(
         const settled = await opts.settle(current)
         txHash = settled.txHash
         userOpHash = settled.userOpHash
+        settledOut = settled.amountOut
         settlement = 'onchain'
         current = emit(transitionIntent(current, 'confirmed', 'settled on Base'))
       } catch (err) {
         // Raw text stays in the trace for admins; the code line is what the app shows.
         const { code, details, raw } = classifyTradeError(err)
+        if (code === 'SETTLE_PENDING') {
+          // Sent but unconfirmed: stay 'submitted' so nothing retries it into a second buy.
+          current = emit({ ...current, trace: [...current.trace, raw, traceErrorLine(code, details)] })
+          return { intent: current, settlement: 'rejected' }
+        }
         const failed = transitionIntent(current, 'failed', raw)
         current = emit({ ...failed, trace: [...failed.trace, traceErrorLine(code, details)] })
         return { intent: current, settlement: 'rejected' }
@@ -139,12 +148,21 @@ export async function executeIntent(
     return { intent: current, settlement: 'rejected' }
   }
 
+  // The trade has settled: nothing below may throw. The server has no live price
+  // cache (that lives in the browser), so use what the swap actually delivered and
+  // fall back to the cached mark only when there is one.
   const usdcAmount = current.usdcAmount ?? 0n
-  const price = spotUsdc(current.companyId)
+  const tryOr = <T,>(f: () => T, fallback: T): T => { try { return f() } catch { return fallback } }
   const amountOut =
-    current.tokenAmount && current.tokenAmount > 0n
-      ? current.tokenAmount
-      : sharesForUsdc(current.companyId, usdcAmount)
+    settledOut && settledOut > 0n
+      ? settledOut
+      : current.tokenAmount && current.tokenAmount > 0n
+        ? current.tokenAmount
+        : tryOr(() => sharesForUsdc(current.companyId, usdcAmount), 0n)
+  const price =
+    amountOut > 0n && usdcAmount > 0n
+      ? Number(usdcAmount) / Number(amountOut)
+      : tryOr(() => spotUsdc(current.companyId), 0)
 
   const trade: Trade = {
     id: `trade_${current.key}`,
@@ -158,6 +176,7 @@ export async function executeIntent(
     amountOut,
     price,
     fees: { gasSponsored: settlement === 'onchain', slippageBps: 30 },
+    at: new Date().toISOString(),
   }
 
   return { intent: current, trade, settlement }

@@ -80,7 +80,8 @@ async function resetBucket(db: SystemDb, companyId: string, holds: boolean): Pro
     id: SCENARIO_BUCKET, userId: 'scenario', name: 'News scenario test', usdcTotal: usdc(100), risk: 'balanced', automation: 'copilot', status: 'active',
     permission: { usdcCap: usdc(100).toString(), periodDays: 30, expires: new Date(Date.now() + 30 * 86400_000).toISOString(), hash: 'scenario', tokenPermissions: [`trade:${companyId}`] },
   });
-  await db.insert(bucketAllocations).values({ bucketId: SCENARIO_BUCKET, companyId, pct: 100, cashLeft: usdc(100), tokenHeld: holds ? 10n ** 18n : 0n });
+  // tokenHeld is in micro-shares, as everywhere in the app: 1_000_000n = 1 share.
+  await db.insert(bucketAllocations).values({ bucketId: SCENARIO_BUCKET, companyId, pct: 100, cashLeft: usdc(100), tokenHeld: holds ? 1_000_000n : 0n });
 }
 
 /** Remove every row a scenario wrote: articles, their analysis, clusters made only of them, scores, the bucket. */

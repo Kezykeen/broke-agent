@@ -1,17 +1,13 @@
 // Execution queues: trades.execute + ops.topup_float, plus live walletState for decide().
 import { eq } from 'drizzle-orm'
-import type { Bucket, OrderIntent, Trade, WalletSnapshot } from '@broke-agent/contracts'
-import {
-  orderIntentFromRow,
-  persistOrderIntentState,
-  readBookRecord,
-  writeBookRecord,
-} from '@broke-agent/db'
+import type { Bucket, WalletSnapshot } from '@broke-agent/contracts'
+import { readBookRecord } from '@broke-agent/db'
 import { buckets, orderIntents, type SystemDb } from '@broke-agent/db/pg'
-import { executeIntent, getWalletSnapshot } from '@broke-agent/executor'
+import { getWalletSnapshot } from '@broke-agent/executor'
 import {
-  createDbOnchainSettlement,
   readChainUsdcBalance,
+  runTrade,
+  spendPermissionFor,
 } from '@broke-agent/executor/onchain'
 import type { PgBoss } from 'pg-boss'
 import { spentAgainstCap, type DecisionsDeps } from './decisionsRun.ts'
@@ -50,7 +46,7 @@ export const liveWalletState: DecisionsDeps['walletState'] = async (
     if (book?.bucket && typeof book.bucket === 'object') {
       bookBucket = book.bucket as Bucket
     }
-    spendPermission = book?.spendPermission ?? null
+    spendPermission = book ? spendPermissionFor(book, bucket.id) : null
   } catch {
     /* book optional */
   }
@@ -103,25 +99,6 @@ export const liveWalletState: DecisionsDeps['walletState'] = async (
   return snap
 }
 
-async function mirrorTradeToBook(
-  userId: string,
-  intent: OrderIntent,
-  trade: Trade,
-): Promise<void> {
-  const book = await readBookRecord(userId)
-  if (!book) return
-  const priorIntents = Array.isArray(book.intents) ? book.intents : []
-  const priorTrades = Array.isArray(book.trades) ? book.trades : []
-  await writeBookRecord(userId, {
-    ...book,
-    intents: [
-      ...priorIntents.filter((i) => (i as { key?: string }).key !== intent.key),
-      intent,
-    ],
-    trades: [...priorTrades, trade],
-  })
-}
-
 export async function registerExecutionWorkers(
   boss: PgBoss,
   db: SystemDb,
@@ -132,8 +109,9 @@ export async function registerExecutionWorkers(
       for (const j of jobs) await fn(j.data)
     }
 
-  const settle = createDbOnchainSettlement({ db })
-
+  // Same path as the app's Approve button (executor/src/runTrade.ts): claims the
+  // intent, settles on Base, saves the fill to order_intents and the wallet book,
+  // and logs every step to trade_events. Suggestions are never executed here.
   await boss.work<{ intentKey: string }>(
     'trades.execute',
     one(async (data) => {
@@ -141,7 +119,7 @@ export async function registerExecutionWorkers(
       if (!intentKey) return
 
       const [row] = await db
-        .select()
+        .select({ bucketId: orderIntents.bucketId })
         .from(orderIntents)
         .where(eq(orderIntents.key, intentKey))
         .limit(1)
@@ -149,54 +127,21 @@ export async function registerExecutionWorkers(
         console.warn('[trades.execute] intent missing', intentKey)
         return
       }
-
-      let intent = orderIntentFromRow(row)
-      if (intent.route !== 'execute') {
-        intent = {
-          ...intent,
-          state: 'rejected',
-          reason: 'suggest route — waiting for approval',
-        }
-        await persistOrderIntentState(intent)
+      const [b] = await db
+        .select({ userId: buckets.userId })
+        .from(buckets)
+        .where(eq(buckets.id, row.bucketId))
+        .limit(1)
+      if (!b) {
+        console.warn('[trades.execute] plan missing', row.bucketId)
         return
       }
 
-      const [b] = await db
-        .select()
-        .from(buckets)
-        .where(eq(buckets.id, intent.bucketId))
-        .limit(1)
-      const userId = b?.userId
-      let spendPermission: unknown = null
-      if (userId) {
-        try {
-          const book = await readBookRecord(userId)
-          spendPermission = book?.spendPermission ?? null
-        } catch {
-          /* optional */
-        }
-      }
-
-      const result = await executeIntent(intent, {
-        requireOnchain: true,
-        settle: (i) =>
-          settle(i, {
-            userId: userId ?? '',
-            spendPermission,
-          }),
-      })
-      await persistOrderIntentState(result.intent)
-
-      if (result.trade && userId) {
-        try {
-          await mirrorTradeToBook(userId, result.intent, result.trade)
-        } catch (err) {
-          console.error('[trades.execute] book mirror failed', err)
-        }
-      }
-
+      const r = await runTrade(db, { userId: b.userId, intentKey, approve: false, source: 'worker' })
       console.log(
-        `[trades.execute] ${intentKey} → ${result.intent.state} (${result.settlement})`,
+        r.ok
+          ? `[trades.execute] ${intentKey} -> ${r.intent.state} (${r.settlement})${r.failure ? ` ${r.failure.code}` : ''}`
+          : `[trades.execute] ${intentKey} skipped: ${r.body.code} ${r.body.error}`,
       )
     }),
   )

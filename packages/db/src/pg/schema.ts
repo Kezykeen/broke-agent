@@ -10,7 +10,7 @@
 //     say "only rows dated before asOf" (no look-ahead).
 import {
   boolean, date, doublePrecision, index, integer, jsonb, numeric,
-  pgTable, primaryKey, serial, text, timestamp, vector,
+  bigserial, pgTable, primaryKey, serial, text, timestamp, vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMS, type ClaimType, type ResearchMetrics } from '@broke-agent/contracts';
 
@@ -437,3 +437,21 @@ export const adminCommands = pgTable('admin_commands', {
   output: jsonb('output'),
   error: text('error'),
 }, (t) => [index('admin_commands_status_idx').on(t.status, t.requestedAt)]);
+
+/**
+ * One row per step of a trade (start, each landed transaction, the outcome) and
+ * every trade error, so admins can read what happened without server logs.
+ */
+export const tradeEvents = pgTable('trade_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  at: ts('at').notNull().defaultNow(),
+  level: text('level').$type<'info' | 'warn' | 'error'>().notNull(),
+  intentKey: text('intent_key'),
+  userId: text('user_id'),
+  companyId: text('company_id'),
+  step: text('step').notNull(),
+  status: text('status').notNull(),
+  code: text('code'),
+  txHash: text('tx_hash'),
+  message: text('message'),
+}, (t) => [index('trade_events_at_idx').on(t.at), index('trade_events_intent_idx').on(t.intentKey)]);

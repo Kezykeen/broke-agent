@@ -33,6 +33,7 @@ export function sha256Hex(text: string): string {
 }
 
 /** The idempotency key from the PRD: one buy or sell per bucket, stock and day. */
-export function intentKey(parts: { bucketId: string; companyId: string; runDate: string; engineVersion: string }): string {
+/** One intent per plan, stock and decision time (asOf): re-running the same run is a no-op, a later run is a new intent. */
+export function intentKey(parts: { bucketId: string; companyId: string; asOf: string; engineVersion: string }): string {
   return sha256Hex(canonicalize(parts));
 }

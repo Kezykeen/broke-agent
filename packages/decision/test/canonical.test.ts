@@ -12,8 +12,8 @@ describe('canonicalize (RFC 8785)', () => {
     expect(canonicalize([1e21, 0.1, -0, 11000000n])).toBe('[1e+21,0.1,0,"11000000"]');
   });
   it('gives the same key whatever order the fields were built in', () => {
-    const a = intentKey({ bucketId: 'b', companyId: 'nvda', runDate: '2026-12-08', engineVersion: 'v' });
-    const b = intentKey({ engineVersion: 'v', runDate: '2026-12-08', companyId: 'nvda', bucketId: 'b' });
+    const a = intentKey({ bucketId: 'b', companyId: 'nvda', asOf: '2026-12-08T12:00:00Z', engineVersion: 'v' });
+    const b = intentKey({ engineVersion: 'v', asOf: '2026-12-08T12:00:00Z', companyId: 'nvda', bucketId: 'b' });
     expect(a).toBe(b);
     expect(a).toMatch(/^[0-9a-f]{64}$/);
   });
