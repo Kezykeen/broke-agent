@@ -69,6 +69,7 @@ export async function fetchScores(
 ): Promise<ScoresResponse> {
   const qs = new URLSearchParams({ userId })
   const res = await fetch(`/api/scores?${qs}`, {
+    credentials: 'include',
     headers: { Accept: 'application/json', ...authHeaders },
   })
   return readJson<ScoresResponse>(res)
@@ -82,6 +83,7 @@ export async function fetchDecisions(
 ): Promise<DecisionRow[]> {
   const qs = new URLSearchParams({ userId, limit: String(limit) })
   const res = await fetch(`/api/scores/decisions?${qs}`, {
+    credentials: 'include',
     headers: { Accept: 'application/json', ...authHeaders },
   })
   const body = await readJson<{ ok: true; decisions: DecisionRow[] }>(res)

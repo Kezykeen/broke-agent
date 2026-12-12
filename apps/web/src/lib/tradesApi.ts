@@ -20,6 +20,7 @@ export async function retryTrade(
 ): Promise<{ ok: true; queued: true; message: string }> {
   const res = await fetch('/api/trades/retry', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -39,6 +40,7 @@ export async function executeTradeOnchain(
 ): Promise<ExecuteTradeResponse> {
   const res = await fetch('/api/trades/execute', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',

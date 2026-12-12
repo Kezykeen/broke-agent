@@ -40,6 +40,7 @@ import { useUsdcBalance } from '../hooks/useUsdcBalance'
 import {
   durableFromBook,
   fetchBookState,
+  isWalletAuthFailure,
   openWalletSession,
   putBookState,
   type BookDurableRecord,
@@ -254,6 +255,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const [bookReady, setBookReady] = useState(() => !wagmiAddress)
   const [walletAuthSigning, setWalletAuthSigning] = useState(false)
   const [walletAuthBlocked, setWalletAuthBlocked] = useState(false)
+  const walletAuthPromptedRef = useRef<string | null>(null)
   const marketSymbols = unionPlanSymbols(state.buckets, state.watchedSymbols)
   const marketQuery = useMarketFeed(marketSymbols, bookReady)
   const [busyKey, setBusyKey] = useState<string | null>(null)
@@ -270,54 +272,82 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const bookUpdatedAtRef = useRef<string | null>(null)
 
   const authHeaders = useCallback(
-    async (opts?: { interactive?: boolean }) => {
-      if (!wagmiAddress || !connector) {
+    async (_opts?: { interactive?: boolean }) => {
+      if (!wagmiAddress) {
         throw new Error('Connect a wallet to continue')
       }
-      const interactive = opts?.interactive !== false
-      if (!interactive) {
-        return peekWalletAuthHeaders(wagmiAddress) ?? {}
-      }
-      const provider = (await connector.getProvider()) as {
-        request: (args: {
-          method: string
-          params?: unknown[]
-        }) => Promise<unknown>
-      }
-      return getWalletAuthHeaders(wagmiAddress, provider, { interactive: true })
+      // The session cookie authorizes the request. A still-valid signature is
+      // only a fallback while that cookie is being created.
+      return peekWalletAuthHeaders(wagmiAddress) ?? {}
     },
-    [connector, wagmiAddress],
+    [wagmiAddress],
   )
+
+  const signWalletSession = useCallback(async () => {
+    if (!wagmiAddress || !connector) {
+      throw new Error('Connect a wallet to continue')
+    }
+    const provider = (await connector.getProvider()) as {
+      request: (args: {
+        method: string
+        params?: unknown[]
+      }) => Promise<unknown>
+    }
+    const cached = peekWalletAuthHeaders(wagmiAddress)
+    if (cached) {
+      try {
+        await openWalletSession(cached)
+        return cached
+      } catch (err) {
+        if (!isWalletAuthFailure(err)) throw err
+        clearWalletAuth()
+      }
+    }
+    const headers = await getWalletAuthHeaders(wagmiAddress, provider, {
+      interactive: true,
+    })
+    await openWalletSession(headers)
+    return headers
+  }, [connector, wagmiAddress])
 
   const confirmWalletAuth = useCallback(async () => {
     setWalletAuthSigning(true)
     try {
-      const headers = await authHeaders({ interactive: true })
-      await openWalletSession(headers)
+      await signWalletSession()
       clearWalletLoginIntent()
       setWalletAuthBlocked(false)
+      walletAuthPromptedRef.current = null
       await queryClient.invalidateQueries({ queryKey: queryKeys.book.state(userId) })
+      const latest = queryClient.getQueryState(queryKeys.book.state(userId))
+      if (latest?.error instanceof WalletAuthRequiredError) {
+        setWalletAuthBlocked(true)
+      }
     } finally {
       setWalletAuthSigning(false)
     }
-  }, [authHeaders, queryClient, userId])
+  }, [queryClient, signWalletSession, userId])
 
   const bookStateQuery = useQuery({
     queryKey: queryKeys.book.state(userId),
     queryFn: async () => {
       const cached =
         wagmiAddress != null ? peekWalletAuthHeaders(wagmiAddress) : null
+      const load = () => fetchBookState(userId, cached ?? {})
       try {
-        const record = await fetchBookState(userId, cached ?? {})
+        const record = await load()
         if (cached) void openWalletSession(cached).catch(() => undefined)
         return record
       } catch (err) {
-        const status = err instanceof Error && 'status' in err ? Number((err as { status?: number }).status) : 0
-        const message = err instanceof Error ? err.message : String(err)
-        if (status === 401 || status === 403 || /auth|signature|401/i.test(message)) {
-          throw new WalletAuthRequiredError()
+        if (!isWalletAuthFailure(err)) throw err
+        if (cached) {
+          try {
+            await openWalletSession(cached)
+            return await fetchBookState(userId, cached)
+          } catch (sessionErr) {
+            if (!isWalletAuthFailure(sessionErr)) throw sessionErr
+          }
         }
-        throw err
+        throw new WalletAuthRequiredError()
       }
     },
     staleTime: 0,
@@ -333,29 +363,31 @@ export function BookProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  // Coinbase closes a signature request that was not started by a click.
-  // Wait for the next pointer or key press, then ask once while that gesture is active.
+  // Ask the wallet once when this address has no valid session.
+  // A closed or blocked popup leaves Sign in available; it does not loop.
   useEffect(() => {
     if (!wagmiAddress) {
       setWalletAuthBlocked(false)
+      walletAuthPromptedRef.current = null
+      return
+    }
+    if (bookStateQuery.isSuccess) {
+      setWalletAuthBlocked(false)
+      walletAuthPromptedRef.current = null
       return
     }
     if (!(bookStateQuery.error instanceof WalletAuthRequiredError)) return
     if (walletAuthSigning || walletAuthBlocked) return
-    const onGesture = () => {
-      void confirmWalletAuth().catch(() => {
-        setWalletAuthBlocked(true)
-      })
-    }
-    window.addEventListener('pointerdown', onGesture, { once: true })
-    window.addEventListener('keydown', onGesture, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', onGesture)
-      window.removeEventListener('keydown', onGesture)
-    }
+    if (walletAuthPromptedRef.current === userId) return
+    walletAuthPromptedRef.current = userId
+    void confirmWalletAuth().catch(() => {
+      setWalletAuthBlocked(true)
+    })
   }, [
     wagmiAddress,
+    userId,
     bookStateQuery.error,
+    bookStateQuery.isSuccess,
     walletAuthSigning,
     walletAuthBlocked,
     confirmWalletAuth,
@@ -390,26 +422,24 @@ export function BookProvider({ children }: { children: ReactNode }) {
         userId: id,
         watchedSymbols: unionPlanSymbols(book.buckets, book.watchedSymbols),
       }
-      const attempt = async () => {
-        const headers = await authHeaders({ interactive })
-        return putBookState(payload, headers, bookUpdatedAtRef.current)
+      const attempt = async (headers?: Record<string, string>) => {
+        const next = headers ?? (await authHeaders({ interactive }))
+        return putBookState(payload, next, bookUpdatedAtRef.current)
       }
       let record: Awaited<ReturnType<typeof putBookState>>
       try {
         record = await attempt()
       } catch (err) {
         if (err instanceof WalletAuthRequiredError) throw err
-        // Base Account ERC-1271 / stale sessionStorage signature — resign once.
-        const msg = err instanceof Error ? err.message : String(err)
-        if (!interactive || !/signature|401|auth/i.test(msg)) throw err
-        clearWalletAuth()
-        record = await attempt()
+        if (!interactive || !isWalletAuthFailure(err)) throw err
+        const headers = await signWalletSession()
+        record = await attempt(headers)
       }
       bookUpdatedAtRef.current = record.updatedAt ?? null
       queryClient.setQueryData(queryKeys.book.state(id), record)
       return record
     },
-    [authHeaders, queryClient, wagmiAddress],
+    [authHeaders, queryClient, signWalletSession, wagmiAddress],
   )
 
   // Switch wallet scope only when the address actually changes (not StrictMode remounts).
@@ -429,6 +459,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       activeUserRef.current !== userId
     ) {
       clearWalletAuth()
+      setWalletAuthBlocked(false)
+      walletAuthPromptedRef.current = null
     }
     activeUserRef.current = userId
     hydratedUserRef.current = null
@@ -1264,11 +1296,18 @@ export function BookProvider({ children }: { children: ReactNode }) {
         console.warn('[book] save before trade failed; executing anyway', err)
       })
 
-      const headers = await authHeaders()
-      const result = await executeTradeOnchain(
-        { userId: approvedBook.userId, intentKey: key },
-        headers,
-      )
+      const execute = (headers: Record<string, string>) =>
+        executeTradeOnchain(
+          { userId: approvedBook.userId, intentKey: key },
+          headers,
+        )
+      let result: Awaited<ReturnType<typeof executeTradeOnchain>>
+      try {
+        result = await execute(await authHeaders())
+      } catch (err) {
+        if (!isWalletAuthFailure(err)) throw err
+        result = await execute(await signWalletSession())
+      }
 
       const next = hydrateFromRecord(approvedBook.userId, result.record)
       if (approvedBook.quotes.length) {
@@ -1332,6 +1371,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
   }, [
     queryClient,
     authHeaders,
+    signWalletSession,
     flushBook,
     spendActions.walletConfig.data?.spenderConfigured,
     spendStatusQuery.data?.status,
@@ -1360,7 +1400,15 @@ export function BookProvider({ children }: { children: ReactNode }) {
     setBusyKey(key)
     try {
       const userId = stateRef.current.userId
-      const res = await retryTrade({ userId, intentKey: key }, await authHeaders())
+      const retry = (headers: Record<string, string>) =>
+        retryTrade({ userId, intentKey: key }, headers)
+      let res: Awaited<ReturnType<typeof retryTrade>>
+      try {
+        res = await retry(await authHeaders())
+      } catch (err) {
+        if (!isWalletAuthFailure(err)) throw err
+        res = await retry(await signWalletSession())
+      }
       toast.info(res.message, 'Deciding again')
       // The worker picks the job up within seconds; reload the book a little later
       // so a new suggestion shows without a manual refresh.
@@ -1375,7 +1423,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusyKey(null)
     }
-  }, [authHeaders, queryClient, toast])
+  }, [authHeaders, queryClient, signWalletSession, toast])
 
   const dismissPending = useCallback(
     (key: string) => {
@@ -1418,16 +1466,23 @@ export function BookProvider({ children }: { children: ReactNode }) {
         // News/listening is never user-billed — research market data only.
         const remaining = await budgetRef.current.remaining('data')
 
-        const headers = await authHeaders()
-        const paid = await paidFetchMutation.mutateAsync({
-          kind,
-          symbol,
-          payer: address ?? stateRef.current.userId,
-          purpose: 'research',
-          maxPriceMicro: usdcToMicro(0.2),
-          budgetRemainingMicro: remaining,
-          authHeaders: headers,
-        })
+        const pay = (headers: Record<string, string>) =>
+          paidFetchMutation.mutateAsync({
+            kind,
+            symbol,
+            payer: address ?? stateRef.current.userId,
+            purpose: 'research',
+            maxPriceMicro: usdcToMicro(0.2),
+            budgetRemainingMicro: remaining,
+            authHeaders: headers,
+          })
+        let paid: Awaited<ReturnType<typeof pay>>
+        try {
+          paid = await pay(await authHeaders())
+        } catch (err) {
+          if (!isWalletAuthFailure(err)) throw err
+          paid = await pay(await signWalletSession())
+        }
 
         budgetRef.current.charge(paid.receipt.amount)
         setX402SettlementLast(paid.settlement)
@@ -1457,7 +1512,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setBusyKey(null)
       }
     },
-    [address, authHeaders, flushBook, paidFetchMutation, toast],
+    [address, authHeaders, flushBook, paidFetchMutation, signWalletSession, toast],
   )
 
   const pendingApprovals = state.intents.filter(
@@ -1510,10 +1565,6 @@ export function BookProvider({ children }: { children: ReactNode }) {
         bookStateQuery.error instanceof WalletAuthRequiredError,
       confirmWalletAuth,
       walletAuthSigning,
-      walletAuthPending:
-        Boolean(wagmiAddress) &&
-        !walletAuthBlocked &&
-        bookStateQuery.error instanceof WalletAuthRequiredError,
       authHeaders,
     }),
     [

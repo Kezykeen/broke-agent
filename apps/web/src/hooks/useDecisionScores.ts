@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchScores } from '../lib/insightsApi'
 import { queryKeys } from '../lib/queryKeys'
-import {
-  peekWalletAuthHeaders,
-  WalletAuthRequiredError,
-} from '../lib/walletAuth'
+import { WalletAuthRequiredError } from '../lib/walletAuth'
 
 export function useDecisionScores(
   userId: string | undefined,
@@ -22,8 +19,7 @@ export function useDecisionScores(
     },
     enabled: Boolean(userId && authHeaders && enabled),
     staleTime: 30_000,
-    refetchInterval: () =>
-      userId && peekWalletAuthHeaders(userId) ? 2 * 60_000 : false,
+    refetchInterval: () => (userId && userId !== 'anon' ? 2 * 60_000 : false),
     retry: (count, err) => {
       if (err instanceof WalletAuthRequiredError) return false
       return count < 1

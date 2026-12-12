@@ -63,6 +63,15 @@ export async function openWalletSession(authHeaders: AuthHeaders): Promise<void>
   }
 }
 
+export function isWalletAuthFailure(err: unknown): boolean {
+  if (err && typeof err === 'object' && 'status' in err) {
+    const status = Number((err as { status?: number }).status)
+    if (status === 401 || status === 403) return true
+  }
+  const message = err instanceof Error ? err.message : String(err ?? '')
+  return /auth|signature|401|403/i.test(message)
+}
+
 export async function closeWalletSession(): Promise<void> {
   await fetch('/api/wallet/session', {
     method: 'DELETE',

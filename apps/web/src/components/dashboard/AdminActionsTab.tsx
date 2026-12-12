@@ -16,8 +16,6 @@ import {
   type AdminCommandSpec,
 } from '../../lib/adminApi'
 import { queryKeys } from '../../lib/queryKeys'
-import { peekWalletAuthHeaders } from '../../lib/walletAuth'
-
 const STATUS_TONE = { queued: 'neutral', running: 'warning', done: 'success', failed: 'danger' } as const
 
 function duration(r: AdminCommandRow): string {
@@ -130,10 +128,10 @@ export function AdminActionsTab({
     queryKey: key,
     queryFn: async () =>
       fetchAdminCommands(await authHeaders({ interactive: false })),
-    // Poll quickly while something is queued or running. Stop when the
-    // signed session expires so Coinbase is not prompted in the background.
+    // Poll quickly while something is queued or running. The session cookie
+    // authorizes these reads, so the wallet is not asked again.
     refetchInterval: (query) => {
-      if (!peekWalletAuthHeaders(userId)) return false
+      if (!userId || userId === 'anon') return false
       return query.state.data?.history.some(
         (h) => h.status === 'queued' || h.status === 'running',
       )

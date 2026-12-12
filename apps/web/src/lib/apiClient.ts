@@ -32,6 +32,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const res = await fetch(path, {
     ...init,
+    credentials: init?.credentials ?? 'include',
     headers: {
       Accept: 'application/json',
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),

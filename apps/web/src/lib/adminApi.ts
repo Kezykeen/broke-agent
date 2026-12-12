@@ -8,6 +8,7 @@ export async function fetchAdminOverview(
   authHeaders: Record<string, string>,
 ): Promise<AdminOverview> {
   const res = await fetch('/api/admin/overview', {
+    credentials: 'include',
     headers: { Accept: 'application/json', ...authHeaders },
   })
   const raw = await res.text()
@@ -60,6 +61,7 @@ export interface AdminCommandsResponse {
 async function adminFetch<T>(path: string, authHeaders: Record<string, string>, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
+    credentials: 'include',
     headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders },
   })
   const raw = await res.text()

@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchAdminOverview } from '../lib/adminApi'
 import { queryKeys } from '../lib/queryKeys'
-import {
-  peekWalletAuthHeaders,
-  WalletAuthRequiredError,
-} from '../lib/walletAuth'
+import { WalletAuthRequiredError } from '../lib/walletAuth'
 
 /** Admin snapshot, refreshed every 30s while the admin page is open. */
 export function useAdminOverview(
@@ -21,8 +18,7 @@ export function useAdminOverview(
       return fetchAdminOverview(await authHeaders({ interactive: false }))
     },
     enabled: Boolean(userId && authHeaders && enabled),
-    refetchInterval: () =>
-      userId && peekWalletAuthHeaders(userId) ? 30_000 : false,
+    refetchInterval: () => (userId && userId !== 'anon' ? 30_000 : false),
     staleTime: 10_000,
     retry: (count, err) => {
       if (err instanceof WalletAuthRequiredError) return false

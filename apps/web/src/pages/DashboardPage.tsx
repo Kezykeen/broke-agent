@@ -16,7 +16,7 @@ import {
 } from '../components/dashboard'
 import { SpendStatusBadge } from '../components/dashboard/SpendStatusBadge'
 import { StartupTour } from '../components/dashboard/StartupTour'
-import { WalletAuthGate, WalletAuthResume } from '../components/dashboard/WalletAuthGate'
+import { WalletAuthResume } from '../components/dashboard/WalletAuthGate'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -56,9 +56,6 @@ export function DashboardPage() {
     marketStatus,
     refreshMarket,
     bookHydrating,
-    walletAuthNeeded,
-    walletAuthPending,
-    walletAuthSigning,
     userId,
     capSpendOffsetByBucket,
     onboarding,
@@ -290,23 +287,6 @@ export function DashboardPage() {
                 : 'overflow-y-auto overscroll-contain',
             )}
           >
-            {walletAuthNeeded ? (
-              <WalletAuthGate />
-            ) : walletAuthPending ? (
-              <div className="flex min-h-[min(52vh,420px)] items-center justify-center px-4">
-                <div className="max-w-sm text-center">
-                  <p className="text-lg font-semibold tracking-tight text-fg">
-                    {walletAuthSigning ? 'Check your wallet' : 'Click to continue'}
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-fg-soft">
-                    {walletAuthSigning
-                      ? 'Approve the signature in your wallet. It stays open until you approve or cancel it.'
-                      : 'Your wallet is connected. Click once to sign in. The request stays open until you approve or cancel it.'}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <>
             <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                 {title}
@@ -342,8 +322,6 @@ export function DashboardPage() {
               {active === 'execution' && <TradesPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
-              </>
-            )}
           </main>
         </div>
       </div>

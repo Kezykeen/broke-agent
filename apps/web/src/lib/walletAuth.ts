@@ -14,7 +14,7 @@ export type WalletAuthHeaderMap = Record<string, string>
 
 export type WalletAuthOptions = {
   /**
-   * When false, never call personal_sign — return a cached session or throw
+   * When false, never call personal_sign — return a cached signature or throw
    * `WalletAuthRequiredError`. Background polls must use this so Base Account
    * does not open a Coinbase popup without a user gesture.
    */
@@ -31,8 +31,12 @@ export class WalletAuthRequiredError extends Error {
 
 const STORAGE_KEY = 'broke-agent.wallet-auth.v1'
 const LOGIN_INTENT_KEY = 'broke-agent.wallet-login-intent'
-/** Keep the signature for this browser session until the server rejects it. */
-const CLIENT_REUSE_SEC = 7 * 24 * 60 * 60
+/**
+ * The server accepts a signature for 15 minutes. Stop sending it a minute
+ * early so a cached signature cannot be reused after the server rejects it.
+ * Ongoing access uses the HttpOnly session cookie instead.
+ */
+const CLIENT_REUSE_SEC = 14 * 60
 
 /** Remember that this connect click should finish with a sign-in. */
 export function markWalletLoginIntent(): void {
@@ -97,7 +101,8 @@ function writeStorage(session: AuthSession | null) {
 function isFresh(session: AuthSession, address: string, nowSec: number) {
   return (
     session.address === address &&
-    nowSec - session.timestamp < CLIENT_REUSE_SEC
+    nowSec - session.timestamp < CLIENT_REUSE_SEC &&
+    session.timestamp - nowSec < 60
   )
 }
 
@@ -109,6 +114,7 @@ function cachedFor(address: string): AuthSession | null {
     memory = stored
     return stored
   }
+  if (memory && memory.address === address) memory = null
   return null
 }
 
@@ -127,7 +133,7 @@ export function clearWalletAuth(): void {
   clearWalletLoginIntent()
 }
 
-/** Fresh cached auth headers, or null — never opens a wallet popup. */
+/** Signature headers the server will still accept, or null. Never opens a wallet popup. */
 export function peekWalletAuthHeaders(address: string): WalletAuthHeaderMap | null {
   const hit = cachedFor(address.toLowerCase())
   return hit ? headersFrom(hit) : null
@@ -135,7 +141,7 @@ export function peekWalletAuthHeaders(address: string): WalletAuthHeaderMap | nu
 
 /**
  * personal_sign a short-lived Broke-Agent API auth message.
- * Reuses memory + sessionStorage until ~2 minutes before expiry.
+ * Reuses a signature only while the server still accepts it.
  * Pass `{ interactive: false }` from background polls.
  */
 export async function getWalletAuthHeaders(
