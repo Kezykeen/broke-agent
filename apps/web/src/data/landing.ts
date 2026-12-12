@@ -38,19 +38,14 @@ export const features: Feature[] = [
     iconKey: "zap",
   },
   {
-    title: "Clear rules, clear decisions",
-    body: "Your risk settings and plan decide what happens. You can look back at every choice later — nothing is hidden.",
+    title: "Clear rules, clear spend limits",
+    body: "Your risk settings and plan decide what happens, inside a USDC cap and period you set. Pause anytime, and look back at every choice later — nothing is hidden.",
     iconKey: "shield",
   },
   {
     title: "Money only moves when allowed",
     body: "Trades need your spend limits and approvals. The agent can recommend freely; it cannot spend freely.",
     iconKey: "wallet",
-  },
-  {
-    title: "Clear spend limits",
-    body: "Set a USDC cap and period for the agent. Pause anytime. Every trade stays inside the rules you approve.",
-    iconKey: "zap",
   },
   {
     title: "Risk and automation you set once",
