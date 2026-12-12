@@ -26,7 +26,14 @@ export function usdcAddress(): `0x${string}` {
   return appNetwork() === 'base' ? USDC_BASE : USDC_BASE_SEPOLIA
 }
 
+/**
+ * The spender new spend limits name. With the SpendSwapper contract deployed
+ * (SPEND_SWAPPER_ADDRESS) that is the contract, so a buy is one all-or-nothing
+ * transaction; otherwise the server wallet (SPENDER_ADDRESS), as before.
+ */
 export function spenderAddress(): `0x${string}` | null {
+  const swapper = env('SPEND_SWAPPER_ADDRESS') ?? env('VITE_SPEND_SWAPPER_ADDRESS')
+  if (isAddress(swapper)) return swapper
   const raw = env('SPENDER_ADDRESS') ?? env('VITE_SPENDER_ADDRESS')
   return isAddress(raw) ? raw : null
 }

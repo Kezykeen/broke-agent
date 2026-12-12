@@ -11,6 +11,12 @@ import { nonceManager, privateKeyToAccount } from 'viem/accounts'
 import type { SettlementAdapter } from './execute.ts'
 import { assertGas, assertSpendPermission, assertUsdc } from './preflight.ts'
 import {
+  buyThroughSwapper,
+  quoteBuy,
+  spendSwapperAddress,
+  usesSpendSwapper,
+} from './settleSwapper.ts'
+import {
   executionChain,
   executionRpcUrl,
   executionUsdc,
@@ -140,6 +146,33 @@ export function createOnchainSettlement(
       await assertUsdc(user, amountIn, publicClient as never)
     }
     await assertGas(publicClient as never)
+
+    // Spend limits that name the SpendSwapper contract buy in ONE transaction:
+    // pull + swap together, so a failure can never strand the user's USDC.
+    const swapper = spendSwapperAddress()
+    if (intent.action === 'buy' && swapper && usesSpendSwapper(ctx.spendPermission)) {
+      const quote = await quoteBuy(
+        publicClient as never,
+        usdc,
+        token.address,
+        amountIn,
+        swapFeeTier(),
+      )
+      const hash = await buyThroughSwapper({
+        pub: publicClient as never,
+        wallet: walletClient as never,
+        account,
+        swapper,
+        spendPermission: ctx.spendPermission,
+        tokenOut: token.address,
+        amountIn,
+        fee: quote.fee,
+        minOut: quote.minOut,
+        intentKey: intent.key,
+      })
+      ctx.onStep?.('swap', hash)
+      return { txHash: hash, userOpHash: `swapper_${intent.key}` }
+    }
 
     const spendCalls = await prepareSpendCallData(
       ctx.spendPermission as Parameters<typeof prepareSpendCallData>[0],
