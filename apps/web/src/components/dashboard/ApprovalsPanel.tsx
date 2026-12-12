@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -19,6 +20,7 @@ import {
   intentStatusLabel,
 } from '../../functions/intentCopy'
 import type { OrderIntent } from '@broke-agent/contracts'
+import { failureDetails } from '../../functions/intentCopy'
 import { useToast } from '../../providers/ToastProvider'
 
 function intentTone(state: string) {
@@ -303,12 +305,13 @@ export function ApprovalsPanel() {
                       <p className="font-mono text-sm text-fg">
                         {intent.action.toUpperCase()} {company?.ticker}
                       </p>
-                      <p className={failure ? 'mt-0.5 text-[12px] text-fg-soft' : 'mt-0.5 text-[11px] text-fg-disabled'}>
+                      <p className={failure || intent.state === 'failed' ? 'mt-0.5 text-[13px] text-danger' : 'mt-0.5 text-[11px] text-fg-disabled'}>
                         {planName(intent.bucketId)
-                          ? `${planName(intent.bucketId)} · `
+                          ? <span className="text-fg-soft">{planName(intent.bucketId)} · </span>
                           : ''}
                         {intentStatusDetail(intent)}
                       </p>
+                      {intent.state === 'failed' && <FailureDetails intent={intent} />}
                     </div>
                     <div className="flex items-center gap-2">
                       {nextStepButton(intent)}
@@ -328,6 +331,57 @@ export function ApprovalsPanel() {
             </ul>
           </CardContent>
         </Card>
+      )}
+    </div>
+  )
+}
+
+/** "Details" under a failed trade: what happened on Base, step by step, then the raw error. */
+function FailureDetails({ intent }: { intent: OrderIntent }) {
+  const [open, setOpen] = useState(false)
+  const { steps, technical } = failureDetails(intent)
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        className="text-[12px] text-fg-soft underline underline-offset-2 hover:text-fg"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Hide details' : 'View details'}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2 rounded-[8px] border border-border bg-neutral-secondary-soft p-3 text-[12px]">
+          <p className="font-medium text-fg">What happened</p>
+          <ol className="list-decimal space-y-1 pl-4 text-fg-soft">
+            {steps.map((s, n) => (
+              <li key={n}>
+                {s.label}
+                {s.tx && (
+                  <>
+                    {' · '}
+                    <a
+                      className="text-brand underline underline-offset-2"
+                      href={`https://basescan.org/tx/${s.tx}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      view on Basescan
+                    </a>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+          {technical && (
+            <details>
+              <summary className="cursor-pointer text-fg-soft">Technical error</summary>
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-fg-disabled">
+                {technical}
+              </pre>
+            </details>
+          )}
+        </div>
       )}
     </div>
   )

@@ -81,13 +81,10 @@ export function decide(input: DecisionInput): DecisionOutput {
       : `F ${F.toFixed(2)} is inside the dead zone (-${config.deadZone} to +${config.deadZone})` })) return hold();
   const action: 'buy' | 'sell' = F > 0 ? 'buy' : 'sell';
 
-  // 7. One action per bucket and stock per day, and no repeat trades on old news.
+  // 7. No repeat trades on old news. (There is no once-a-day limit: the daily
+  //    spend cap and this check keep repeat buys in line.)
   const last = input.lastAction;
-  const runDate = input.asOf.slice(0, 10);
   if (last) {
-    if (!step({ step: 'once_per_day', passed: last.at.slice(0, 10) !== runDate,
-      detail: last.at.slice(0, 10) !== runDate ? 'No trade yet today for this stock'
-                                               : `Already ${last.action === 'buy' ? 'bought' : 'sold'} this stock today` })) return hold();
     const sameWay = last.action === action;
     const moved = Math.abs(F - last.F) >= config.minFChange;
     const fresh = !sameWay || last.reArmed || moved;
@@ -154,7 +151,7 @@ export function decide(input: DecisionInput): DecisionOutput {
 
   const inputs = canonicalize(input);
   const intent: OrderIntent = {
-    key: intentKey({ bucketId: bucket.id, companyId, runDate, engineVersion: config.engineVersion }),
+    key: intentKey({ bucketId: bucket.id, companyId, asOf: input.asOf, engineVersion: config.engineVersion }),
     bucketId: bucket.id, companyId, action,
     ...(action === 'buy' ? { usdcAmount: amount } : { tokenAmount: amount }),
     route, stockScoreId: score.id,

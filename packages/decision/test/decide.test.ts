@@ -23,7 +23,7 @@ describe('System Map worked example (PRD acceptance criterion 1)', () => {
     expect(out.intent?.action).toBe('buy');
     expect(out.intent?.usdcAmount).toBe(usdc(11));
     expect(out.intent?.route).toBe('execute');
-    expect(out.intent?.key).toBe(intentKey({ bucketId: bigTech.id, companyId: 'nvda', runDate: '2026-12-08', engineVersion: engineConfig().engineVersion }));
+    expect(out.intent?.key).toBe(intentKey({ bucketId: bigTech.id, companyId: 'nvda', asOf: makeInput().asOf, engineVersion: engineConfig().engineVersion }));
   });
 });
 
@@ -54,9 +54,11 @@ describe('holds', () => {
     expect(failedStep(decide(makeInput({ bucket: { ...bigTech, status: 'paused' } })))).toBe('bucket_active');
   });
 
-  it('does not trade twice in a day', () => {
-    const out = decide(makeInput({ lastAction: { action: 'buy', F: 0.4, at: '2026-12-08T11:00:00Z', reArmed: false } }));
-    expect(failedStep(out)).toBe('once_per_day');
+  it('can buy again the same day when the signal is fresh (no once-a-day rule)', () => {
+    const earlier = { action: 'buy' as const, F: 0.3, at: '2026-12-08T11:00:00Z', reArmed: false };
+    const out = decide(makeInput({ lastAction: earlier }));
+    expect(out.trace.some((t) => t.step === 'once_per_day')).toBe(false);
+    expect(failedStep(decide(makeInput({ lastAction: { ...earlier, F: out.score.F } })))).toBe('fresh_signal');
   });
 
   it('does not buy again on old news, unless F moved 0.15 or re-armed', () => {

@@ -550,7 +550,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
       // A failed or dismissed trade can be replaced by a new decision with the same key.
       const dead = new Set(['failed', 'rejected', 'expired'])
       const replaced = new Map(record.intents!
-        .filter((i) => { const mine = known.get(i.key); return mine && dead.has(mine.state) && !dead.has(i.state) })
+        .filter((i) => {
+          const mine = known.get(i.key)
+          if (!mine) return false
+          // A failed or dismissed trade revived by a new decision with the same key, or
+          // an unapproved suggestion the server superseded with a newer one.
+          return (dead.has(mine.state) && !dead.has(i.state)) ||
+            (mine.state === 'created' && mine.route === 'suggest' && dead.has(i.state))
+        })
         .map((i) => [i.key, i]))
       if (!fresh.length && !replaced.size) return prev
       return {
