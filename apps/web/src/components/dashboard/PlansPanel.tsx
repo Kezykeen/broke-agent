@@ -145,7 +145,7 @@ export function PlansPanel() {
           <div className="min-w-0 flex-1">
             <CardTitle>All plans</CardTitle>
             <p className="mt-0.5 text-sm text-fg-soft">
-              Each plan has its own risk, automation, and spend limit.
+              Each plan has its own stocks, mix, risk, automation, and spend limit.
             </p>
           </div>
           <Button

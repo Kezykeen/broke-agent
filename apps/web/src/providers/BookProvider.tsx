@@ -69,12 +69,16 @@ import {
   emptyBookState,
 } from '../functions/emptyBook'
 import {
-  allocationCompanyIdsMatch,
   applyAllocationPcts,
   syncAllocationsToSymbols,
   fundFromSpendLimit,
   refundFromSpendLimit,
 } from '../functions/syncBucketAllocations'
+import {
+  heldSymbolsBlockingRemoval,
+  symbolsFromAllocations,
+  unionPlanSymbols,
+} from '../functions/planSymbols'
 import type { BookState } from './bookTypes'
 import { BookContext, type BookContextValue } from './bookContext'
 
@@ -148,12 +152,11 @@ function hydrateBucket(
   userId: string,
   watchedSymbols: string[],
 ): Bucket {
-  const rawAllocations = raw?.allocations?.length
+  const allocations = raw?.allocations?.length
     ? raw.allocations
-    : base.allocations
-  const allocations = allocationCompanyIdsMatch(rawAllocations, watchedSymbols)
-    ? rawAllocations
-    : syncAllocationsToSymbols(rawAllocations, watchedSymbols)
+    : raw?.allocations
+      ? raw.allocations
+      : syncAllocationsToSymbols([], watchedSymbols)
   return fundFromSpendLimit({
     ...base,
     ...raw,
@@ -161,9 +164,7 @@ function hydrateBucket(
     permission: {
       ...base.permission,
       ...(raw?.permission ?? {}),
-      tokenPermissions: companyIdsForSymbols(watchedSymbols).map(
-        (id) => `trade:${id}`,
-      ),
+      tokenPermissions: allocations.map((row) => `trade:${row.companyId}`),
     },
     allocations,
   })
@@ -206,6 +207,7 @@ function hydrateFromRecord(
   const buckets = sourceBuckets.map((raw) =>
     hydrateBucket(base.bucket, raw, userId, watchedSymbols),
   )
+  const marketSymbols = unionPlanSymbols(buckets, watchedSymbols)
   const normalized = normalizeBookPlans({
     userId,
     buckets,
@@ -226,7 +228,7 @@ function hydrateFromRecord(
     scores: record.scores ?? [],
     receipts: record.receipts ?? [],
     budget: record.budget ?? base.budget,
-    watchedSymbols,
+    watchedSymbols: marketSymbols,
     onboarding: record.onboarding ?? { tourSeenAt: null },
     snapshot: snapshotFor(
       normalized.bucket,
@@ -248,7 +250,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | undefined>(wagmiAddress)
   const [state, setState] = useState<BookState>(() => initialState(userId))
   const [bookReady, setBookReady] = useState(() => !wagmiAddress)
-  const marketQuery = useMarketFeed(state.watchedSymbols, bookReady)
+  const marketSymbols = unionPlanSymbols(state.buckets, state.watchedSymbols)
+  const marketQuery = useMarketFeed(marketSymbols, bookReady)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [x402SettlementLast, setX402SettlementLast] = useState<
     'cdp' | 'offchain-budget' | null
@@ -317,7 +320,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
 
   const spendActions = useSpendPermissionActions(
     state.bucket.id,
-    state.watchedSymbols,
+    symbolsFromAllocations(state.bucket.allocations),
   )
   const spendStatusQuery = useSpendPermissionStatus(
     state.bucket.id,
@@ -342,7 +345,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       const payload = {
         ...durableFromBook(book),
         userId: id,
-        watchedSymbols: normalizeWatchedSymbols(book.watchedSymbols),
+        watchedSymbols: unionPlanSymbols(book.buckets, book.watchedSymbols),
       }
       const attempt = async () => {
         const headers = await authHeaders({ interactive })
@@ -728,6 +731,78 @@ export function BookProvider({ children }: { children: ReactNode }) {
     [flushBook, queryClient, toast, userId, usdcQuery.data?.balance, wagmiAddress],
   )
 
+  const setPlanAssets = useCallback(
+    async (symbols: string[], pcts: number[]) => {
+      if (!wagmiAddress) {
+        throw new Error('Connect a wallet before saving this plan')
+      }
+      if (hydratedUserRef.current !== userId) {
+        throw new Error('Still loading your plan — try again in a moment')
+      }
+      const prev = stateRef.current
+      if (prev.bucket.status === 'closed') {
+        throw new Error('Ended plans keep the stocks they finished with')
+      }
+      const nextSymbols = normalizeWatchedSymbols(symbols)
+      const blocked = heldSymbolsBlockingRemoval(
+        prev.bucket.allocations,
+        nextSymbols,
+      )
+      if (blocked.length) {
+        throw new Error(
+          `${blocked.join(', ')} still ${blocked.length === 1 ? 'has' : 'have'} shares on this plan. Sell first, then remove ${blocked.length === 1 ? 'it' : 'them'}.`,
+        )
+      }
+      if (nextSymbols.length > 0 && pcts.length !== nextSymbols.length) {
+        throw new Error('Set a weight for every stock on this plan')
+      }
+      const allocations =
+        nextSymbols.length === 0
+          ? []
+          : syncAllocationsToSymbols(
+              prev.bucket.allocations,
+              nextSymbols,
+              pcts,
+            )
+      const bucket: Bucket = {
+        ...prev.bucket,
+        allocations,
+        permission: {
+          ...prev.bucket.permission,
+          tokenPermissions: allocations.map((row) => `trade:${row.companyId}`),
+        },
+      }
+      const buckets = prev.buckets.map((plan) =>
+        plan.id === bucket.id ? bucket : plan,
+      )
+      const next: BookState = {
+        ...withActiveBucket(prev, bucket),
+        userId,
+        watchedSymbols: unionPlanSymbols(buckets, prev.watchedSymbols),
+        snapshot: snapshotFor(
+          bucket,
+          prev.trades,
+          prev.capSpendOffset,
+          usdcQuery.data?.balance,
+        ),
+      }
+      stateRef.current = next
+      setState(next)
+      try {
+        await flushBook(next)
+        toast.success('Stocks and weights saved for this plan', 'Plan assets')
+        await queryClient.invalidateQueries({ queryKey: queryKeys.market.all })
+      } catch (err) {
+        toast.error(
+          humanizeError(err, 'Could not save plan assets'),
+          'Save failed',
+        )
+        throw err
+      }
+    },
+    [flushBook, queryClient, toast, userId, usdcQuery.data?.balance, wagmiAddress],
+  )
+
   const setBucketAllocations = useCallback(
     async (pcts: number[]) => {
       if (!wagmiAddress) {
@@ -946,7 +1021,10 @@ export function BookProvider({ children }: { children: ReactNode }) {
           automation: input.automation,
           usdcCap: usdcToMicro(input.usdcCapUsdc),
           periodDays: input.periodDays,
-          companyIds: companyIdsForSymbols(prev.watchedSymbols),
+          companyIds:
+            prev.bucket.allocations.length > 0
+              ? prev.bucket.allocations.map((row) => row.companyId)
+              : companyIdsForSymbols(prev.watchedSymbols),
         })
         bucket.status = 'paused'
         bucket.permission = {
@@ -1357,6 +1435,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       selectBucket,
       setWatchedSymbols,
       setBucketAllocations,
+      setPlanAssets,
       renewSpendPermission,
       pauseSpendPermission,
       createNewBucket,
@@ -1388,6 +1467,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       selectBucket,
       setWatchedSymbols,
       setBucketAllocations,
+      setPlanAssets,
       renewSpendPermission,
       pauseSpendPermission,
       createNewBucket,

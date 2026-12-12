@@ -15,6 +15,8 @@ export type BookContextValue = BookState & {
   selectBucket: (bucketId: string) => Promise<void>
   setWatchedSymbols: (symbols: string[]) => Promise<void>
   setBucketAllocations: (pcts: number[]) => Promise<void>
+  /** Save this plan's stocks and weights together. Other plans stay unchanged. */
+  setPlanAssets: (symbols: string[], pcts: number[]) => Promise<void>
   renewSpendPermission: (input: {
     usdcCapUsdc: number
     periodDays: number

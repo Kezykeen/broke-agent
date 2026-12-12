@@ -9,7 +9,6 @@ import {
   PlanDetailPanel,
   PlansPanel,
   PortfolioPanel,
-  SettingsPanel,
   Sidebar,
   TradesPanel,
   WalletConnectButton,
@@ -30,12 +29,9 @@ import {
   appPath,
   isAdminAgentSection,
   isAppSection,
-  isSettingsTab,
   navMain,
-  settingsChildren,
-  settingsPath,
+  planPath,
   type AppSection,
-  type SettingsTab,
 } from '../data/dashboardNav'
 import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
@@ -89,8 +85,6 @@ export function DashboardPage() {
       : null
 
   const planId = section === 'plans' && sub ? sub : undefined
-  const settingsTab: SettingsTab | null =
-    section === 'settings' && isSettingsTab(sub) ? sub : null
 
   // Kill document scroll while the app shell is mounted (body/html can otherwise
   // still move and show empty black below the fixed layout).
@@ -119,22 +113,17 @@ export function DashboardPage() {
   }, [navigate, sectionParam])
 
   const active: AppSection = section ?? 'overview'
-  const lockPanel = active === 'settings'
+  const lockPanel = false
 
   const title = useMemo(() => {
     if (active === 'plans' && planId) {
       return bucket.id === planId ? bucket.name || 'Plan' : 'Plan'
     }
-    if (active === 'settings') {
-      return (
-        settingsChildren.find((c) => c.id === settingsTab)?.label ?? 'Settings'
-      )
-    }
     const all = [...navMain, adminNavItem]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
-  }, [active, planId, settingsTab, bucket.id, bucket.name])
+  }, [active, planId, bucket.id, bucket.name])
 
-  const planScoped = active === 'plans' || active === 'settings'
+  const planScoped = active === 'plans'
   const spend = planScoped
     ? spendLockReason(bucket, snapshot)
     : overviewSpendLock(
@@ -155,11 +144,11 @@ export function DashboardPage() {
   if (!section) {
     return <Navigate to={appPath('overview')} replace />
   }
-  if (section === 'settings' && !settingsTab) {
-    return <Navigate to={settingsPath('preferences')} replace />
+  if (section === 'settings') {
+    return <Navigate to={planPath(activeBucketId)} replace />
   }
   // Stray /app/wallet/:id style paths — drop the junk segment.
-  if (sub && section !== 'plans' && section !== 'settings') {
+  if (sub && section !== 'plans') {
     return <Navigate to={appPath(section)} replace />
   }
   // The admin page exists only for allowlisted wallets (the API checks again).
@@ -197,7 +186,6 @@ export function DashboardPage() {
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
-            settingsTab={settingsTab}
             riskLabel={riskLabel}
             isAdmin={isAdmin}
           />
@@ -224,7 +212,6 @@ export function DashboardPage() {
               </div>
               <Sidebar
                 active={active}
-                settingsTab={settingsTab}
                 onNavigate={() => setSidebarOpen(false)}
                 riskLabel={riskLabel}
                 isAdmin={isAdmin}
@@ -323,9 +310,6 @@ export function DashboardPage() {
               {active === 'portfolio' && <PortfolioPanel />}
               {active === 'decisions' && <DecisionsPanel />}
               {active === 'execution' && <TradesPanel />}
-              {active === 'settings' && settingsTab && (
-                <SettingsPanel tab={settingsTab} />
-              )}
               {active === 'admin' && isAdmin && <AdminPanel />}
             </div>
           </main>

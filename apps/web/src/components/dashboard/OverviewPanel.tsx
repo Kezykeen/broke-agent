@@ -242,7 +242,7 @@ export function OverviewPanel({
               </ul>
             ) : allocations.length === 0 ? (
               <p className="text-sm text-fg-soft">
-                No allocations yet — pick stocks in Settings.
+                No allocations yet — pick stocks on a plan.
               </p>
             ) : (
               <ul className="space-y-4">

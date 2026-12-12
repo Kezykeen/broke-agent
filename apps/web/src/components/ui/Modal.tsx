@@ -17,6 +17,7 @@ export function Modal({
   children,
   className,
   dismissible = true,
+  size = 'md',
 }: {
   open: boolean
   title: string
@@ -24,6 +25,7 @@ export function Modal({
   onClose: () => void
   children: ReactNode
   className?: string
+  size?: 'md' | 'lg' | 'xl'
   /** When false, Escape / backdrop / X do not close (e.g. while submitting). */
   dismissible?: boolean
 }) {
@@ -75,7 +77,10 @@ export function Modal({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative z-10 flex max-h-[min(92vh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-[12px] border border-border bg-surface shadow-panel outline-none',
+          'relative z-10 flex w-full flex-col overflow-hidden rounded-[12px] border border-border bg-surface shadow-panel outline-none',
+          size === 'xl' && 'max-h-[min(94vh,920px)] max-w-4xl',
+          size === 'lg' && 'max-h-[min(94vh,860px)] max-w-3xl',
+          size === 'md' && 'max-h-[min(92vh,720px)] max-w-lg',
           className,
         )}
       >

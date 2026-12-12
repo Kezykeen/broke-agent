@@ -46,9 +46,9 @@ export function ResearchPanel() {
             <PanelEmptyState
               visual="listen"
               title="Pick names to research"
-              body="Research scores follow your listen list. Add a few companies in Settings to get started."
-              actionLabel="Open Settings"
-              onAction={() => navigate(appPath('settings'))}
+              body="Research scores follow the stocks on your open plans. Add a few companies on a plan to get started."
+              actionLabel="Open Plans"
+              onAction={() => navigate(appPath('plans'))}
             />
           ) : isLoading ? (
             <div className="space-y-3">
@@ -75,7 +75,7 @@ export function ResearchPanel() {
               title="Waiting on tonight’s research"
               body="Momentum and risk scores appear after the overnight research run finishes for your listen list."
               steps={[
-                'Keep your listen list saved in Settings',
+                'Keep each plan’s stocks saved on that plan',
                 'Leave the background worker running',
                 'Refresh this page after the next research cycle',
               ]}

@@ -1,39 +1,26 @@
-import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { ChevronDown, Settings } from 'lucide-react'
 import { Logo } from '../brand/Logo'
 import { Badge } from '../ui/Badge'
 import {
   adminNavItem,
   appPath,
   navMain,
-  settingsChildren,
-  settingsPath,
   type AppSection,
-  type SettingsTab,
 } from '../../data/dashboardNav'
 import { cn } from '../../lib/cn'
 
 export function Sidebar({
   active,
-  settingsTab,
   onNavigate,
   riskLabel,
   isAdmin = false,
 }: {
   active: AppSection
-  settingsTab?: SettingsTab | null
   onNavigate?: () => void
   riskLabel: string
   isAdmin?: boolean
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(active === 'settings')
-
-  useEffect(() => {
-    if (active === 'settings') setSettingsOpen(true)
-  }, [active])
-
-  // Ideas, Research and News live on the Admin page now, so the main menu is flat.
+  // Ideas, Research and News live on the Admin page. Settings live on each plan.
   const mainWithoutSettings = navMain.filter((item) => item.id !== 'settings')
   const top = mainWithoutSettings.slice(0, 1)
   const rest = mainWithoutSettings.slice(1)
@@ -97,57 +84,6 @@ export function Sidebar({
             </NavLink>
           )
         })}
-
-        <div>
-          <button
-            type="button"
-            aria-expanded={settingsOpen}
-            onClick={() => setSettingsOpen(!settingsOpen)}
-            className={cn(
-              'flex w-full cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors duration-75',
-              active === 'settings'
-                ? 'bg-brand-soft text-brand'
-                : 'text-fg-soft hover:bg-neutral-secondary-medium hover:text-fg',
-            )}
-          >
-            <Settings className="size-[18px]" aria-hidden />
-            <span className="ml-3 flex-1 text-left">Settings</span>
-            <ChevronDown
-              className={cn(
-                'size-4 transition-transform duration-200',
-                settingsOpen && 'rotate-180',
-              )}
-              aria-hidden
-            />
-          </button>
-          <div
-            className={cn(
-              'grid transition-[grid-template-rows] duration-200 ease-out',
-              settingsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-            )}
-          >
-            <div className="overflow-hidden">
-              <ul className="mt-0.5 space-y-0.5 pb-1 pl-10">
-                {settingsChildren.map((child) => (
-                  <li key={child.id}>
-                    <NavLink
-                      to={settingsPath(child.id)}
-                      onClick={onNavigate}
-                      className={cn(
-                        'block w-full cursor-pointer rounded-[6px] px-2 py-1.5 text-left text-sm transition-colors',
-                        active === 'settings' && settingsTab === child.id
-                          ? 'bg-neutral-tertiary font-medium text-fg'
-                          : 'text-fg-soft hover:bg-neutral-secondary-soft hover:text-fg',
-                      )}
-                    >
-                      {child.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
 
         {isAdmin && (
           <NavLink

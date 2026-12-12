@@ -7,9 +7,15 @@ import {
   http,
   type Hex,
 } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
+import { nonceManager, privateKeyToAccount } from 'viem/accounts'
 import type { SettlementAdapter } from './execute.ts'
 import { assertGas, assertSpendPermission, assertUsdc } from './preflight.ts'
+import {
+  buyThroughSwapper,
+  quoteBuy,
+  spendSwapperAddress,
+  usesSpendSwapper,
+} from './settleSwapper.ts'
 import {
   executionChain,
   executionRpcUrl,
@@ -109,7 +115,9 @@ export function createOnchainSettlement(
       )
     }
 
-    const account = privateKeyToAccount(pk)
+    // Count nonces locally: the load-balanced RPC can hand back a stale nonce
+    // between our own back-to-back transactions.
+    const account = privateKeyToAccount(pk, { nonceManager })
     const chain = executionChain()
     const rpc = executionRpcUrl()
     const usdc = executionUsdc()
@@ -139,6 +147,33 @@ export function createOnchainSettlement(
     }
     await assertGas(publicClient as never)
 
+    // Spend limits that name the SpendSwapper contract buy in ONE transaction:
+    // pull + swap together, so a failure can never strand the user's USDC.
+    const swapper = spendSwapperAddress()
+    if (intent.action === 'buy' && swapper && usesSpendSwapper(ctx.spendPermission)) {
+      const quote = await quoteBuy(
+        publicClient as never,
+        usdc,
+        token.address,
+        amountIn,
+        swapFeeTier(),
+      )
+      const hash = await buyThroughSwapper({
+        pub: publicClient as never,
+        wallet: walletClient as never,
+        account,
+        swapper,
+        spendPermission: ctx.spendPermission,
+        tokenOut: token.address,
+        amountIn,
+        fee: quote.fee,
+        minOut: quote.minOut,
+        intentKey: intent.key,
+      })
+      ctx.onStep?.('swap', hash)
+      return { txHash: hash, userOpHash: `swapper_${intent.key}` }
+    }
+
     const spendCalls = await prepareSpendCallData(
       ctx.spendPermission as Parameters<typeof prepareSpendCallData>[0],
       spendAmount,
@@ -148,13 +183,24 @@ export function createOnchainSettlement(
 
     let lastTx: Hex = '0x'
     for (const call of spendCalls) {
-      lastTx = await walletClient.sendTransaction({
-        to: call.to,
-        data: call.data,
-        value: call.value ?? 0n,
-        chain,
-        account,
-      })
+      // The public Base RPC is load-balanced: right after the permission is
+      // claimed, the next call's gas estimate can hit a node that hasn't seen
+      // that block yet and "revert". Wait and retry a few times before failing.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          lastTx = await walletClient.sendTransaction({
+            to: call.to,
+            data: call.data,
+            value: call.value ?? 0n,
+            chain,
+            account,
+          })
+          break
+        } catch (err) {
+          if (attempt >= 4 || !/execution reverted/i.test(String(err))) throw err
+          await new Promise((r) => setTimeout(r, 2000 * attempt))
+        }
+      }
       await publicClient.waitForTransactionReceipt({ hash: lastTx })
       ctx.onStep?.('spend', lastTx)
     }
@@ -164,6 +210,7 @@ export function createOnchainSettlement(
     let lastErr: Error | null = null
 
     if (intent.action === 'buy') {
+     try {
       const approveHash = await walletClient.writeContract({
         address: usdc,
         abi: erc20Abi,
@@ -199,12 +246,41 @@ export function createOnchainSettlement(
             chain,
             account,
           })
-          await publicClient.waitForTransactionReceipt({ hash: swapHash })
+          const receipt = await publicClient.waitForTransactionReceipt({ hash: swapHash })
+          if (receipt.status !== 'success') {
+            swapHash = null
+            throw new Error(`swap reverted on fee tier ${fee}`)
+          }
           lastErr = null
           break
         } catch (err) {
           lastErr = err instanceof Error ? err : new Error(String(err))
         }
+      }
+     } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err))
+     }
+      if (!swapHash) {
+        // The USDC was already pulled from the user's wallet. Never leave it
+        // in the server wallet: send it straight back, then report the failure.
+        let refund = 'refund failed, admin must return it'
+        try {
+          const refundHash = await walletClient.writeContract({
+            address: usdc,
+            abi: erc20Abi,
+            functionName: 'transfer',
+            args: [user, amountIn],
+            chain,
+            account,
+          })
+          await publicClient.waitForTransactionReceipt({ hash: refundHash })
+          refund = `refunded to your wallet (${refundHash})`
+        } catch {
+          /* keep the message above */
+        }
+        throw new Error(
+          `swap failed after the USDC was taken; ${refund}. Cause: ${lastErr?.message ?? 'unknown'}`,
+        )
       }
     } else {
       const tokenAmount = intent.tokenAmount ?? 0n
