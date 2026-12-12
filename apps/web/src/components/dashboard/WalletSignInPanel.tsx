@@ -29,12 +29,12 @@ export function WalletSignInPanel() {
           {address ? formatWalletAddress(address) : 'Wallet connected'}
         </p>
         <h2 className="mt-3 text-2xl font-semibold tracking-tight text-fg sm:text-3xl">
-          {waiting ? 'Check your wallet' : 'Confirm access to continue'}
+          {waiting ? 'Check your wallet' : 'Verify your wallet'}
         </h2>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-fg-soft">
           {waiting
-            ? 'Approve the request in your wallet. It only confirms this session.'
-            : 'Your wallet is connected. Confirm access once, and this browser stays signed in afterwards.'}
+            ? 'Approve the request to continue.'
+            : 'Sign the message in your wallet to open your plans. This does not cost gas.'}
         </p>
         <div className="mt-6 flex justify-center">
           <Button
@@ -45,7 +45,7 @@ export function WalletSignInPanel() {
               setBusy(true)
               void confirmWalletAuth()
                 .catch((err) => {
-                  toast.error(humanizeError(err, 'Could not confirm access'), 'Wallet')
+                  toast.error(humanizeError(err, 'Couldn’t verify your wallet'), 'Wallet')
                 })
                 .finally(() => setBusy(false))
             }}

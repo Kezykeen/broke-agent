@@ -20,10 +20,10 @@ export function humanizeError(err: unknown, fallback: string): string {
     return 'Need a little ETH on Base for gas (USDC balance is not required to renew)'
   }
   if (/invalid wallet signature|signature expired|missing wallet auth/.test(lower)) {
-    return 'Confirm the Broke-Agent access message in your wallet, then try again'
+    return 'Sign the message in your wallet, then try again'
   }
   if (/auth|signature|401|403|resign/.test(lower)) {
-    return 'Please confirm access in your wallet and try again'
+    return 'Sign the message in your wallet, then try again'
   }
   if (/network|fetch|failed to fetch|timeout|502|503|504/.test(lower)) {
     return 'Network issue — check your connection and try again'
