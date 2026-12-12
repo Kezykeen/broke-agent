@@ -17,9 +17,9 @@ import { cn } from '../../lib/cn'
 
 const FILTERS = [
   { id: 'all', label: 'All', match: () => true },
-  { id: 'bought', label: 'Bought', match: (r: HistoryRow) => r.action === 'buy' },
-  { id: 'sold', label: 'Sold', match: (r: HistoryRow) => r.action === 'sell' },
-  { id: 'success', label: 'Successful', match: (r: HistoryRow) => r.status === 'success' },
+  { id: 'bought', label: 'Bought', match: (r: HistoryRow) => r.action === 'buy' && r.status === 'success' },
+  { id: 'sold', label: 'Sold', match: (r: HistoryRow) => r.action === 'sell' && r.status === 'success' },
+  { id: 'pending', label: 'In progress', match: (r: HistoryRow) => r.status === 'pending' },
   { id: 'failed', label: 'Unsuccessful', match: (r: HistoryRow) => r.status === 'failed' },
 ] as const
 type FilterId = (typeof FILTERS)[number]['id']
@@ -95,7 +95,7 @@ export function TradeHistoryCard() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-fg">
                       <span className={cn('mr-2 font-mono text-[11px] uppercase', r.action === 'buy' ? 'text-fg-success' : 'text-fg-danger')}>
-                        {r.action === 'buy' ? 'Bought' : 'Sold'}
+                        {r.status === 'success' ? (r.action === 'buy' ? 'Bought' : 'Sold') : r.action === 'buy' ? 'Buy' : 'Sell'}
                       </span>
                       <span className="font-mono font-medium">{ticker}</span>
                       {company && <span className="ml-2 text-[12px] text-fg-soft">{company.name}</span>}
