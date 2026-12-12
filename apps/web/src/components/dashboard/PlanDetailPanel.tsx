@@ -44,7 +44,7 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
   const target = buckets.find((b) => b.id === planId)
   const [ready, setReady] = useState(bucket.id === planId)
   const [editing, setEditing] = useState(false)
-  const [tab, setTab] = useState<'overview' | 'mix' | 'activity'>('overview')
+  const [tab, setTab] = useState<'overview' | 'allocation' | 'history'>('overview')
   const [name, setName] = useState(bucket.name)
   const [risk, setRisk] = useState<Bucket['risk']>(bucket.risk)
   const [automation, setAutomation] = useState<Bucket['automation']>(
@@ -187,8 +187,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         {(
           [
             ['overview', 'Overview'],
-            ['mix', 'Mix'],
-            ['activity', 'Activity'],
+            ['allocation', 'Allocation'],
+            ['history', 'Trade history'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -240,8 +240,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         />
       ) : null}
 
-      {tab === 'mix' ? <PlanAssetsPanel bucket={bucket} /> : null}
-      {tab === 'activity' ? <PlanTradeHistory planId={bucket.id} /> : null}
+      {tab === 'allocation' ? <PlanAssetsPanel bucket={bucket} /> : null}
+      {tab === 'history' ? <PlanTradeHistory planId={bucket.id} /> : null}
     </div>
   )
 }

@@ -122,7 +122,7 @@ export function PlanAssetsPanel({ bucket }: { bucket: Bucket }) {
     <Card elevated>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <CardTitle>Mix</CardTitle>
+          <CardTitle>Allocation</CardTitle>
           <p className="mt-0.5 text-sm text-fg-soft">
             Weights stay on a 100% total. Changes wait until you save.
           </p>

@@ -1,5 +1,6 @@
 import { Badge } from '../ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
+import { PanelEmptyState } from '../shared/PanelEmptyState'
 import { companyById } from '../../data/companies'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { useBook } from '../../providers/BookProvider'
@@ -24,9 +25,11 @@ export function PlanTradeHistory({ planId }: { planId: string }) {
       </CardHeader>
       <CardContent>
         {planTrades.length === 0 ? (
-          <p className="rounded-[10px] border border-dashed border-border px-4 py-8 text-center text-sm text-fg-soft">
-            No fills on this plan yet. Approved trades will land here.
-          </p>
+          <PanelEmptyState
+            visual="trades"
+            title="No trades on this plan yet"
+            body="Approved buys and sells for this plan will show up here."
+          />
         ) : (
           <ul className="divide-y divide-border">
             {planTrades.map((trade) => {

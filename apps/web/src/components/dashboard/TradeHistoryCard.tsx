@@ -5,6 +5,7 @@ import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
+import { PanelEmptyState } from '../shared/PanelEmptyState'
 import { useBook } from '../../providers/BookProvider'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
 import { companyById } from '../../data/companies'
@@ -70,16 +71,17 @@ export function TradeHistoryCard() {
             {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
           </div>
         ) : shown.length === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-dashed border-border px-4 py-5">
-            <p className="text-sm text-fg-soft">
-              {rows.length ? 'No trades in this filter.' : 'No trades yet. Approve a suggestion and it shows up here, whether it works or not.'}
-            </p>
-            {!rows.length && (
-              <Button size="sm" variant="outline" onClick={() => navigate(appPath('approvals'))}>
-                Open Approvals
-              </Button>
-            )}
-          </div>
+          <PanelEmptyState
+            visual="trades"
+            title={rows.length ? 'Nothing in this filter' : 'No trades yet'}
+            body={
+              rows.length
+                ? 'No trades match this filter. Try another one to see the rest.'
+                : 'Approve a suggestion and it shows up here, whether it works or not.'
+            }
+            actionLabel={rows.length ? undefined : 'Open Approvals'}
+            onAction={rows.length ? undefined : () => navigate(appPath('approvals'))}
+          />
         ) : (
           <ul className="divide-y divide-border">
             {shown.map((r) => {
