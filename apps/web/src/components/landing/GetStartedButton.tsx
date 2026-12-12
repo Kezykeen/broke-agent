@@ -78,7 +78,7 @@ export function GetStartedButton({
         ? 'Connecting…'
         : (children ?? (
             <>
-              Get started
+              {isConnected ? 'Dashboard' : 'Get started'}
               <ArrowRight
                 className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden

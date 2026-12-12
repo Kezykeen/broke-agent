@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { openPlans } from '../functions/bookPlans'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -22,6 +22,7 @@ import { Button } from '../components/ui/Button'
 import { Skeleton } from '../components/ui/Skeleton'
 import { useBook } from '../providers/BookProvider'
 import { useWalletConfig } from '../hooks/useWalletConfig'
+import { usePageScroll } from '../hooks/usePageScroll'
 import { isAdminWallet } from '@broke-agent/server/admin-wallets'
 import {
   adminNavItem,
@@ -47,6 +48,8 @@ export function DashboardPage() {
   const { section: sectionParam, sub } = useParams()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const mainScroll = useRef<HTMLElement>(null)
+  usePageScroll(mainScroll)
   const {
     bucket,
     buckets,
@@ -289,7 +292,9 @@ export function DashboardPage() {
           </header>
 
           <main
+            ref={mainScroll}
             id="main-content"
+            data-scroll-root
             className={cn(
               'flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-6 sm:py-5',
               lockPanel
