@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { Copy, RefreshCw, Wallet } from 'lucide-react'
+import { ArrowRight, Copy, Layers, RefreshCw, Wallet } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
@@ -257,13 +257,44 @@ export function OverviewWalletCard({
           </div>
         ) : null}
 
-        {spendLocked ? (
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-            <Button size="sm" variant="outline" onClick={onOpenPlans}>
-              Plans
-            </Button>
+        <div
+          className={cn(
+            'mt-auto flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-3.5 py-3',
+            spendLocked
+              ? 'border-fg-warning/35 bg-[color-mix(in_srgb,var(--fg-warning)_8%,transparent)]'
+              : 'border-brand/30 bg-brand-softest/50',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className={cn(
+                'grid size-9 shrink-0 place-items-center rounded-[10px] border',
+                spendLocked
+                  ? 'border-fg-warning/35 text-fg-warning'
+                  : 'border-brand/30 bg-brand-soft text-brand',
+              )}
+            >
+              <Layers className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-fg">
+                Your plans
+                <span className="ml-2 font-mono text-[11px] text-fg-soft">
+                  {openIds.size} open
+                </span>
+              </p>
+              <p className="text-[12px] text-fg-soft">
+                {spendLocked
+                  ? 'Spend is locked. Renew a plan’s spend limit so trades can run.'
+                  : 'Budgets, risk and spend limits for each plan.'}
+              </p>
+            </div>
           </div>
-        ) : null}
+          <Button size="sm" onClick={onOpenPlans} className="shrink-0">
+            {spendLocked ? 'Renew in Plans' : 'Open Plans'}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )
