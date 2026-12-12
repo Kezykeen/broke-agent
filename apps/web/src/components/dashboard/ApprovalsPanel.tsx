@@ -100,7 +100,7 @@ export function ApprovalsPanel() {
     const busy = busyKey === intent.key
     if (failure.nextStep === 'renew_spend' || failure.nextStep === 'add_usdc') {
       return (
-        <Button size="sm" variant="outline" onClick={() => navigate(appPath('wallet'))}>
+        <Button size="sm" variant="outline" onClick={() => navigate(appPath('portfolio'))}>
           {failure.next}
         </Button>
       )

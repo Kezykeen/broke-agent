@@ -3,10 +3,10 @@ import {
   LayoutDashboard,
   Layers,
   Lightbulb,
+  PieChart,
   Radio,
   Settings,
   ShieldCheck,
-  Wallet,
 } from 'lucide-react'
 
 export const APP_SECTIONS = [
@@ -14,6 +14,8 @@ export const APP_SECTIONS = [
   'approvals',
   'decisions',
   'plans',
+  'portfolio',
+  // Old name for Portfolio: /app/wallet redirects there.
   'wallet',
   'settings',
   'signals',
@@ -61,7 +63,7 @@ export const navMain = [
   { id: 'decisions' as const, label: 'Decisions', icon: Lightbulb },
   { id: 'execution' as const, label: 'Trades', icon: ArrowLeftRight },
   { id: 'plans' as const, label: 'Plans', icon: Layers },
-  { id: 'wallet' as const, label: 'Wallet', icon: Wallet },
+  { id: 'portfolio' as const, label: 'Portfolio', icon: PieChart },
   { id: 'settings' as const, label: 'Settings', icon: Settings },
 ]
 

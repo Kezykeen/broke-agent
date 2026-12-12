@@ -26,7 +26,7 @@ export function gettingStarted(book: Pick<
       label: 'Wallet connected',
       hint: 'Your money stays in your own wallet.',
       done: Boolean(book.userId && book.userId !== 'anon'),
-      to: appPath('wallet'),
+      to: appPath('portfolio'),
     },
     {
       id: 'plan',
@@ -40,14 +40,14 @@ export function gettingStarted(book: Pick<
       label: 'Spend limit signed',
       hint: 'Lets the app swap USDC for your plan\'s stocks, up to your limit.',
       done: book.spendPermissionOnChain || Object.values(book.spendByBucket ?? {}).some(Boolean),
-      to: appPath('wallet'),
+      to: appPath('portfolio'),
     },
     {
       id: 'usdc',
       label: 'USDC on Base',
       hint: 'Trades are paid in USDC. Gas is paid by the app.',
       done: book.chainUsdcBalance != null && book.chainUsdcBalance > 0n,
-      to: appPath('wallet'),
+      to: appPath('portfolio'),
     },
     {
       id: 'review',

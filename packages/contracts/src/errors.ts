@@ -35,7 +35,7 @@ export interface TradeErrorDetails {
 export interface TradeErrorBody {
   code: TradeErrorCode;
   message: string;
-  /** Short label for the next-step button, e.g. "Renew in Wallet". */
+  /** Short label for the next-step button, e.g. "Renew spend limit". */
   next: string;
   nextStep: TradeNextStep;
   who: TradeErrorWho;
@@ -61,13 +61,13 @@ export const TRADE_ERRORS: Record<TradeErrorCode, Spec> = {
   },
   SPEND_LIMIT_EXPIRED: {
     message: () => 'Your spend limit has expired, so nothing was spent.',
-    next: 'Renew in Wallet', nextStep: 'renew_spend', who: 'user', retryable: true,
+    next: 'Renew spend limit', nextStep: 'renew_spend', who: 'user', retryable: true,
   },
   SPEND_LIMIT_USED: {
     message: (d) => d.needMicro && d.haveMicro
       ? `This trade needs ${usd(d.needMicro)} but ${usd(d.haveMicro)} is left on your spend limit.`
       : 'This trade is bigger than what is left on your spend limit.',
-    next: 'Renew in Wallet', nextStep: 'renew_spend', who: 'user', retryable: true,
+    next: 'Renew spend limit', nextStep: 'renew_spend', who: 'user', retryable: true,
   },
   USDC_LOW: {
     message: (d) => d.needMicro && d.haveMicro
