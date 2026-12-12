@@ -17,9 +17,10 @@ const STEP_LABEL: Record<string, string> = {
   refund: 'USDC refunded',
 }
 
-function outcome(t: AdminTradeRow): { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' } {
+function outcome(t: AdminTradeRow): { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' | 'info' } {
   if (t.state === 'confirmed') return { label: t.action === 'sell' ? 'Sold' : 'Bought', tone: 'success' }
   if (t.state === 'failed') return { label: t.failure?.code ?? 'Failed', tone: 'danger' }
+  if (t.state === 'created') return { label: 'Queued', tone: 'info' }
   if (t.state === 'submitting' || t.state === 'submitted') return { label: t.failure?.code ?? 'In flight', tone: 'warning' }
   return { label: t.failure?.code ?? t.state, tone: 'neutral' }
 }

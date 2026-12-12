@@ -7,8 +7,7 @@
 // Add addresses lowercase or checksummed; they are compared lowercase.
 export const ADMIN_WALLETS: readonly string[] = [
   '0x0621abacef80907a3efcf9ead590551b6aa0f3c8', // Alex
-  '0x62888cBd4A803b42F584144187E19Af45F17E71D',
-  '0x5928762747c19078fbdc0fbaee09c6820c113986',
+  '0x62888cBd4A803b42F584144187E19Af45F17E71D'
 ]
 
 export function isAdminWallet(address: string | null | undefined): boolean {

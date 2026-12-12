@@ -8,10 +8,10 @@
 // Safety: the scenario decides only for its own test bucket (SCENARIO_BUCKET),
 // set to Copilot, so any order intent is a suggestion and is never executed.
 // Every article is stored with collector = 'scenario', which is how clean finds it.
-import { and, eq, inArray, like, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   bucketAllocations, buckets, claimClusters, clusterItems, clusterState, collectorCursors, companies, newsScores,
-  orderIntents, rawItems, stockScores, type SystemDb,
+  orderIntents, rawItems, stockScores, tokenMarks, type SystemDb,
 } from '@broke-agent/db/pg';
 import type { WalletSnapshot } from '@broke-agent/contracts';
 import { analyse, collectNews, type CollectedItem, type Collector, type ListeningDeps } from '@broke-agent/listening';
@@ -189,5 +189,113 @@ export async function runScenario(
     trace: trace.map((t) => `${t.passed ? 'ok  ' : 'STOP'} ${t.step}: ${t.detail}`),
     intent: intent ? { action: intent.action, route: intent.route, usdcAmount: intent.usdcAmount?.toString() ?? null, tokenAmount: intent.tokenAmount?.toString() ?? null } : null,
     skipped: stats.skipped.map((s) => s.why),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Send news to users (admin Actions): the same fabricated articles, but decided
+// for REAL plans with their real wallet check. Autopilot plans trade on their own
+// (trades.execute, as on a real news day); Copilot and Advisor plans get a
+// suggestion in Approvals. Admin → Trades and Admin → Errors show what happens.
+// ---------------------------------------------------------------------------
+
+export const NEWS_KINDS = ['buy', 'sell', 'hold'] as const;
+export type NewsKind = (typeof NEWS_KINDS)[number];
+
+export interface SendNewsOptions {
+  /** One wallet's plan; omitted = every open plan that holds the stock. */
+  wallet?: string;
+  /** Real wallet check: chain USDC balance and spend permission status. */
+  walletState: DecisionsDeps['walletState'];
+  /** Hands an Autopilot order to trades.execute. Without it nothing executes. */
+  enqueueTrade?: DecisionsDeps['enqueueTrade'];
+  /** Reads fresh token prices when the newest is too old to trade on. */
+  refreshPrices?: () => Promise<unknown>;
+}
+
+export interface SentNewsPlan {
+  bucketId: string; userId: string; planName: string; automation: string;
+  got: 'buy' | 'sell' | 'hold'; stoppedAt: string | null; trace: string[];
+  intent: { key: string; action: string; route: string; usdcAmount: string | null; tokenAmount: string | null } | null;
+  /** An Autopilot order was handed to trades.execute. */
+  queued: boolean;
+}
+
+export interface SendNewsResult {
+  news: NewsKind; companyId: string; expected: 'buy' | 'sell' | 'hold'; stored: number;
+  analysed: ScenarioResult['analysed']; newsScore: { S: number; E: number; D: number } | null;
+  pricesRefreshed: boolean; plans: SentNewsPlan[]; skipped: string[];
+}
+
+/** Older than this, the newest token price makes decide() hold (keep under PRICE_MAX_AGE_SEC). */
+const PRICE_REFRESH_AFTER_MS = 10 * 60_000;
+
+export async function sendNews(
+  db: SystemDb, deps: ListeningDeps, news: NewsKind, companyId: string, now: Date, opts: SendNewsOptions,
+): Promise<SendNewsResult> {
+  if (!NEWS_KINDS.includes(news)) throw new Error(`news must be one of ${NEWS_KINDS.join(', ')}`);
+  const [company] = await db.select({ id: companies.id, ticker: companies.ticker, name: companies.name }).from(companies).where(eq(companies.id, companyId));
+  if (!company) throw new Error(`unknown company ${companyId}; run the universe build first`);
+
+  let bucketId: string | undefined;
+  if (opts.wallet) {
+    const userId = opts.wallet.trim().toLowerCase();
+    const [b] = await db.select().from(buckets).where(and(eq(buckets.userId, userId), ne(buckets.status, 'closed')));
+    if (!b) throw new Error(`no open plan for ${userId}`);
+    const held = await db.select().from(bucketAllocations).where(and(eq(bucketAllocations.bucketId, b.id), eq(bucketAllocations.companyId, companyId)));
+    if (!held.length) throw new Error(`${userId}'s plan does not include ${company.ticker}`);
+    bucketId = b.id;
+  } else {
+    const plans = await db.select({ id: buckets.id }).from(buckets)
+      .innerJoin(bucketAllocations, eq(bucketAllocations.bucketId, buckets.id))
+      .where(and(ne(buckets.status, 'closed'), ne(buckets.id, SCENARIO_BUCKET), eq(bucketAllocations.companyId, companyId)));
+    if (!plans.length) throw new Error(`no open plan includes ${company.ticker}`);
+  }
+
+  // Earlier scenario news would otherwise be read again by this decision.
+  await cleanScenarios(db);
+
+  const nonce = now.getTime().toString(36);
+  const runId = `scenario:${nonce}`;
+  const collected = await collectNews(db, { ...deps, now: () => now }, { runId, collectors: [scenarioCollector(articles(news, company, now, nonce))] });
+  const itemIds = (await db.select({ id: rawItems.id }).from(rawItems).where(eq(rawItems.collector, SCENARIO_COLLECTOR))).map((r) => r.id);
+  const analysed = await analyse(db, { ...deps, now: () => now }, companyId, runId, { itemIds });
+
+  // A stale price makes every plan hold; read a fresh one first.
+  let pricesRefreshed = false;
+  const [mark] = await db.select({ readAt: tokenMarks.readAt }).from(tokenMarks).where(eq(tokenMarks.companyId, companyId)).orderBy(desc(tokenMarks.slot)).limit(1);
+  if (opts.refreshPrices && (!mark || now.getTime() - Date.parse(mark.readAt) > PRICE_REFRESH_AFTER_MS)) {
+    await opts.refreshPrices();
+    pricesRefreshed = true;
+  }
+
+  const queued = new Set<string>();
+  const stats = await runDecisions(db, { runId, asOf: now, companyId, bucketId }, {
+    walletState: opts.walletState, infer: deps.infer,
+    enqueueTrade: async (key) => { await opts.enqueueTrade?.(key); if (opts.enqueueTrade) queued.add(key); },
+  });
+
+  const scores = await db.select({ s: stockScores, b: buckets }).from(stockScores)
+    .innerJoin(buckets, eq(buckets.id, stockScores.bucketId)).where(eq(stockScores.runId, runId));
+  const intents = scores.length
+    ? await db.select().from(orderIntents).where(inArray(orderIntents.stockScoreId, scores.map((r) => r.s.id)))
+    : [];
+  const plans: SentNewsPlan[] = scores.map(({ s, b }) => {
+    const trace = (s.trace ?? []) as { step: string; passed: boolean; detail: string }[];
+    const i = intents.find((x) => x.stockScoreId === s.id);
+    return {
+      bucketId: b.id, userId: b.userId, planName: b.name, automation: b.automation,
+      got: s.action as SentNewsPlan['got'], stoppedAt: trace.find((t) => !t.passed)?.step ?? null,
+      trace: trace.map((t) => `${t.passed ? 'ok  ' : 'STOP'} ${t.step}: ${t.detail}`),
+      intent: i ? { key: i.key, action: i.action, route: i.route, usdcAmount: i.usdcAmount?.toString() ?? null, tokenAmount: i.tokenAmount?.toString() ?? null } : null,
+      queued: i ? queued.has(i.key) : false,
+    };
+  });
+  const first = scores[0]?.s;
+  return {
+    news, companyId, expected: EXPECTED[news], stored: collected.stored,
+    analysed: { clustered: analysed.clustered, notNews: analysed.notNews, offTopic: analysed.offTopic, rejected: analysed.rejected, failed: analysed.failed },
+    newsScore: first ? { S: first.S, E: first.E, D: first.D } : null,
+    pricesRefreshed, plans, skipped: stats.skipped.map((x) => `${x.bucketId}: ${x.why}`),
   };
 }
