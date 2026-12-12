@@ -17,7 +17,7 @@ export interface AdminTradeRow {
   bucketId: string
   companyId: string
   action: 'buy' | 'sell'
-  /** confirmed (bought), failed, submitting/submitted (in flight), rejected (refused or dismissed). */
+  /** created (queued for the worker), submitting/submitted (in flight), confirmed, failed, rejected (refused). */
   state: string
   /** The decision came from an admin fake news scenario. */
   scenario: boolean
@@ -44,14 +44,14 @@ export async function listAdminTrades(
 ): Promise<AdminTradeRow[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500)
   const readBook = opts.readBook ?? readBookRecord
-  // Approved or Autopilot trades only: untouched suggestions are not trades yet.
+  // Approved or Autopilot trades only (queued ones included): untouched suggestions are not trades yet.
   const res = await db.execute(sql`
     select oi.key, oi.bucket_id, oi.company_id, oi.action, oi.state, oi.usdc_amount::text, oi.token_amount::text,
            oi.trace, oi.updated_at, b.user_id, b.name as plan_name, ss.run_id
     from order_intents oi
     left join buckets b on b.id = oi.bucket_id
     left join stock_scores ss on ss.id = oi.stock_score_id
-    where oi.route = 'execute' and oi.state <> 'created'
+    where oi.route = 'execute'
     order by oi.updated_at desc
     limit ${limit}`)
   const rows = ((res as unknown as { rows?: Row[] }).rows ?? (res as unknown as Row[]))
