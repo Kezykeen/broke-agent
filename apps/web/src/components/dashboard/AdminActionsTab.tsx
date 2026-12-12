@@ -88,9 +88,9 @@ function CommandForm({ spec, companies, onRun, busy }: {
         <Button size="sm" disabled={busy || missing} onClick={() => onRun(args)}>Run</Button>
       </div>
       {spec.args.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
           {spec.args.map((a) => (
-            <label key={a.name} className="space-y-1 text-[12px] text-fg-soft" title={a.help}>
+            <label key={a.name} className="min-w-0 space-y-1 text-[12px] text-fg-soft" title={a.help}>
               <span>{a.label}{a.required ? '' : ' (optional)'}</span>
               {a.kind === 'date' ? (
                 <Input type="date" value={args[a.name] ?? ''} onChange={(e) => set(a.name, e.target.value)} />
