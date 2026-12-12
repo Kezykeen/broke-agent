@@ -57,7 +57,7 @@ export function WalletSpendCard({
     !planActive || planClosed || busyKey != null || !hasOnChainGrant
 
   return (
-    <Card elevated className="h-full">
+    <Card elevated className="h-full" data-tour="spend-limit">
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-border bg-surface-sunken text-fg">

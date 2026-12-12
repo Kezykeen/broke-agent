@@ -153,6 +153,7 @@ export function PlansPanel() {
             disabled={busy}
             onClick={openCreate}
             className="gap-1.5"
+            data-tour="plan-create"
           >
             <Plus className="size-3.5" aria-hidden />
             New plan
