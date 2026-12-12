@@ -1,3 +1,4 @@
+import { fetchIndexSeries, isChartRange } from './series.ts'
 import { fetchMarketBootstrap } from './bootstrap.ts'
 import { fetchLatestFiling } from './edgar.ts'
 import { MARKET_SYMBOLS } from './symbols.ts'
@@ -59,6 +60,15 @@ export async function handleMarketApi(
       if (!symbol) return json(400, { error: 'symbol required' })
       const quote = await fetchYahooQuote(symbol)
       return json(200, quote)
+    }
+
+    if (path === '/api/market/series') {
+      const range = searchParams.get('range') ?? '6m'
+      if (!isChartRange(range)) return json(400, { error: 'range must be 1d, 1w, 1m, 6m or 1y' })
+      const symbols = (
+        searchParams.get('symbols')?.split(',').filter(Boolean) ?? [...MARKET_SYMBOLS]
+      ).slice(0, 25)
+      return json(200, await fetchIndexSeries(symbols, range))
     }
 
     if (path === '/api/market/history') {

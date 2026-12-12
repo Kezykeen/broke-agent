@@ -1,5 +1,7 @@
 import type {
+  ChartRange,
   FilingHit,
+  IndexSeries,
   LiveQuote,
   MarketBootstrap,
   ResearchMetrics,
@@ -43,5 +45,12 @@ export function fetchMarketFiling(symbol: string) {
 export function fetchMarketHealth() {
   return apiFetch<{ ok: boolean; service: string; asOf: string }>(
     '/api/market/health',
+  )
+}
+
+/** Equal-weight price index for the Overview chart over one timeline range. */
+export function fetchMarketSeries(symbols: string[], range: ChartRange) {
+  return apiFetch<IndexSeries>(
+    `/api/market/series?range=${range}&symbols=${symbols.map(encodeURIComponent).join(',')}`,
   )
 }

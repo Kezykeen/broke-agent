@@ -201,3 +201,24 @@ export async function fetchYahooMetrics(symbol: string): Promise<ResearchMetrics
     source: 'yahoo',
   }
 }
+
+/**
+ * Closing prices over a range at a chosen spacing (e.g. 1d range every 5m),
+ * with full timestamps so intraday points stay distinct. Used by the
+ * Overview chart's timeline buttons; fetchYahooHistory stays daily-only.
+ */
+export async function fetchYahooSeries(
+  symbol: string,
+  range: string,
+  interval: string,
+): Promise<{ symbol: string; points: { t: number; close: number }[]; marketState: string }> {
+  const result = await fetchChart(symbol, range, interval)
+  const timestamps = result.timestamp ?? []
+  const closes = result.indicators?.quote?.[0]?.close ?? []
+  const points: { t: number; close: number }[] = []
+  timestamps.forEach((ts, i) => {
+    const close = closes[i]
+    if (close != null && Number.isFinite(close)) points.push({ t: ts * 1000, close })
+  })
+  return { symbol: symbol.toUpperCase(), points, marketState: marketStateFromMeta(result.meta) }
+}

@@ -1,17 +1,9 @@
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
 import { OverviewRecommendationsEmpty } from './OverviewRecommendationsEmpty'
+import { OverviewChartCard } from './OverviewChartCard'
 import { OverviewWalletCard } from './OverviewWalletCard'
 import { QuoteCardsSkeleton } from './QuoteCardsSkeleton'
 import { useBook } from '../../providers/BookProvider'
@@ -26,7 +18,6 @@ import {
   overviewSpend,
 } from '../../functions/overviewWallet'
 import { openPlans } from '../../functions/bookPlans'
-import { scaleIndexToBookNav } from '../../functions/portfolioSeries'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
 import { GettingStartedCard } from './GettingStartedCard'
@@ -47,9 +38,7 @@ export function OverviewPanel({
     intents,
     trades,
     quotes,
-    chartSeries,
     marketStatus,
-    marketAsOf,
     refreshMarket,
     watchedSymbols,
     bookHydrating,
@@ -73,11 +62,6 @@ export function OverviewPanel({
     snapshot,
   })
   const allocations = overviewAllocations(buckets, quotes)
-  const portfolioSeries =
-    bookUsdc > 0 ? scaleIndexToBookNav(chartSeries, bookUsdc) : chartSeries
-  const chartMax =
-    Math.ceil(Math.max(...portfolioSeries.map((p) => p.value), 1) / 5) * 5
-  const chartIsBook = bookUsdc > 0
   const quotesLoading =
     (bookHydrating || marketStatus === 'loading') && quotes.length === 0
   const quoteSkeletonCount = Math.min(
@@ -178,112 +162,7 @@ export function OverviewPanel({
         </div>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr] lg:items-stretch">
-        <Card className="flex h-full flex-col">
-          <CardHeader className="flex flex-row items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-fg-soft">
-                {chartIsBook ? 'Portfolio value' : 'Watch list'}
-              </p>
-              {quotesLoading && !chartIsBook ? (
-                <>
-                  <Skeleton className="mt-2 h-10 w-28" />
-                  <Skeleton className="mt-2 h-2.5 w-40" />
-                </>
-              ) : (
-                <>
-                  <p className="mt-2 font-mono text-4xl font-semibold tracking-tight">
-                    {chartIsBook ? formatBookNav(nav) : '—'}
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] text-fg-disabled">
-                    {chartIsBook
-                      ? marketAsOf
-                        ? `Updated ${new Date(marketAsOf).toLocaleTimeString()} · all open plans`
-                        : 'Marked to live prices · all open plans'
-                      : marketStatus === 'live'
-                        ? 'Chart from live price history'
-                        : 'No price history yet'}
-                  </p>
-                </>
-              )}
-            </div>
-            {quotesLoading ? (
-              <Skeleton className="h-5 w-12 rounded-[6px]" />
-            ) : (
-              <Badge
-                tone={marketStatus === 'live' ? 'success' : 'warning'}
-                className="normal-case tracking-normal"
-              >
-                {marketStatus === 'live' ? 'Live' : 'Wallet'}
-              </Badge>
-            )}
-          </CardHeader>
-          <CardContent className="h-56 pt-1">
-            {quotesLoading ||
-            (marketStatus === 'loading' && portfolioSeries.length === 0) ? (
-              <div
-                className="flex h-full flex-col justify-end gap-2 pb-1"
-                role="status"
-                aria-label="Loading chart"
-              >
-                <div className="flex flex-1 items-end gap-1.5 px-1">
-                  {[40, 55, 35, 70, 48, 82, 60, 75, 45, 68, 52, 78].map((h, i) => (
-                    <Skeleton
-                      key={i}
-                      className="min-w-0 flex-1 rounded-[3px]"
-                      style={{ height: `${h}%` }}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : portfolioSeries.length === 0 ? (
-              <div className="grid h-full place-items-center">
-                <p className="font-mono text-sm text-fg-soft">
-                  No chart data for this watch list yet
-                </p>
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={portfolioSeries} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="0" />
-                  <XAxis
-                    dataKey="month"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: 'var(--fg-soft)', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: 'var(--fg-soft)', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
-                    domain={[0, chartMax]}
-                    ticks={[0, chartMax / 2, chartMax]}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'var(--surface-overlay)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 8,
-                      color: 'var(--fg)',
-                      fontSize: 12,
-                      fontFamily: 'IBM Plex Mono',
-                    }}
-                    formatter={(value) =>
-                      chartIsBook ? [`$${value}k`, 'Book'] : [`${value}`, 'Index']
-                    }
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="value"
-                    stroke="#3dff9a"
-                    strokeWidth={2}
-                    dot={{ r: 3.5, fill: '#3dff9a', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: '#07080c', stroke: '#3dff9a', strokeWidth: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+        <OverviewChartCard />
 
         <OverviewWalletCard
           onOpenPlans={onOpenPlans}
