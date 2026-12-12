@@ -10,7 +10,7 @@ import { analyse, collectNews, seedSources, type ListeningDeps } from '@broke-ag
 import { SIGNAL_VERSION } from '@broke-agent/research';
 import type { WalletSnapshot } from '@broke-agent/contracts';
 import { runDecisions } from '../src/decisionsRun.ts';
-import { cleanScenarios, runScenario, SCENARIO_BUCKET } from '../src/scenarios.ts';
+import { cleanScenarios, runScenario, sendNews, SCENARIO_BUCKET } from '../src/scenarios.ts';
 import { runNextAdminCommand } from '../src/adminCommands.ts';
 import { commandSpec, validateArgs } from '../src/adminCommandSpec.ts';
 import { article, fakeCheck, fakeCollector, fakeEmbed, fakeInfer } from '../../listening/test/fakes.ts';
@@ -223,5 +223,54 @@ describe('admin commands', () => {
     expect(validateArgs(spec, { scenario: 'moon', companyId: 'meta', target: 'mine' })).toMatchObject({ error: expect.stringMatching(/Scenario/) });
     expect(validateArgs(spec, { scenario: 'buy', target: 'mine' })).toEqual({ error: 'Company is required' });
     expect(validateArgs(commandSpec('prices')!, { date: 'today' })).toEqual({ error: 'Date must be YYYY-MM-DD' });
+  });
+});
+
+// Admin → Send news to users: decided for REAL plans with their wallet check.
+// Autopilot plans hand a trade to trades.execute; Copilot plans get a suggestion.
+describe('send news to users', () => {
+  const addCopilotPlan = async () => {
+    await db.insert(buckets).values({ id: 'b2', userId: 'v', name: 'Steady', usdcTotal: usdc(100), risk: 'balanced', automation: 'copilot', status: 'active',
+      permission: { usdcCap: '100000000', periodDays: 30, expires: '2027-01-07T00:00:00Z', hash: 'h', tokenPermissions: ['trade:nvda'] } });
+    await db.insert(bucketAllocations).values({ bucketId: 'b2', companyId: 'nvda', pct: 100, cashLeft: usdc(100), tokenHeld: 0n });
+  };
+
+  it('buy news: the Autopilot plan queues a real trade, the Copilot plan gets a suggestion', async () => {
+    await addCopilotPlan();
+    const queued: string[] = [];
+    const r = await sendNews(db, deps(), 'buy', 'nvda', ASOF, { walletState, enqueueTrade: async (k) => { queued.push(k); } });
+    expect(r.plans).toHaveLength(2);
+    const auto = r.plans.find((p) => p.bucketId === 'b1')!;
+    const copilot = r.plans.find((p) => p.bucketId === 'b2')!;
+    expect(auto).toMatchObject({ got: 'buy', automation: 'autopilot', queued: true, intent: { route: 'execute', action: 'buy' } });
+    expect(copilot).toMatchObject({ got: 'buy', queued: false, intent: { route: 'suggest' } });
+    expect(queued).toEqual([auto.intent!.key]);
+  });
+
+  it('one wallet: only that plan decides', async () => {
+    await addCopilotPlan();
+    const queued: string[] = [];
+    const r = await sendNews(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'V', walletState, enqueueTrade: async (k) => { queued.push(k); } });
+    expect(r.plans.map((p) => p.bucketId)).toEqual(['b2']);
+    expect(queued).toEqual([]);
+  });
+
+  it('hold news (one unverified rumour) trades nowhere', async () => {
+    const queued: string[] = [];
+    const r = await sendNews(db, deps(), 'hold', 'nvda', ASOF, { walletState, enqueueTrade: async (k) => { queued.push(k); } });
+    expect(r.plans.map((p) => p.got)).toEqual(['hold']);
+    expect(queued).toEqual([]);
+  });
+
+  it('a plan whose wallet check fails holds instead of trading', async () => {
+    const broke = async (b: { id: string }): Promise<WalletSnapshot> => ({ ...(await walletState(b)), authorized: false });
+    const r = await sendNews(db, deps(), 'buy', 'nvda', ASOF, { walletState: broke, enqueueTrade: async () => {} });
+    expect(r.plans[0]).toMatchObject({ got: 'hold', stoppedAt: 'guardrail:authorized', queued: false });
+  });
+
+  it('says so when no plan holds the stock, or the wallet has none', async () => {
+    await expect(sendNews(db, deps(), 'buy', 'nvda', ASOF, { wallet: '0xnobody', walletState })).rejects.toThrow(/no open plan/);
+    await db.delete(bucketAllocations);
+    await expect(sendNews(db, deps(), 'buy', 'nvda', ASOF, { walletState })).rejects.toThrow(/no open plan includes NVDA/);
   });
 });

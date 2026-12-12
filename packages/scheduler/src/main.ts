@@ -14,6 +14,7 @@ import { serveDataApi } from './dataServer.ts';
 import { liveWalletState, registerExecutionWorkers } from './executionWorkers.ts';
 import { listeningDeps, registerListeningWorkers } from './listeningWorkers.ts';
 import { registerWorkers, setupQueues } from './workers.ts';
+import { keys } from './jobs.ts';
 
 const { db, close } = await openSystemDb();
 // pg-boss holds its pool plus one LISTEN connection, so it needs a session-mode URL.
@@ -29,7 +30,11 @@ await registerWorkers(boss, db, {
 await registerListeningWorkers(boss, db, deps);
 await registerExecutionWorkers(boss, db);
 // Commands queued from the admin page (Actions tab).
-const stopAdminCommands = await startAdminCommandLoop(db);
+// Autopilot orders from admin commands (Send news, Run decisions) go to the same
+// trades.execute queue as the scheduled decisions.
+const stopAdminCommands = await startAdminCommandLoop(db, 5000, {
+  enqueueTrade: async (intentKey) => { await boss.send('trades.execute', { intentKey }, { singletonKey: keys.trade(intentKey) }); },
+});
 
 // Render injects PORT and only routes to a process bound on that port.
 // DATA_API_PORT is the local override when PORT is unset.

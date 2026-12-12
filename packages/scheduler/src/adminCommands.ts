@@ -7,8 +7,8 @@ import { backfillAll, backfillCompany, buildUniverse, computeResearch, priceWatc
 import { analyse, handleCollect, handleNewsRun } from '@broke-agent/listening';
 import { runDecisions } from './decisionsRun.ts';
 import { listeningDeps } from './listeningWorkers.ts';
-import { cleanScenarios, runScenario, type Scenario } from './scenarios.ts';
-import { defaultWalletState } from './workers.ts';
+import { cleanScenarios, runScenario, sendNews, type NewsKind, type Scenario } from './scenarios.ts';
+import { liveWalletState } from './executionWorkers.ts';
 import { chainReceiptReader, recordLandedTrade } from '@broke-agent/executor/onchain';
 
 type Row = typeof adminCommands.$inferSelect;
@@ -16,7 +16,12 @@ type Row = typeof adminCommands.$inferSelect;
 /** Make bigints JSON-safe for the output column. */
 const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x)));
 
-export async function runAdminCommand(db: SystemDb, row: Pick<Row, 'id' | 'command' | 'args' | 'requestedBy'>): Promise<unknown> {
+export interface AdminCommandDeps {
+  /** Hands an Autopilot order to trades.execute (the worker passes pg-boss). */
+  enqueueTrade?: (intentKey: string) => Promise<void>;
+}
+
+export async function runAdminCommand(db: SystemDb, row: Pick<Row, 'id' | 'command' | 'args' | 'requestedBy'>, cmdDeps: AdminCommandDeps = {}): Promise<unknown> {
   const a = row.args ?? {};
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
@@ -32,14 +37,24 @@ export async function runAdminCommand(db: SystemDb, row: Pick<Row, 'id' | 'comma
     case 'analyse': return analyse(db, deps(), a.companyId, runId);
     case 'news-run': return handleNewsRun(db, deps(), runId);
     case 'decisions': return runDecisions(db, { runId, asOf: now, companyId: a.companyId || undefined },
-      { walletState: defaultWalletState, infer: deps().infer });
+      { walletState: liveWalletState, infer: deps().infer, enqueueTrade: cmdDeps.enqueueTrade });
     case 'scenario': return runScenario(db, deps(), a.scenario as Scenario, a.companyId, now,
-      a.target === 'mine' ? { wallet: row.requestedBy, walletState: defaultWalletState } : {});
+      a.target === 'mine' ? { wallet: row.requestedBy, walletState: liveWalletState } : {});
+    case 'send-news': {
+      if (a.target === 'wallet' && !a.wallet) throw new Error('enter the wallet address for "One wallet"');
+      if (!cmdDeps.enqueueTrade) throw new Error('trades cannot be queued here: run this from the worker');
+      return sendNews(db, deps(), a.news as NewsKind, a.companyId, now, {
+        wallet: a.target === 'wallet' ? a.wallet : undefined,
+        walletState: liveWalletState,
+        enqueueTrade: cmdDeps.enqueueTrade,
+        refreshPrices: () => priceWatch(db),
+      });
+    }
     case 'scenario-clean': return cleanScenarios(db);
     // Queued by the app's Retry button (POST /api/trades/retry), not shown on the admin page:
     // decide again for one plan and stock with today's data.
     case 'retry-decision': return runDecisions(db, { runId, asOf: now, companyId: a.companyId, bucketId: a.bucketId },
-      { walletState: defaultWalletState, infer: deps().infer });
+      { walletState: liveWalletState, infer: deps().infer, enqueueTrade: cmdDeps.enqueueTrade });
     case 'record-trade': return recordLandedTrade(db, { intentKey: a.intentKey, txHash: a.txHash, by: row.requestedBy }, chainReceiptReader());
     default: throw new Error(`unknown command ${row.command}`);
   }
@@ -55,11 +70,11 @@ async function claim(db: SystemDb): Promise<Row | null> {
   return rows[0] ?? null;
 }
 
-export async function runNextAdminCommand(db: SystemDb): Promise<string | null> {
+export async function runNextAdminCommand(db: SystemDb, cmdDeps: AdminCommandDeps = {}): Promise<string | null> {
   const row = await claim(db);
   if (!row) return null;
   try {
-    const output = await runAdminCommand(db, row);
+    const output = await runAdminCommand(db, row, cmdDeps);
     await db.update(adminCommands).set({ status: 'done', finishedAt: new Date().toISOString(), output: plain(output ?? null) })
       .where(eq(adminCommands.id, row.id));
   } catch (err) {
@@ -73,7 +88,7 @@ export async function runNextAdminCommand(db: SystemDb): Promise<string | null> 
  * Poll for queued commands every few seconds, one at a time. Commands left
  * 'running' by a worker that died are marked failed at start-up.
  */
-export async function startAdminCommandLoop(db: SystemDb, everyMs = 5000): Promise<() => void> {
+export async function startAdminCommandLoop(db: SystemDb, everyMs = 5000, cmdDeps: AdminCommandDeps = {}): Promise<() => void> {
   await db.update(adminCommands).set({ status: 'failed', finishedAt: new Date().toISOString(), error: 'The worker restarted while this was running.' })
     .where(eq(adminCommands.status, 'running'));
   let busy = false;
@@ -81,7 +96,7 @@ export async function startAdminCommandLoop(db: SystemDb, everyMs = 5000): Promi
   const tick = async () => {
     if (busy || stopped) return;
     busy = true;
-    try { while (!stopped && await runNextAdminCommand(db)) { /* drain the queue */ } } catch (err) { console.error('[admin commands]', err); } finally { busy = false; }
+    try { while (!stopped && await runNextAdminCommand(db, cmdDeps)) { /* drain the queue */ } } catch (err) { console.error('[admin commands]', err); } finally { busy = false; }
   };
   const timer = setInterval(() => void tick(), everyMs);
   void tick();

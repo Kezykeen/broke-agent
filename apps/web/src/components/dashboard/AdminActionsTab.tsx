@@ -36,11 +36,64 @@ type ScenarioOutput = {
   intent?: { action: string; route: string } | null
 }
 
+type SendNewsOutput = {
+  news: string
+  companyId: string
+  expected: string
+  newsScore: { S: number; E: number; D: number } | null
+  pricesRefreshed: boolean
+  skipped: string[]
+  plans: {
+    bucketId: string; userId: string; planName: string; automation: string
+    got: string; stoppedAt: string | null; trace: string[]
+    intent: { action: string; route: string; usdcAmount: string | null; tokenAmount: string | null } | null
+    queued: boolean
+  }[]
+}
+
+/** What each plan did with the news. Trades then show in the Trades tab. */
+function SentNews({ o }: { o: SendNewsOutput }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const queued = o.plans.filter((p) => p.queued).length
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span><b>{o.news}</b> news on <b>{o.companyId.toUpperCase()}</b> reached {o.plans.length} plan{o.plans.length === 1 ? '' : 's'}; {queued} trade{queued === 1 ? '' : 's'} queued. Watch them in the Trades tab.</span>
+        {o.newsScore && <span className="font-mono text-[12px] text-fg-soft">S {o.newsScore.S} · E {o.newsScore.E} · D {o.newsScore.D}</span>}
+        {o.pricesRefreshed && <span className="text-[12px] text-fg-soft">(read fresh prices first)</span>}
+      </div>
+      <ul className="divide-y divide-border rounded-[8px] border border-border">
+        {o.plans.map((p) => (
+          <li key={p.bucketId} className="px-3 py-2">
+            <button type="button" className="flex w-full flex-wrap items-center gap-2 text-left" onClick={() => setOpen(open === p.bucketId ? null : p.bucketId)}>
+              <Badge tone={p.got === o.expected ? 'success' : 'warning'}>{p.got}</Badge>
+              <span className="font-mono text-[12px]">{p.userId.slice(0, 8)}…{p.userId.slice(-4)}</span>
+              <span className="text-[12px] text-fg-soft">{p.planName} · {p.automation}</span>
+              <span className="text-[12px] text-fg-soft">
+                {p.queued ? `trade queued: ${p.intent?.action} ${p.intent?.usdcAmount ? `$${(Number(p.intent.usdcAmount) / 1e6).toFixed(2)}` : ''}`
+                  : p.intent?.route === 'suggest' ? 'suggestion in their Approvals'
+                  : p.stoppedAt ? `held at ${p.stoppedAt}` : ''}
+              </span>
+            </button>
+            {open === p.bucketId && (
+              <ol className="mt-1.5 space-y-0.5 font-mono text-[12px]">
+                {p.trace.map((t, i) => <li key={i} className={t.startsWith('STOP') ? 'text-fg-danger' : 'text-fg-soft'}>{t}</li>)}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ul>
+      {o.skipped.length > 0 && <p className="text-[12px] text-fg-soft">Skipped: {o.skipped.join('; ')}</p>}
+    </div>
+  )
+}
+
 /** A scenario result as steps; anything else as JSON. */
 function Output({ row }: { row: AdminCommandRow }) {
   const navigate = useNavigate()
   if (row.error) return <pre className="whitespace-pre-wrap font-mono text-[12px] text-fg-danger">{row.error}</pre>
   if (row.output == null) return null
+  if (row.command === 'send-news' && Array.isArray((row.output as SendNewsOutput).plans)) return <SentNews o={row.output as SendNewsOutput} />
   const o = row.output as ScenarioOutput
   if (row.command === 'scenario' && Array.isArray(o.trace)) {
     return (

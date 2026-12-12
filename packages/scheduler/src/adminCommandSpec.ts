@@ -48,6 +48,22 @@ export const ADMIN_COMMANDS: CommandSpec[] = [
   { id: 'decisions', label: 'Run decisions', group: 'Decisions', args: [company(false, 'Empty: every stock in every plan.')],
     help: 'Score stocks for every active plan and create order intents. Copilot plans get suggestions in Approvals.',
     caution: 'Autopilot plans can trade for real.' },
+  { id: 'send-news', label: 'Send news to users', group: 'Testing',
+    args: [
+      { name: 'news', label: 'News', kind: 'choice', required: true, help: 'What the fabricated news should make plans do.',
+        choices: [
+          { value: 'buy', label: 'Buy: corroborated earnings beat' },
+          { value: 'sell', label: 'Sell: corroborated miss and guidance cut' },
+          { value: 'hold', label: 'Hold: one unverified rumour' },
+        ] },
+      company(true, 'The stock the news is about. Pick one with a research score near 0 (META, AMZN) so the news decides.'),
+      { name: 'target', label: 'Send to', kind: 'choice', required: true, help: 'Which plans decide on this news.',
+        choices: [{ value: 'all', label: 'Every plan that holds this stock' }, { value: 'wallet', label: 'One wallet' }] },
+      { name: 'wallet', label: 'Wallet', kind: 'text', required: false, pattern: '^0x[0-9a-fA-F]{40}$',
+        help: 'Only for "One wallet": the user\'s wallet address.' },
+    ],
+    help: 'Publishes made-up news, runs the real analysis, then decides for real plans with their real wallet balance and spend limit. Autopilot plans trade by themselves; Copilot plans get a suggestion in Approvals. Watch Trades and Errors.',
+    caution: 'Autopilot plans spend real USDC. Run "Remove scenario data" afterwards so the daily decisions stop reacting to the fake news.' },
   { id: 'scenario', label: 'Fake news scenario', group: 'Testing',
     args: [
       { name: 'scenario', label: 'Scenario', kind: 'choice', required: true, help: 'What the fabricated news should cause.',
