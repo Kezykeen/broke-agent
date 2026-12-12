@@ -205,6 +205,9 @@ export async function persistOrderIntentState(
       state: intent.state,
       route: intent.route,
       reason: intent.reason ?? null,
+      // Keep the execution steps (and the error, when it failed): the app reads
+      // intents from here, so without them a failed trade showed no reason.
+      trace: intent.trace,
       updatedAt: new Date().toISOString(),
     })
     .where(eq(orderIntents.key, intent.key))
