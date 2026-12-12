@@ -6,6 +6,7 @@ import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { appPath } from '../../data/dashboardNav'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
+import { YourStocksCard } from './YourStocksCard'
 
 export function TradesPanel() {
   const navigate = useNavigate()
@@ -18,6 +19,7 @@ export function TradesPanel() {
 
   return (
     <div className="space-y-5 animate-fade-in">
+      <YourStocksCard />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div>
