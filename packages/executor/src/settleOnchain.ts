@@ -49,6 +49,10 @@ const swapRouterAbi = [
   },
 ] as const
 
+/** keccak256("Transfer(address,address,uint256)") */
+const TRANSFER_TOPIC =
+  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+
 export type SettleContext = {
   userId: string
   spendPermission: unknown | null
@@ -147,6 +151,16 @@ export function createOnchainSettlement(
     }
     await assertGas(publicClient as never)
 
+    // A router address from the wrong network (e.g. the Sepolia one on mainnet)
+    // has no code: calls to it "succeed" and do nothing. Refuse before any money moves.
+    const routerCode = await publicClient.getCode({ address: router })
+    if (!routerCode || routerCode === '0x') {
+      throw new TradeError(
+        'SETTLE_UNAVAILABLE',
+        `swap router ${router} has no contract on ${chain.name}; check SWAP_ROUTER_ADDRESS`,
+      )
+    }
+
     // Spend limits that name the SpendSwapper contract buy in ONE transaction:
     // pull + swap together, so a failure can never strand the user's USDC.
     const swapper = spendSwapperAddress()
@@ -174,10 +188,19 @@ export function createOnchainSettlement(
       return { txHash: hash, userOpHash: `swapper_${intent.key}` }
     }
 
+    // Pick the pool and the least output we accept BEFORE any money moves; a pair
+    // with no pool fails here with nothing spent.
+    const buyQuote =
+      intent.action === 'buy'
+        ? await quoteBuy(publicClient as never, usdc, token.address, amountIn, swapFeeTier())
+        : null
+
     const spendCalls = await prepareSpendCallData(
       ctx.spendPermission as Parameters<typeof prepareSpendCallData>[0],
       spendAmount,
-      account.address,
+      // No recipient: the spend already lands in this wallet. Passing one made
+      // the library add a pointless self-transfer.
+      undefined,
       { rpcUrl: rpc },
     )
 
@@ -222,7 +245,7 @@ export function createOnchainSettlement(
       await publicClient.waitForTransactionReceipt({ hash: approveHash })
       ctx.onStep?.('approve', approveHash)
 
-      for (const fee of fees) {
+      for (const fee of buyQuote ? [buyQuote.fee] : fees) {
         try {
           const data = encodeFunctionData({
             abi: swapRouterAbi,
@@ -234,22 +257,43 @@ export function createOnchainSettlement(
                 fee,
                 recipient: user,
                 amountIn,
-                amountOutMinimum: 0n,
+                amountOutMinimum: buyQuote?.minOut ?? 0n,
                 sqrtPriceLimitX96: 0n,
               },
             ],
           })
-          swapHash = await walletClient.sendTransaction({
-            to: router,
-            data,
-            value: 0n,
-            chain,
-            account,
-          })
+          // Same RPC lag as the spend: the gas estimate can reach a node that
+          // hasn't seen the approval yet and "revert". Wait and retry.
+          for (let attempt = 1; ; attempt++) {
+            try {
+              swapHash = await walletClient.sendTransaction({
+                to: router,
+                data,
+                value: 0n,
+                chain,
+                account,
+              })
+              break
+            } catch (err) {
+              if (attempt >= 4 || !/execution reverted/i.test(String(err))) throw err
+              await new Promise((r) => setTimeout(r, 2000 * attempt))
+            }
+          }
           const receipt = await publicClient.waitForTransactionReceipt({ hash: swapHash })
           if (receipt.status !== 'success') {
             swapHash = null
             throw new Error(`swap reverted on fee tier ${fee}`)
+          }
+          // A "successful" call that moved no stock to the user is still a failure.
+          const delivered = receipt.logs.some(
+            (l) =>
+              l.address.toLowerCase() === token.address.toLowerCase() &&
+              l.topics[0] === TRANSFER_TOPIC &&
+              l.topics[2]?.toLowerCase() === `0x${user.slice(2).padStart(64, '0')}`,
+          )
+          if (!delivered) {
+            swapHash = null
+            throw new Error(`swap sent no ${intent.companyId} to the user (tx ${receipt.transactionHash})`)
           }
           lastErr = null
           break

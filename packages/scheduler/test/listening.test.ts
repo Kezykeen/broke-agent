@@ -167,25 +167,39 @@ describe('cli scenario', () => {
   });
 });
 
-describe('rerunning after a failed trade', () => {
-  it('replaces a failed intent for the same plan, stock and day, but never a live one', async () => {
+describe('rerunning decisions', () => {
+  const later = (min: number) => new Date(ASOF.getTime() + min * 60_000);   // each run gets its own run id
+
+  it('a failed trade does not block a new decision', async () => {
     await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
     const first = await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'u', walletState });
     expect(first.intent).toMatchObject({ action: 'buy' });
-    // once it failed, a new decision takes its place
     await db.update(orderIntents).set({ state: 'failed' });
-    const later = (min: number) => new Date(ASOF.getTime() + min * 60_000);   // each run gets its own run id
     const retry = await runScenario(db, deps(), 'buy', 'nvda', later(1), { wallet: 'u', walletState });
     expect(retry.intent).toMatchObject({ action: 'buy', route: 'suggest' });
-    const rows = await db.select().from(orderIntents);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ state: 'created' });
+    const states = (await db.select().from(orderIntents)).map((r) => r.state).sort();
+    expect(states).toEqual(['created', 'failed']);
+  });
 
-    // a completed trade is kept, and blocks another buy today
-    await db.update(orderIntents).set({ state: 'confirmed' });
+  it('a newer run supersedes an unapproved suggestion; no once-a-day limit', async () => {
+    await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
+    await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'u', walletState });
+    const again = await runScenario(db, deps(), 'buy', 'nvda', later(1), { wallet: 'u', walletState });
+    expect(again).toMatchObject({ got: 'buy' });
+    // One pending suggestion per stock, the newer one. (Scenario runs delete their old
+    // unapproved rows; the scheduled run marks them expired instead.)
+    const pending = (await db.select().from(orderIntents)).filter((r) => r.state === 'created')
+    expect(pending).toHaveLength(1)
+    expect(new Date(pending[0]!.createdAt).toISOString()).toBe(later(1).toISOString())
+  });
+
+  it('a trade under way is kept; the same signal again is old news, not a second buy', async () => {
+    await db.update(buckets).set({ automation: 'copilot' }).where(eq(buckets.id, 'b1'));
+    await runScenario(db, deps(), 'buy', 'nvda', ASOF, { wallet: 'u', walletState });
+    await db.update(orderIntents).set({ route: 'execute', state: 'submitted' });
     const after = await runScenario(db, deps(), 'buy', 'nvda', later(2), { wallet: 'u', walletState });
-    expect(after).toMatchObject({ got: 'hold', stoppedAt: 'once_per_day', intent: null });
-    expect(await db.select().from(orderIntents)).toMatchObject([{ state: 'confirmed' }]);
+    expect(after).toMatchObject({ got: 'hold', stoppedAt: 'fresh_signal' });
+    expect(await db.select().from(orderIntents)).toMatchObject([{ state: 'submitted' }]);
   });
 });
 
