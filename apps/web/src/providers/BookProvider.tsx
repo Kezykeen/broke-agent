@@ -399,10 +399,19 @@ export function BookProvider({ children }: { children: ReactNode }) {
     const record = bookStateQuery.data
     if (!record?.intents?.length) return
     setState((prev) => {
-      const known = new Set(prev.intents.map((i) => i.key))
+      const known = new Map(prev.intents.map((i) => [i.key, i]))
       const fresh = record.intents!.filter((i) => !known.has(i.key))
-      if (!fresh.length) return prev
-      return { ...prev, intents: [...fresh, ...prev.intents], scores: record.scores ?? prev.scores }
+      // A failed or dismissed trade can be replaced by a new decision with the same key.
+      const dead = new Set(['failed', 'rejected', 'expired'])
+      const replaced = new Map(record.intents!
+        .filter((i) => { const mine = known.get(i.key); return mine && dead.has(mine.state) && !dead.has(i.state) })
+        .map((i) => [i.key, i]))
+      if (!fresh.length && !replaced.size) return prev
+      return {
+        ...prev,
+        intents: [...fresh, ...prev.intents.map((i) => replaced.get(i.key) ?? i)],
+        scores: record.scores ?? prev.scores,
+      }
     })
   }, [userId, bookStateQuery.data, bookStateQuery.dataUpdatedAt])
 
@@ -946,6 +955,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
     ],
   )
 
+  /** The suggestion as it was before Approve, to restore it if the trade fails. */
+  const lastSuggestion = useRef(new Map<string, BookState['intents'][number]>())
   const approveIntent = useCallback(async (key: string) => {
     setBusyKey(key)
     try {
@@ -998,6 +1009,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      lastSuggestion.current.set(key, found)
       const working = approveForExecution(found)
       setState((prev) => ({
         ...prev,
@@ -1011,7 +1023,12 @@ export function BookProvider({ children }: { children: ReactNode }) {
         ),
       }
       stateRef.current = approvedBook
-      await flushBook(approvedBook)
+      // Best effort: the trade endpoint approves a suggestion it finds in the database
+      // itself, so a save refused as out of date (another tab saved first) must not
+      // stop the trade.
+      await flushBook(approvedBook).catch((err) => {
+        console.warn('[book] save before trade failed; executing anyway', err)
+      })
 
       const headers = await authHeaders()
       const result = await executeTradeOnchain(
@@ -1047,6 +1064,17 @@ export function BookProvider({ children }: { children: ReactNode }) {
         toast.error('This trade could not be completed', 'Trade stopped')
       }
     } catch (err) {
+      // Put the suggestion back so it can be approved again, instead of leaving it
+      // stuck as "approved" with nothing running.
+      const original = stateRef.current.intents.find((i) => i.key === key)
+      if (original && original.state === 'created' && original.route === 'execute') {
+        const before = lastSuggestion.current.get(key)
+        if (before) {
+          const reverted = { ...stateRef.current, intents: stateRef.current.intents.map((i) => (i.key === key ? before : i)) }
+          stateRef.current = reverted
+          setState(reverted)
+        }
+      }
       toast.error(humanizeError(err, 'Could not complete trade'), 'Trade failed')
     } finally {
       setBusyKey(null)

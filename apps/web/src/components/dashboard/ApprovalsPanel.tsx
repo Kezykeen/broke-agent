@@ -205,7 +205,8 @@ export function ApprovalsPanel() {
                       </p>
                     </div>
                     <Badge tone="brand" className="normal-case tracking-normal">
-                      {intentStatusLabel(intent.state)}
+                      {/* approved (or Autopilot) but not sent yet: it waits for the trade run */}
+                      {intent.state === 'created' ? 'Queued' : intentStatusLabel(intent.state)}
                     </Badge>
                   </li>
                 )
