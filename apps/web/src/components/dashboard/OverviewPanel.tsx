@@ -5,15 +5,15 @@ import { Skeleton } from '../ui/Skeleton'
 import { OverviewRecommendationsEmpty } from './OverviewRecommendationsEmpty'
 import { OverviewChartCard } from './OverviewChartCard'
 import { OverviewWalletCard } from './OverviewWalletCard'
+import { OverviewPlansCard } from './OverviewPlansCard'
+import { OverviewQuoteStrip } from './OverviewQuoteStrip'
 import { QuoteCardsSkeleton } from './QuoteCardsSkeleton'
 import { useBook } from '../../providers/BookProvider'
 import { companyById } from '../../data/companies'
 import { formatBookNav } from '../../functions/emptyBook'
-import { formatMarketState } from '../../functions/formatMarketState'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { intentStatusDetail, intentStatusLabel } from '../../functions/intentCopy'
 import {
-  overviewAllocations,
   overviewBookNav,
   overviewSpend,
 } from '../../functions/overviewWallet'
@@ -61,13 +61,9 @@ export function OverviewPanel({
     activeId: activeBucketId,
     snapshot,
   })
-  const allocations = overviewAllocations(buckets, quotes)
   const quotesLoading =
     (bookHydrating || marketStatus === 'loading') && quotes.length === 0
-  const quoteSkeletonCount = Math.min(
-    Math.max(watchedSymbols.length || allocations.length || 4, 1),
-    5,
-  )
+  const quoteSkeletonCount = Math.min(Math.max(watchedSymbols.length || 4, 1), 4)
   const openCount = openPlans(buckets).length
 
   const kpis = [
@@ -129,37 +125,7 @@ export function OverviewPanel({
       {quotesLoading ? (
         <QuoteCardsSkeleton count={quoteSkeletonCount} />
       ) : quotes.length > 0 ? (
-        <div
-          className="grid gap-2"
-          style={{
-            gridTemplateColumns: `repeat(${Math.min(Math.max(quotes.length, 1), 5)}, minmax(0, 1fr))`,
-          }}
-        >
-          {quotes.map((q) => (
-            <Card key={q.symbol} className="min-w-0">
-              <CardContent className="pt-4 pb-4">
-                <div className="flex items-center justify-between gap-1.5">
-                  <p className="truncate font-mono text-sm font-medium text-fg">
-                    {q.symbol}
-                  </p>
-                  <Badge
-                    tone={q.changePct >= 0 ? 'success' : 'danger'}
-                    className="shrink-0 normal-case tracking-normal"
-                  >
-                    {q.changePct >= 0 ? '+' : ''}
-                    {q.changePct.toFixed(1)}%
-                  </Badge>
-                </div>
-                <p className="mt-1 font-mono text-lg font-semibold tabular-nums sm:text-xl">
-                  ${q.price.toFixed(2)}
-                </p>
-                <p className="mt-0.5 truncate font-mono text-[10px] text-fg-disabled">
-                  {formatMarketState(q.marketState)}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <OverviewQuoteStrip quotes={quotes} />
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr] lg:items-stretch">
         <OverviewChartCard />
@@ -194,92 +160,7 @@ export function OverviewPanel({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
-        <Card
-          className={cn(
-            'flex h-full flex-col',
-            bookHydrating && 'min-h-[158px] overflow-hidden',
-          )}
-        >
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <div>
-              <CardTitle>Allocations</CardTitle>
-              <p className="mt-0.5 text-xs text-fg-soft">Across all open plans</p>
-            </div>
-            {bookHydrating ? (
-              <Skeleton className="h-5 w-10 rounded-[6px]" />
-            ) : (
-              <Badge tone="neutral" className="normal-case tracking-normal">
-                {allocations.length} names
-              </Badge>
-            )}
-          </CardHeader>
-          <CardContent
-            className={cn(
-              'flex flex-1 flex-col',
-              !bookHydrating && 'min-h-[5.75rem]',
-            )}
-          >
-            {bookHydrating ? (
-              <ul
-                className="space-y-4"
-                role="status"
-                aria-label="Loading allocations"
-              >
-                <li>
-                  <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Skeleton className="h-4 w-12" />
-                      <Skeleton className="h-3.5 w-24" />
-                    </span>
-                    <Skeleton className="h-3 w-8" />
-                  </div>
-                  <div className="mb-1 flex justify-between">
-                    <Skeleton className="h-2.5 w-16" />
-                    <Skeleton className="h-2.5 w-20" />
-                  </div>
-                  <Skeleton className="h-1.5 w-full rounded-full" />
-                </li>
-              </ul>
-            ) : allocations.length === 0 ? (
-              <p className="text-sm text-fg-soft">
-                No allocations yet — pick stocks on a plan.
-              </p>
-            ) : (
-              <ul className="space-y-4">
-                {allocations.map((item) => {
-                  const company = companyById(item.companyId)
-                  return (
-                    <li key={item.companyId}>
-                      <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                        <span className="flex min-w-0 items-baseline gap-2">
-                          <span className="font-mono font-medium text-fg">
-                            {company?.ticker ?? item.companyId}
-                          </span>
-                          <span className="truncate text-fg-soft">
-                            {company?.name}
-                          </span>
-                        </span>
-                        <span className="shrink-0 font-mono text-xs text-fg-soft">
-                          {item.pct}%
-                        </span>
-                      </div>
-                      <div className="mb-1 flex justify-between font-mono text-[10px] text-fg-disabled">
-                        <span>Cash {formatUsdc(item.cashLeft)}</span>
-                        <span>Shares {formatUsdc(item.tokenHeld, 4)}</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-tertiary">
-                        <div
-                          className="h-full rounded-full bg-brand/80 transition-[width] duration-700 ease-out"
-                          style={{ width: `${item.pct}%` }}
-                        />
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <OverviewPlansCard onOpenPlans={onOpenPlans} />
 
         <Card className="flex h-full flex-col">
           <CardHeader className="flex flex-row items-center justify-between gap-3">

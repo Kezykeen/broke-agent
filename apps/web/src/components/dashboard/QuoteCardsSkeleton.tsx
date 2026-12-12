@@ -1,15 +1,13 @@
 import { Card, CardContent } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
 
-/** Matches live quote strip cards (symbol · change · price · market state). */
+/** Matches the overview quote cards, four across. */
 export function QuoteCardsSkeleton({ count = 4 }: { count?: number }) {
-  const n = Math.min(Math.max(count, 1), 5)
+  const n = Math.min(Math.max(count, 1), 4)
   return (
     <div
-      className="grid gap-2"
-      style={{
-        gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-      }}
+      className="grid gap-5"
+      style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
       role="status"
       aria-label="Loading live prices"
     >
