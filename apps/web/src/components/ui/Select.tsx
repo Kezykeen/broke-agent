@@ -126,7 +126,10 @@ export function Select({
           open && 'border-border-focus shadow-signal',
         )}
       >
-        <span className={cn(!selected && 'text-fg-disabled')}>
+        <span
+          className={cn('min-w-0 flex-1 truncate', !selected && 'text-fg-disabled')}
+          title={selected?.label}
+        >
           {selected?.label ?? placeholder}
         </span>
         <ChevronDown

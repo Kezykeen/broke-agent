@@ -3,18 +3,20 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
-import type { ChartRange } from '@broke-agent/marketdata'
+import type { ChartRange, StockLinePoint } from '@broke-agent/marketdata'
 import { Card, CardContent, CardHeader } from '../ui/Card'
 import { Skeleton } from '../ui/Skeleton'
 import { useBook } from '../../providers/BookProvider'
 import { useMarketSeries } from '../../hooks/useMarketSeries'
 import { companyByTicker } from '../../data/companies'
 import { formatBookNav } from '../../functions/emptyBook'
+import { formatGain, gainTone, holdingsFrom } from '../../functions/holdings'
 import { overviewBookNav } from '../../functions/overviewWallet'
 import {
   CHART_RANGE_OPTIONS,
@@ -23,6 +25,8 @@ import {
   chartTicks,
   chartTooltipLabel,
   formatChangePct,
+  formatPercentTick,
+  percentScale,
   saveChartRange,
   savedChartRange,
 } from '../../functions/chartRange'
@@ -31,12 +35,22 @@ import { cn } from '../../lib/cn'
 const AXIS_TICK = { fill: 'var(--fg-soft)', fontSize: 11, fontFamily: 'IBM Plex Mono' }
 
 /**
+ * One colour per watched stock (the list holds at most 5), checked for
+ * colour-blind separation and contrast on the dark card. Green and red are
+ * left out on purpose: they mean up and down elsewhere in the app. A stock
+ * keeps its colour when others are hidden.
+ */
+const STOCK_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b']
+const stockColor = (i: number) => STOCK_COLORS[i % STOCK_COLORS.length]!
+
+/**
  * Overview chart with timeline buttons (1D to 1Y). Before the user owns
- * anything it charts the watch list as an index (100 = start of the range);
- * once they do, the same movement is scaled to their portfolio value.
+ * anything it draws one line per watched stock: its percent change since the
+ * start of the range, with a key that can hide or show each line. Once they
+ * own stocks it shows their portfolio value instead.
  */
 export function OverviewChartCard() {
-  const { buckets, quotes, watchedSymbols, bookHydrating, marketStatus } = useBook()
+  const { buckets, quotes, trades, watchedSymbols, bookHydrating, marketStatus } = useBook()
   const [range, setRange] = useState<ChartRange>(savedChartRange)
   const series = useMarketSeries(watchedSymbols, range, !bookHydrating)
   // While a new range loads, the old line stays up: label it by the range it really shows.
@@ -66,6 +80,27 @@ export function OverviewChartCard() {
     data && data.range === shown && data.members?.length
       ? data.members
       : watchedSymbols.map((symbol) => ({ symbol: symbol.toUpperCase(), changePct: null }))
+  const [hidden, setHidden] = useState<string[]>([])
+  const visible = members.filter((m) => !hidden.includes(m.symbol))
+  function toggle(symbol: string) {
+    setHidden((h) =>
+      h.includes(symbol)
+        ? h.filter((x) => x !== symbol)
+        : visible.length > 1 // always keep at least one line
+          ? [...h, symbol]
+          : h,
+    )
+  }
+  const lines: StockLinePoint[] = data?.range === shown ? (data.lines ?? []) : []
+  // Y-axis fits the visible lines (and always includes 0%, the starting point).
+  const lineVals = lines.flatMap((p) =>
+    visible.map((m) => p.values[m.symbol]).filter((v): v is number => v != null),
+  )
+  const lineScale = lineVals.length ? percentScale(lineVals) : null
+  const lineTicks = useMemo(
+    () => chartTicks(lines.map((p) => p.t), shown, narrow ? 4 : 7),
+    [lines, shown, narrow],
+  )
   const loading = bookHydrating || (series.isLoading && !data)
   const switching = series.isFetching && data?.range !== range
   const closedDay = shown === '1d' && data != null && data.marketState !== 'REGULAR'
@@ -76,12 +111,16 @@ export function OverviewChartCard() {
   }
 
   const headline = isBook ? formatBookNav(overviewBookNav(buckets, quotes)) : change != null ? formatChangePct(change) : '—'
+  // Real gain or loss on the stocks the user owns, against what they paid.
+  const owned = holdingsFrom(buckets, quotes, trades)
   const sub = isBook
-    ? change != null
-      ? `${formatChangePct(change)} ${option.period} · all open plans`
+    ? owned.paidTotal > 0
+      ? '' // shown as the coloured gain line below the value instead
       : 'Marked to live prices · all open plans'
     : change != null
-      ? `Your watch list ${option.period}${closedDay ? ' · market closed, last session' : ''}`
+      ? closedDay
+        ? 'Market closed: showing the last session'
+        : ''
       : series.isError || marketStatus === 'error'
         ? 'Price history unavailable'
         : 'No price history yet'
@@ -100,15 +139,22 @@ export function OverviewChartCard() {
             </>
           ) : (
             <>
-              <p
-                className={cn(
-                  'mt-2 font-mono text-4xl font-semibold tracking-tight',
-                  !isBook && change != null && (change >= 0 ? 'text-fg-success' : 'text-fg-danger'),
-                )}
-              >
-                {headline}
-              </p>
-              <p className="mt-1 font-mono text-[10px] text-fg-disabled">{sub}</p>
+              {isBook ? (
+                <>
+                  <p className="mt-2 font-mono text-4xl font-semibold tracking-tight">{headline}</p>
+                  {owned.paidTotal > 0 && (
+                    <p className="mt-1 font-mono text-[12px]">
+                      <span className={gainTone(owned.gainTotal)}>{formatGain(owned.gainTotal, owned.gainPct)}</span>
+                      <span className="text-fg-soft"> on your stocks since you bought</span>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-2 text-xl font-semibold tracking-tight text-fg">
+                  How your stocks moved {option.period === 'today' ? 'today' : `over the ${option.period}`}
+                </p>
+              )}
+              {sub && <p className="mt-1 font-mono text-[10px] text-fg-disabled">{sub}</p>}
             </>
           )}
         </div>
@@ -132,21 +178,39 @@ export function OverviewChartCard() {
         </div>
       </CardHeader>
       <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2">
-        <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-fg-disabled">
-          Average of
-        </span>
-        {members.map((m) => {
+        {isBook && (
+          <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-fg-disabled">
+            Average of
+          </span>
+        )}
+        {members.map((m, i) => {
           const company = companyByTicker(m.symbol)
+          const off = !isBook && hidden.includes(m.symbol)
+          const Tag = isBook ? 'span' : 'button'
           return (
-            <span
+            <Tag
               key={m.symbol}
+              {...(isBook
+                ? {}
+                : {
+                    type: 'button' as const,
+                    'aria-pressed': !off,
+                    onClick: () => toggle(m.symbol),
+                  })}
               title={
                 company
-                  ? `${company.name}: ${m.changePct != null ? formatChangePct(m.changePct) : 'no prices'} ${option.period}`
+                  ? `${company.name}: ${m.changePct != null ? formatChangePct(m.changePct) : 'no prices'} ${option.period}${isBook ? '' : off ? ' · click to show' : ' · click to hide'}`
                   : undefined
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-sunken/40 px-2.5 py-0.5 font-mono text-[11px]"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-sunken/40 px-2.5 py-0.5 font-mono text-[11px] transition-opacity',
+                !isBook && 'cursor-pointer hover:border-fg-soft/40',
+                off && 'opacity-40',
+              )}
             >
+              {!isBook && (
+                <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: stockColor(i) }} />
+              )}
               <span className="text-fg">{m.symbol}</span>
               {m.changePct != null ? (
                 <span className={m.changePct >= 0 ? 'text-fg-success' : 'text-fg-danger'}>
@@ -155,7 +219,7 @@ export function OverviewChartCard() {
               ) : (
                 <span className="text-fg-disabled">{data ? 'no prices' : '…'}</span>
               )}
-            </span>
+            </Tag>
           )
         })}
       </div>
@@ -166,12 +230,75 @@ export function OverviewChartCard() {
               <Skeleton key={i} className="min-w-0 flex-1 rounded-[3px]" style={{ height: `${h}%` }} />
             ))}
           </div>
-        ) : points.length === 0 ? (
+        ) : (isBook ? points.length === 0 : lines.length === 0) ? (
           <div className="grid h-full place-items-center">
             <p className="font-mono text-sm text-fg-soft">
               {series.isError ? 'Couldn’t load prices for this timeline' : 'No chart data for this watch list yet'}
             </p>
           </div>
+        ) : !isBook ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={lines} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
+              <CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="0" />
+              <XAxis
+                dataKey="t"
+                axisLine={false}
+                tickLine={false}
+                tick={AXIS_TICK}
+                tickFormatter={(t: number) => chartTick(t, shown)}
+                ticks={lineTicks}
+                interval={0}
+                minTickGap={8}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={AXIS_TICK}
+                width={56}
+                domain={lineScale?.domain}
+                ticks={lineScale?.ticks}
+                tickFormatter={formatPercentTick}
+              />
+              <ReferenceLine y={0} stroke="var(--fg-disabled)" strokeDasharray="4 4" />
+              <Tooltip
+                cursor={{ stroke: 'var(--fg-disabled)', strokeWidth: 1 }}
+                content={({ active, label, payload }) =>
+                  active && payload?.length ? (
+                    <div className="rounded-[8px] border border-border bg-surface-overlay px-3 py-2 font-mono text-[12px] text-fg shadow-lg">
+                      <p className="mb-1 text-fg-soft">{chartTooltipLabel(Number(label), shown)}</p>
+                      {[...payload]
+                        .sort((a, b) => Number(b.value) - Number(a.value))
+                        .map((p) => (
+                          <p key={String(p.name)} className="flex items-center gap-2">
+                            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: p.color }} />
+                            <span className="w-12">{p.name}</span>
+                            <span className={Number(p.value) >= 0 ? 'text-fg-success' : 'text-fg-danger'}>
+                              {formatChangePct(Number(p.value))}
+                            </span>
+                          </p>
+                        ))}
+                    </div>
+                  ) : null
+                }
+              />
+              {members.map((m, i) =>
+                hidden.includes(m.symbol) ? null : (
+                  <Line
+                    key={m.symbol}
+                    name={m.symbol}
+                    type="monotone"
+                    dataKey={(p: StockLinePoint) => p.values[m.symbol]}
+                    stroke={stockColor(i)}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, fill: stockColor(i), stroke: 'var(--surface)', strokeWidth: 2 }}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                ),
+              )}
+            </LineChart>
+          </ResponsiveContainer>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={points} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>

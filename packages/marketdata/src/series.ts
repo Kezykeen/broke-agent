@@ -22,11 +22,23 @@ export type IndexPoint = {
   value: number
 }
 
+export type StockLinePoint = {
+  /** Epoch milliseconds. */
+  t: number
+  /** Symbol -> percent change since the start of the range. */
+  values: Record<string, number>
+}
+
 export type IndexSeries = {
   range: ChartRange
   points: IndexPoint[]
   /** Change over the range, in percent; null when there is no data. */
   changePct: number | null
+  /**
+   * Each stock's own line: percent change from its first price in the range,
+   * on shared timestamps (a stock with no point at a time keeps its last value).
+   */
+  lines: StockLinePoint[]
   /** Each stock in the index and its own change over the range (null: no prices came back). */
   members: { symbol: string; changePct: number | null }[]
   /** REGULAR, PRE, POST or CLOSED, from the first symbol that answered. */
@@ -70,8 +82,35 @@ export function indexFromSeries(
   return thin(out, MAX_POINTS)
 }
 
+/** Every stock's percent change since its first price, on shared timestamps. */
+export function stockLines(
+  series: { symbol: string; points: { t: number; close: number }[] }[],
+): StockLinePoint[] {
+  const usable = series.filter((s) => s.points.length > 0)
+  if (usable.length === 0) return []
+  const times = [...new Set(usable.flatMap((s) => s.points.map((p) => p.t)))].sort((a, b) => a - b)
+  const cursors = usable.map(() => 0)
+  const last: (number | null)[] = usable.map(() => null)
+  const out: StockLinePoint[] = []
+  for (const t of times) {
+    const values: Record<string, number> = {}
+    usable.forEach((s, i) => {
+      while (cursors[i]! < s.points.length && s.points[cursors[i]!]!.t <= t) {
+        last[i] = s.points[cursors[i]!]!.close
+        cursors[i]! += 1
+      }
+      const first = s.points[0]!.close
+      if (last[i] != null && first > 0) {
+        values[s.symbol] = Math.round((last[i]! / first - 1) * 10000) / 100
+      }
+    })
+    out.push({ t, values })
+  }
+  return thin(out, MAX_POINTS)
+}
+
 /** Keep at most `max` points, evenly spaced, always including the last one. */
-function thin(points: IndexPoint[], max: number): IndexPoint[] {
+function thin<T>(points: T[], max: number): T[] {
   if (points.length <= max) return points
   const step = (points.length - 1) / (max - 1)
   return Array.from({ length: max }, (_, i) => points[Math.round(i * step)]!)
@@ -91,6 +130,7 @@ export async function fetchIndexSeries(symbols: string[], range: ChartRange): Pr
     points,
     changePct:
       first != null && end != null && first > 0 ? Math.round((end / first - 1) * 10000) / 100 : null,
+    lines: stockLines(ok),
     members: symbols.map((symbol, i) => {
       const pts = results[i]?.points ?? []
       const a = pts[0]?.close

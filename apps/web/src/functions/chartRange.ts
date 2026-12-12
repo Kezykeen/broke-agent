@@ -84,3 +84,26 @@ export function chartScale(values: number[]): { domain: [number, number]; ticks:
   const hi = max + pad
   return { domain: [lo, hi], ticks: [lo, (lo + hi) / 2, hi] }
 }
+
+/**
+ * Y-axis for percent-change lines: round steps (1, 2, 2.5, 5, 10, 20, 25, 50…)
+ * that always include 0%, about four or five labels in all.
+ */
+export function percentScale(values: number[]): { domain: [number, number]; ticks: number[] } {
+  const min = Math.min(0, ...values)
+  const max = Math.max(0, ...values)
+  const raw = Math.max((max - min) / 4, 0.5)
+  const pow = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((st) => st >= raw) ?? 10 * pow
+  const lo = Math.floor(min / step) * step
+  const hi = Math.ceil(max / step) * step
+  const ticks: number[] = []
+  for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(Math.round(v * 100) / 100)
+  return { domain: [lo, hi], ticks }
+}
+
+export function formatPercentTick(v: number): string {
+  if (v === 0) return '0%'
+  const digits = Number.isInteger(v) ? 0 : 1
+  return `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`
+}
