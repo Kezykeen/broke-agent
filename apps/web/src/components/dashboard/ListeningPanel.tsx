@@ -109,9 +109,9 @@ export function ListeningPanel() {
             <PanelEmptyState
               visual="listen"
               title="Nothing to listen for yet"
-              body="News validity follows your listen list. Add companies in Settings and we’ll watch filings, headlines, and posts for them."
-              actionLabel="Open Settings"
-              onAction={() => navigate(appPath('settings'))}
+              body="News follows the stocks on your open plans. Add companies on a plan and we’ll watch filings, headlines, and posts for them."
+              actionLabel="Open Plans"
+              onAction={() => navigate(appPath('plans'))}
             />
           ) : isLoading ? (
             <div className="space-y-3">

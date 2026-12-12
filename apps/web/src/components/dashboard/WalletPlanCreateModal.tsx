@@ -38,7 +38,7 @@ export function WalletPlanCreateModal({
       open={open}
       onClose={onClose}
       title="New plan"
-      description="Creates a paused plan with draft spend. Activate on-chain when you are ready to trade."
+      description="Creates a paused plan with draft spend. Set its stocks and mix on the plan page, then activate spend when you are ready to trade."
       dismissible={!busy}
       className="max-h-[min(94vh,860px)] max-w-2xl"
     >

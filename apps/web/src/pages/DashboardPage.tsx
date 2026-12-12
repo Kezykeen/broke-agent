@@ -10,7 +10,6 @@ import {
   PlanDetailPanel,
   PlansPanel,
   ResearchPanel,
-  SettingsPanel,
   Sidebar,
   TradesPanel,
   WalletConnectButton,
@@ -29,12 +28,9 @@ import {
   analyticsChildren,
   appPath,
   isAppSection,
-  isSettingsTab,
   navMain,
-  settingsChildren,
-  settingsPath,
+  planPath,
   type AppSection,
-  type SettingsTab,
 } from '../data/dashboardNav'
 import { formatNetworkLabel } from '../functions/formatNetworkLabel'
 import { spendLockReason } from '../functions/spendLockReason'
@@ -73,8 +69,6 @@ export function DashboardPage() {
       : null
 
   const planId = section === 'plans' && sub ? sub : undefined
-  const settingsTab: SettingsTab | null =
-    section === 'settings' && isSettingsTab(sub) ? sub : null
 
   // Kill document scroll while the app shell is mounted (body/html can otherwise
   // still move and show empty black below the fixed layout).
@@ -109,20 +103,15 @@ export function DashboardPage() {
     if (active === 'plans' && planId) {
       return bucket.id === planId ? bucket.name || 'Plan' : 'Plan'
     }
-    if (active === 'settings') {
-      return (
-        settingsChildren.find((c) => c.id === settingsTab)?.label ?? 'Settings'
-      )
-    }
     const all = [
       ...navMain,
       ...analyticsChildren.map((c) => ({ id: c.id, label: c.label })),
       adminNavItem,
     ]
     return all.find((n) => n.id === active)?.label ?? 'Overview'
-  }, [active, planId, settingsTab, bucket.id, bucket.name])
+  }, [active, planId, bucket.id, bucket.name])
 
-  const planScoped = active === 'plans' || active === 'settings'
+  const planScoped = active === 'plans'
   const spend = planScoped
     ? spendLockReason(bucket, snapshot)
     : overviewSpendLock(
@@ -143,8 +132,8 @@ export function DashboardPage() {
   if (!section) {
     return <Navigate to={appPath('overview')} replace />
   }
-  if (section === 'settings' && !settingsTab) {
-    return <Navigate to={settingsPath('preferences')} replace />
+  if (section === 'settings') {
+    return <Navigate to={planPath(activeBucketId)} replace />
   }
   // Stray /app/wallet/:id style paths — drop the junk segment.
   if (sub && section !== 'plans' && section !== 'settings') {
@@ -173,7 +162,6 @@ export function DashboardPage() {
         <aside className="hidden h-full w-60 shrink-0 border-r border-border bg-surface px-3 py-4 lg:block">
           <Sidebar
             active={active}
-            settingsTab={settingsTab}
             analyticsOpen={analyticsOpen}
             setAnalyticsOpen={setAnalyticsOpen}
             riskLabel={riskLabel}
@@ -202,7 +190,6 @@ export function DashboardPage() {
               </div>
               <Sidebar
                 active={active}
-                settingsTab={settingsTab}
                 analyticsOpen={analyticsOpen}
                 setAnalyticsOpen={setAnalyticsOpen}
                 onNavigate={() => setSidebarOpen(false)}
@@ -303,9 +290,6 @@ export function DashboardPage() {
               {active === 'wallet' && <WalletPanel />}
               {active === 'signals' && <IdeasPanel />}
               {active === 'execution' && <TradesPanel />}
-              {active === 'settings' && settingsTab && (
-                <SettingsPanel tab={settingsTab} />
-              )}
               {active === 'research' && <ResearchPanel />}
               {active === 'listening' && <ListeningPanel />}
               {active === 'admin' && isAdmin && <AdminPanel />}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { cn } from '../../lib/cn'
 import type { Bucket } from '@broke-agent/contracts'
 import { Button } from '../ui/Button'
 import { Skeleton } from '../ui/Skeleton'
@@ -12,6 +13,8 @@ import {
   WalletSpendCard,
   WalletSpendCardSkeleton,
 } from './WalletSpendCard'
+import { PlanAssetsPanel } from './PlanAssetsPanel'
+import { PlanTradeHistory } from './PlanTradeHistory'
 import { useBook } from '../../providers/BookProvider'
 import { spendLockReason } from '../../functions/spendLockReason'
 import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
@@ -41,6 +44,7 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
   const target = buckets.find((b) => b.id === planId)
   const [ready, setReady] = useState(bucket.id === planId)
   const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState<'overview' | 'mix' | 'activity'>('overview')
   const [name, setName] = useState(bucket.name)
   const [risk, setRisk] = useState<Bucket['risk']>(bucket.risk)
   const [automation, setAutomation] = useState<Bucket['automation']>(
@@ -82,6 +86,10 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
     setPeriodDays(String(bucket.permission.periodDays || 30))
     setEditing(false)
   }, [bucket.id, bucket.name, bucket.risk, bucket.automation, bucket.permission, planId])
+
+  useEffect(() => {
+    setTab('overview')
+  }, [planId])
 
   if (!target && !bookHydrating) {
     return <Navigate to={planPath()} replace />
@@ -137,35 +145,6 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
         )}
       </div>
 
-      <WalletSpendCard
-        spend={spend}
-        spenderReady={walletConfig.data?.spenderConfigured ?? false}
-        capUsdc={capUsdc}
-        periodDays={periodDays}
-        expiresLabel={expiresLabel}
-        busyKey={busyKey}
-        connected={Boolean(connectedAddress)}
-        planActive={bucket.status === 'active'}
-        planClosed={closed}
-        hasOnChainGrant={hasOnChainGrant}
-        readOnly={closed}
-        onCapChange={setCapUsdc}
-        onPeriodChange={setPeriodDays}
-        onRenew={() => {
-          void renewSpendPermission({
-            usdcCapUsdc: Number(capUsdc) || 500,
-            periodDays: Number(periodDays) || 30,
-          }).catch(() => {
-            /* toasted */
-          })
-        }}
-        onPause={() => {
-          void pauseSpendPermission().catch(() => {
-            /* toasted */
-          })
-        }}
-      />
-
       <WalletPlanDetail
         bucket={bucket}
         name={name}
@@ -199,6 +178,70 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
             })
         }}
       />
+
+      <div
+        role="tablist"
+        aria-label="Plan sections"
+        className="flex gap-1 rounded-[10px] border border-border bg-surface-sunken/40 p-1"
+      >
+        {(
+          [
+            ['overview', 'Overview'],
+            ['mix', 'Mix'],
+            ['activity', 'Activity'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              'flex-1 rounded-[8px] px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider transition-colors',
+              tab === id
+                ? 'bg-surface text-fg shadow-sm'
+                : 'text-fg-soft hover:text-fg',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' ? (
+        <WalletSpendCard
+          spend={spend}
+          spenderReady={walletConfig.data?.spenderConfigured ?? false}
+          capUsdc={capUsdc}
+          periodDays={periodDays}
+          expiresLabel={expiresLabel}
+          busyKey={busyKey}
+          connected={Boolean(connectedAddress)}
+          planActive={bucket.status === 'active'}
+          planClosed={closed}
+          hasOnChainGrant={hasOnChainGrant}
+          readOnly={closed}
+          onCapChange={setCapUsdc}
+          onPeriodChange={setPeriodDays}
+          onRenew={() => {
+            void renewSpendPermission({
+              usdcCapUsdc: Number(capUsdc) || 500,
+              periodDays: Number(periodDays) || 30,
+            }).catch(() => {
+              /* toasted */
+            })
+          }}
+          onPause={() => {
+            void pauseSpendPermission().catch(() => {
+              /* toasted */
+            })
+          }}
+        />
+      ) : null}
+
+      {tab === 'mix' ? <PlanAssetsPanel bucket={bucket} /> : null}
+      {tab === 'activity' ? <PlanTradeHistory planId={bucket.id} /> : null}
     </div>
   )
 }
@@ -215,8 +258,9 @@ function PlanDetailSkeleton() {
         <BackLink />
         <Skeleton className="h-8 w-24 rounded-[8px]" />
       </div>
-      <WalletSpendCardSkeleton />
       <WalletPlanDetailSkeleton />
+      <Skeleton className="h-10 w-full rounded-[10px]" />
+      <WalletSpendCardSkeleton />
     </div>
   )
 }
