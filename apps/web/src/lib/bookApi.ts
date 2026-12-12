@@ -51,14 +51,36 @@ type BookStateResponse = {
 
 type AuthHeaders = Record<string, string>
 
+export async function openWalletSession(authHeaders: AuthHeaders): Promise<void> {
+  const res = await fetch('/api/wallet/session', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json', ...authHeaders },
+  })
+  if (!res.ok) {
+    const raw = await res.text()
+    throw new ApiError(res.status, raw ? JSON.parse(raw) : {})
+  }
+}
+
+export async function closeWalletSession(): Promise<void> {
+  await fetch('/api/wallet/session', {
+    method: 'DELETE',
+    credentials: 'include',
+  }).catch(() => {
+    /* disconnect should still continue */
+  })
+}
+
 export async function fetchBookState(
   userId: string,
-  authHeaders: AuthHeaders,
+  authHeaders: AuthHeaders = {},
 ): Promise<BookDurableRecord | null> {
   try {
     const res = await fetch(
       `/api/book/state?userId=${encodeURIComponent(userId)}`,
       {
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
           ...authHeaders,
@@ -94,6 +116,7 @@ export async function putBookState(
 ): Promise<BookDurableRecord> {
   const res = await fetch('/api/book/state', {
     method: 'PUT',
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',

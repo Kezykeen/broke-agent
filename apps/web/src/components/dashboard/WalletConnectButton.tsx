@@ -4,6 +4,8 @@ import { useAccount, useConnect, useDisconnect } from 'wagmi'
 import { Button } from '../ui/Button'
 import { humanizeError } from '../../functions/humanizeError'
 import { useToast } from '../../providers/ToastProvider'
+import { markWalletLoginIntent, clearWalletAuth } from '../../lib/walletAuth'
+import { closeWalletSession } from '../../lib/bookApi'
 
 export function WalletConnectButton() {
   const { address, isConnected, isConnecting } = useAccount()
@@ -31,6 +33,8 @@ export function WalletConnectButton() {
         size="sm"
         className="border border-border bg-transparent text-fg-soft hover:border-border-strong hover:bg-surface hover:text-fg"
         onClick={() => {
+          clearWalletAuth()
+          void closeWalletSession()
           disconnect()
           navigate('/', { replace: true })
         }}
@@ -52,6 +56,7 @@ export function WalletConnectButton() {
         connecting.current = true
         toastedError.current = null
         reset()
+        markWalletLoginIntent()
         connect({ connector })
       }}
     >

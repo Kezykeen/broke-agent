@@ -78,9 +78,13 @@ export function sendJson(
   status: number,
   body: unknown,
   cache = 'no-store',
+  headers?: Record<string, string>,
 ): void {
   res.setHeader('content-type', 'application/json')
   res.setHeader('cache-control', cache)
+  if (headers) {
+    for (const [key, value] of Object.entries(headers)) res.setHeader(key, value)
+  }
   res.status(status).json(body)
 }
 

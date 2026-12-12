@@ -4,6 +4,7 @@ import { handleBookStateApi } from './bookState.ts'
 import { handleInsightsApi } from './news.ts'
 import { handleTradesApi } from './trades.ts'
 import { handleWalletApi } from './wallet.ts'
+import { handleWalletSession } from './walletSession.ts'
 import { handleX402Api } from './x402.ts'
 import type { ApiResult } from './types.ts'
 
@@ -43,6 +44,9 @@ export async function handleAppApi(
   }
   if (path.startsWith('/api/market')) {
     return handleMarketApi(method, path, searchParams)
+  }
+  if (path === '/api/wallet/session') {
+    return handleWalletSession(method, headers)
   }
   if (path.startsWith('/api/wallet')) {
     return handleWalletApi(method, path)

@@ -69,6 +69,11 @@ function apiMiddleware(): Connect.NextHandleFunction {
             ? 'public, max-age=30'
             : 'no-store',
         )
+        if (result.headers) {
+          for (const [key, value] of Object.entries(result.headers)) {
+            res.setHeader(key, value)
+          }
+        }
         res.end(JSON.stringify(result.body))
       } catch (err) {
         if (res.writableEnded) return

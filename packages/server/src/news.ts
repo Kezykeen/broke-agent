@@ -8,7 +8,7 @@ import {
 
 /** Keep in sync with packages/research SIGNAL_VERSION — avoid importing research on Vercel. */
 const SIGNAL_VERSION = 'R/1.0.0'
-import { requireWalletAuth } from './walletAuth.ts'
+import { requireWalletAuth } from './walletSession.ts'
 import { listDecisions } from './decisions.ts'
 import { parseJson, stringifyJson } from './serialize.ts'
 import type { ApiResult } from './types.ts'

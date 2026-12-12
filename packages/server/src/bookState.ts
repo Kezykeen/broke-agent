@@ -4,7 +4,7 @@ import {
 } from '@broke-agent/db'
 import { readBookRecord, writeBookRecord, type BookRecord } from './bookStore.ts'
 import { parseJson, stringifyJson } from './serialize.ts'
-import { requireWalletAuth } from './walletAuth.ts'
+import { requireWalletAuth } from './walletSession.ts'
 import type { ApiResult } from './types.ts'
 
 /** Encode bigints as {__bigint} so JSON.stringify never throws. */

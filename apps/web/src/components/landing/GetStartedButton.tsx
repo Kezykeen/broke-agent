@@ -6,6 +6,7 @@ import { Button } from '../ui/Button'
 import { humanizeError } from '../../functions/humanizeError'
 import { cn } from '../../lib/cn'
 import { useToast } from '../../providers/ToastProvider'
+import { markWalletLoginIntent } from '../../lib/walletAuth'
 
 type GetStartedButtonProps = {
   className?: string
@@ -60,7 +61,10 @@ export function GetStartedButton({
     navigated.current = false
     toastedError.current = null
     reset()
-    if (connector) connect({ connector })
+    if (connector) {
+      markWalletLoginIntent()
+      connect({ connector })
+    }
   }
 
   return (

@@ -9,7 +9,7 @@ import {
   appNetwork,
   x402AllowBudgetSettlement,
 } from './config.ts'
-import { requireWalletAuth } from './walletAuth.ts'
+import { requireWalletAuth } from './walletSession.ts'
 import type {
   ApiResult,
   X402PayKind,

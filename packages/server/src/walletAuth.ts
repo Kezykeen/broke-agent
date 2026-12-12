@@ -76,7 +76,7 @@ export function buildAuthMessage(address: string, timestampSec: number): string 
  * Verify wallet ownership for book/x402 routes.
  * Requires x-broke-address, x-broke-timestamp, x-broke-signature.
  */
-export async function requireWalletAuth(
+export async function requireWalletSignature(
   headers: Record<string, string | string[] | undefined>,
   expectedAddress?: string,
 ): Promise<{ address: string } | { error: string; status: number }> {
@@ -115,6 +115,13 @@ export async function requireWalletAuth(
     return { status: 401, error: 'Invalid wallet signature' }
   }
   return { address: addr }
+}
+
+export async function requireWalletAuth(
+  headers: Record<string, string | string[] | undefined>,
+  expectedAddress?: string,
+): Promise<{ address: string } | { error: string; status: number }> {
+  return requireWalletSignature(headers, expectedAddress)
 }
 
 export { AUTH_TTL_SEC, DOMAIN }

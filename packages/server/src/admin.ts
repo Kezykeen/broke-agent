@@ -17,7 +17,7 @@ import { GAS_ALERT_TRADES, readSpenderGas } from '@broke-agent/executor/onchain'
 import { listAdminCommands, queueAdminCommand } from './adminCommandsApi.ts'
 import { AdminDbError, deleteRow, getRow, listTables, tableRows, updateRow } from './adminDb.ts'
 import { isAdminWallet } from './adminWallets.ts'
-import { requireWalletAuth } from './walletAuth.ts'
+import { requireWalletAuth } from './walletSession.ts'
 import { stringifyJson } from './serialize.ts'
 import type { AdminOverview, ApiResult, JobSummary } from './types.ts'
 

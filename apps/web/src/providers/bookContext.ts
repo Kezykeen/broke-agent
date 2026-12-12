@@ -46,6 +46,10 @@ export type BookContextValue = BookState & {
   bookHydrating: boolean
   /** True when the book cannot load until the wallet signs again. */
   walletAuthNeeded: boolean
+  /** True while a wallet signature request is open. */
+  walletAuthSigning: boolean
+  /** True when the next click should open the wallet signature. */
+  walletAuthPending: boolean
   /** Sign from a click, then reload the book. */
   confirmWalletAuth: () => Promise<void>
   /**

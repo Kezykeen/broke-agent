@@ -40,6 +40,7 @@ import { useUsdcBalance } from '../hooks/useUsdcBalance'
 import {
   durableFromBook,
   fetchBookState,
+  openWalletSession,
   putBookState,
   type BookDurableRecord,
 } from '../lib/bookApi'
@@ -47,6 +48,7 @@ import { executeTradeOnchain, retryTrade } from '../lib/tradesApi'
 import { readSpendPermissionStatus } from '../lib/chain/spendPermission'
 import {
   clearWalletAuth,
+  clearWalletLoginIntent,
   getWalletAuthHeaders,
   peekWalletAuthHeaders,
   WalletAuthRequiredError,
@@ -250,6 +252,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | undefined>(wagmiAddress)
   const [state, setState] = useState<BookState>(() => initialState(userId))
   const [bookReady, setBookReady] = useState(() => !wagmiAddress)
+  const [walletAuthSigning, setWalletAuthSigning] = useState(false)
+  const [walletAuthBlocked, setWalletAuthBlocked] = useState(false)
   const marketSymbols = unionPlanSymbols(state.buckets, state.watchedSymbols)
   const marketQuery = useMarketFeed(marketSymbols, bookReady)
   const [busyKey, setBusyKey] = useState<string | null>(null)
@@ -272,9 +276,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }
       const interactive = opts?.interactive !== false
       if (!interactive) {
-        const cached = peekWalletAuthHeaders(wagmiAddress)
-        if (!cached) throw new WalletAuthRequiredError()
-        return cached
+        return peekWalletAuthHeaders(wagmiAddress) ?? {}
       }
       const provider = (await connector.getProvider()) as {
         request: (args: {
@@ -288,25 +290,38 @@ export function BookProvider({ children }: { children: ReactNode }) {
   )
 
   const confirmWalletAuth = useCallback(async () => {
-    await authHeaders({ interactive: true })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.book.state(userId) })
+    setWalletAuthSigning(true)
+    try {
+      const headers = await authHeaders({ interactive: true })
+      await openWalletSession(headers)
+      clearWalletLoginIntent()
+      setWalletAuthBlocked(false)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.book.state(userId) })
+    } finally {
+      setWalletAuthSigning(false)
+    }
   }, [authHeaders, queryClient, userId])
 
   const bookStateQuery = useQuery({
     queryKey: queryKeys.book.state(userId),
     queryFn: async () => {
-      // Load and poll with a cached signature only. A missing session waits
-      // for an explicit confirm click so Coinbase is not opened on refresh.
       const cached =
         wagmiAddress != null ? peekWalletAuthHeaders(wagmiAddress) : null
-      if (!cached) throw new WalletAuthRequiredError()
-      return fetchBookState(userId, cached)
+      try {
+        const record = await fetchBookState(userId, cached ?? {})
+        if (cached) void openWalletSession(cached).catch(() => undefined)
+        return record
+      } catch (err) {
+        const status = err instanceof Error && 'status' in err ? Number((err as { status?: number }).status) : 0
+        const message = err instanceof Error ? err.message : String(err)
+        if (status === 401 || status === 403 || /auth|signature|401/i.test(message)) {
+          throw new WalletAuthRequiredError()
+        }
+        throw err
+      }
     },
     staleTime: 0,
-    // Re-read every 30s while the auth session is fresh. When it expires,
-    // stop polling until the next user action refreshes the signature.
-    refetchInterval: () =>
-      wagmiAddress && peekWalletAuthHeaders(wagmiAddress) ? 30_000 : false,
+    refetchInterval: () => (wagmiAddress ? 30_000 : false),
     enabled: Boolean(wagmiAddress && connector),
     retry: (count, err) => {
       if (err instanceof WalletAuthRequiredError) return false
@@ -317,6 +332,34 @@ export function BookProvider({ children }: { children: ReactNode }) {
       return count < 1
     },
   })
+
+  // Coinbase closes a signature request that was not started by a click.
+  // Wait for the next pointer or key press, then ask once while that gesture is active.
+  useEffect(() => {
+    if (!wagmiAddress) {
+      setWalletAuthBlocked(false)
+      return
+    }
+    if (!(bookStateQuery.error instanceof WalletAuthRequiredError)) return
+    if (walletAuthSigning || walletAuthBlocked) return
+    const onGesture = () => {
+      void confirmWalletAuth().catch(() => {
+        setWalletAuthBlocked(true)
+      })
+    }
+    window.addEventListener('pointerdown', onGesture, { once: true })
+    window.addEventListener('keydown', onGesture, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', onGesture)
+      window.removeEventListener('keydown', onGesture)
+    }
+  }, [
+    wagmiAddress,
+    bookStateQuery.error,
+    walletAuthSigning,
+    walletAuthBlocked,
+    confirmWalletAuth,
+  ])
 
   const spendActions = useSpendPermissionActions(
     state.bucket.id,
@@ -370,12 +413,23 @@ export function BookProvider({ children }: { children: ReactNode }) {
   )
 
   // Switch wallet scope only when the address actually changes (not StrictMode remounts).
+  // A refresh or reconnect can drop the address for a moment. Keep the signed
+  // session through that gap so the wallet is not asked to sign again.
   useEffect(() => {
+    if (!wagmiAddress) {
+      setAddress(undefined)
+      return
+    }
     if (activeUserRef.current === userId) {
       setAddress(wagmiAddress)
       return
     }
-    if (activeUserRef.current !== 'anon') clearWalletAuth()
+    if (
+      activeUserRef.current !== 'anon' &&
+      activeUserRef.current !== userId
+    ) {
+      clearWalletAuth()
+    }
     activeUserRef.current = userId
     hydratedUserRef.current = null
     bookUpdatedAtRef.current = null
@@ -1452,8 +1506,14 @@ export function BookProvider({ children }: { children: ReactNode }) {
       bookHydrating: Boolean(wagmiAddress) && !bookReady,
       walletAuthNeeded:
         Boolean(wagmiAddress) &&
+        walletAuthBlocked &&
         bookStateQuery.error instanceof WalletAuthRequiredError,
       confirmWalletAuth,
+      walletAuthSigning,
+      walletAuthPending:
+        Boolean(wagmiAddress) &&
+        !walletAuthBlocked &&
+        bookStateQuery.error instanceof WalletAuthRequiredError,
       authHeaders,
     }),
     [
@@ -1480,6 +1540,8 @@ export function BookProvider({ children }: { children: ReactNode }) {
       busyKey,
       authHeaders,
       confirmWalletAuth,
+      walletAuthSigning,
+      walletAuthBlocked,
       bookStateQuery.error,
       usdcQuery.data?.balance,
       spendStatusQuery.data?.status?.isActive,

@@ -1,6 +1,7 @@
 export type ApiResult = {
   status: number
   body: unknown
+  headers?: Record<string, string>
 }
 
 export type WalletConfigResponse = {

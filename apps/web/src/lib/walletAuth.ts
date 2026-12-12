@@ -30,15 +30,41 @@ export class WalletAuthRequiredError extends Error {
 }
 
 const STORAGE_KEY = 'broke-agent.wallet-auth.v1'
-/** Resign a couple minutes before the 15m server TTL. */
-const CLIENT_REUSE_SEC = 13 * 60
+const LOGIN_INTENT_KEY = 'broke-agent.wallet-login-intent'
+/** Keep the signature for this browser session until the server rejects it. */
+const CLIENT_REUSE_SEC = 7 * 24 * 60 * 60
+
+/** Remember that this connect click should finish with a sign-in. */
+export function markWalletLoginIntent(): void {
+  try {
+    sessionStorage.setItem(LOGIN_INTENT_KEY, '1')
+  } catch {
+    /* private mode */
+  }
+}
+
+export function hasWalletLoginIntent(): boolean {
+  try {
+    return sessionStorage.getItem(LOGIN_INTENT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function clearWalletLoginIntent(): void {
+  try {
+    sessionStorage.removeItem(LOGIN_INTENT_KEY)
+  } catch {
+    /* private mode */
+  }
+}
 
 let memory: AuthSession | null = null
 let signing: Promise<WalletAuthHeaderMap> | null = null
 
 function readStorage(): AuthSession | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthSession
     if (
@@ -56,8 +82,13 @@ function readStorage(): AuthSession | null {
 
 function writeStorage(session: AuthSession | null) {
   try {
-    if (!session) sessionStorage.removeItem(STORAGE_KEY)
-    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+    if (!session) {
+      localStorage.removeItem(STORAGE_KEY)
+      sessionStorage.removeItem(STORAGE_KEY)
+    } else {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+      sessionStorage.removeItem(STORAGE_KEY)
+    }
   } catch {
     /* private mode / quota */
   }
@@ -93,6 +124,7 @@ function headersFrom(session: AuthSession): WalletAuthHeaderMap {
 export function clearWalletAuth(): void {
   memory = null
   writeStorage(null)
+  clearWalletLoginIntent()
 }
 
 /** Fresh cached auth headers, or null — never opens a wallet popup. */
