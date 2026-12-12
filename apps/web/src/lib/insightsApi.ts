@@ -1,5 +1,6 @@
 import type { ClaimCluster, NewsScore, StockScore } from '@broke-agent/contracts'
 import { ApiError } from './apiClient'
+import type { DecisionRow } from '@broke-agent/server/types'
 
 export type NewsWatchItem = {
   companyId: string
@@ -71,4 +72,18 @@ export async function fetchScores(
     headers: { Accept: 'application/json', ...authHeaders },
   })
   return readJson<ScoresResponse>(res)
+}
+
+/** GET /api/scores/decisions: every decision for the user's plans, holds included. */
+export async function fetchDecisions(
+  userId: string,
+  authHeaders: Record<string, string>,
+  limit = 60,
+): Promise<DecisionRow[]> {
+  const qs = new URLSearchParams({ userId, limit: String(limit) })
+  const res = await fetch(`/api/scores/decisions?${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders },
+  })
+  const body = await readJson<{ ok: true; decisions: DecisionRow[] }>(res)
+  return body.decisions
 }

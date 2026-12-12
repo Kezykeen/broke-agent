@@ -139,6 +139,8 @@ export async function handleBookStateApi(
         watchedSymbols: Array.isArray(body.watchedSymbols)
           ? body.watchedSymbols
           : [],
+        // Keep the tour's seen state when an older client saves without it.
+        onboarding: body.onboarding ?? existing?.onboarding,
       })
       return json(200, { ok: true, record })
     } catch (err) {

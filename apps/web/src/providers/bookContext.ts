@@ -32,6 +32,10 @@ export type BookContextValue = BookState & {
   closeBucket: (bucketId: string) => Promise<void>
   approveIntent: (key: string) => Promise<void>
   dismissPending: (key: string) => void
+  /** Save startup-tour state (seen, checklist hidden) in the book. */
+  setOnboarding: (patch: Partial<NonNullable<BookState['onboarding']>>) => Promise<void>
+  /** Ask the agent to decide again for a failed trade's plan and stock. */
+  retryIntent: (key: string) => Promise<void>
   runDataSpend: (kind: 'quote' | 'metrics') => Promise<void>
   busyKey: string | null
   chainUsdcBalance: bigint | null

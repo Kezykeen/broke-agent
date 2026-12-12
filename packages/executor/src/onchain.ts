@@ -21,3 +21,11 @@ export {
   spenderAddress,
   swapRouterAddress,
 } from './chainEnv.ts'
+export {
+  GAS_ALERT_TRADES,
+  GAS_UNITS_PER_TRADE,
+  assertGas,
+  readSpenderGas,
+  spenderWalletAddress,
+  type SpenderGasStatus,
+} from './preflight.ts'
