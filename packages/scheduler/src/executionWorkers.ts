@@ -13,11 +13,24 @@ import type { PgBoss } from 'pg-boss'
 import { spentAgainstCap, type DecisionsDeps } from './decisionsRun.ts'
 import { alreadyDone, withRun } from './runs.ts'
 
-function mergeBucketFromBook(
+/**
+ * The book's copy of this plan: from `buckets[]`, else `bucket` (the plan open in
+ * the app) only when it is the same plan. Never another plan's limit or status.
+ */
+export function bookPlanFor(book: { bucket?: unknown; buckets?: unknown } | null, bucketId: string): Bucket | null {
+  if (!book) return null
+  const list = Array.isArray(book.buckets) ? (book.buckets as Bucket[]) : []
+  const found = list.find((b) => b && b.id === bucketId)
+  if (found) return found
+  const open = book.bucket as Bucket | undefined
+  return open && typeof open === 'object' && open.id === bucketId ? open : null
+}
+
+export function mergeBucketFromBook(
   relational: Bucket,
   bookBucket: Bucket | null,
 ): Bucket {
-  if (!bookBucket) return relational
+  if (!bookBucket || bookBucket.id !== relational.id) return relational
   return {
     ...relational,
     status: bookBucket.status,
@@ -43,9 +56,7 @@ export const liveWalletState: DecisionsDeps['walletState'] = async (
   let spendPermission: unknown = null
   try {
     const book = await readBookRecord(bucket.userId)
-    if (book?.bucket && typeof book.bucket === 'object') {
-      bookBucket = book.bucket as Bucket
-    }
+    bookBucket = bookPlanFor(book, bucket.id)
     spendPermission = book ? spendPermissionFor(book, bucket.id) : null
   } catch {
     /* book optional */

@@ -11,6 +11,8 @@ import {
   type PlanDraft,
 } from './WalletPlanCreateModal'
 import { useBook } from '../../providers/BookProvider'
+import { usePlanRegion } from '../../hooks/usePlanRegion'
+import { RegionNotice } from '../shared/RegionNotice'
 import { openPlans } from '../../functions/bookPlans'
 import { formatUsdc } from '../../functions/formatMicroUsdc'
 import { planPath } from '../../data/dashboardNav'
@@ -77,6 +79,7 @@ export function PlansPanel() {
   )
   const [revealKey, setRevealKey] = useState(0)
 
+  const regionBlocked = usePlanRegion().data?.blocked ?? false
   const tableLoading = bookHydrating
   const busy = busyKey != null || bookHydrating
   const rows = sortPlans(buckets)
@@ -104,6 +107,7 @@ export function PlansPanel() {
 
   return (
     <div className="space-y-4 animate-fade-in">
+      <RegionNotice />
       <div
         className={cn(
           'grid gap-3 sm:grid-cols-3',
@@ -150,7 +154,7 @@ export function PlansPanel() {
           </div>
           <Button
             size="sm"
-            disabled={busy}
+            disabled={busy || regionBlocked}
             onClick={openCreate}
             className="gap-1.5"
             data-tour="plan-create"
@@ -185,7 +189,7 @@ export function PlansPanel() {
                 <Button
                   size="sm"
                   className="mt-4"
-                  disabled={busy}
+                  disabled={busy || regionBlocked}
                   onClick={openCreate}
                 >
                   New plan

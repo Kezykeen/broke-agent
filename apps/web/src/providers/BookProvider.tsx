@@ -39,6 +39,8 @@ import { useUsdcBalance } from '../hooks/useUsdcBalance'
 import {
   durableFromBook,
   fetchBookState,
+  fetchPlanRegion,
+  REGION_BLOCKED_MESSAGE,
   isWalletAuthFailure,
   openWalletSession,
   putBookState,
@@ -938,10 +940,19 @@ export function BookProvider({ children }: { children: ReactNode }) {
     [flushBook, toast, userId, usdcQuery.data?.balance, wagmiAddress],
   )
 
+  /** Location-based restriction: stop before the wallet is asked to sign anything. */
+  const assertPlanRegion = useCallback(async () => {
+    const region = await queryClient
+      .fetchQuery({ queryKey: queryKeys.book.region(), queryFn: fetchPlanRegion, staleTime: 60_000 })
+      .catch(() => null) // the server still enforces it on save
+    if (region?.blocked) throw new Error(region.message ?? REGION_BLOCKED_MESSAGE)
+  }, [queryClient])
+
   const renewSpendPermission = useCallback(
     async (input: { usdcCapUsdc: number; periodDays: number }) => {
       setBusyKey('renew')
       try {
+        await assertPlanRegion()
         const prev = stateRef.current
         // Replace, don't stack: revoke the live grant before authorizing the new cap.
         const previous =
@@ -1039,6 +1050,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
       }
     },
     [
+      assertPlanRegion,
       flushBook,
       queryClient,
       spendActions.renew,
@@ -1110,6 +1122,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
     }) => {
       setBusyKey('create')
       try {
+        await assertPlanRegion()
         const prev = stateRef.current
         const bucket = createBucket({
           userId: prev.userId,
@@ -1163,7 +1176,7 @@ export function BookProvider({ children }: { children: ReactNode }) {
         setBusyKey(null)
       }
     },
-    [flushBook, refreshMarket, toast, usdcQuery.data?.balance],
+    [assertPlanRegion, flushBook, refreshMarket, toast, usdcQuery.data?.balance],
   )
 
   const closeBucket = useCallback(

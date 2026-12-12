@@ -21,6 +21,7 @@ import { expiresIsoFromSpendPermission } from '../../lib/chain/spendPermission'
 import { useWalletConfig } from '../../hooks/useWalletConfig'
 import { planPath } from '../../data/dashboardNav'
 import { useToast } from '../../providers/ToastProvider'
+import { RegionNotice } from '../shared/RegionNotice'
 
 export function PlanDetailPanel({ planId }: { planId: string }) {
   const navigate = useNavigate()
@@ -144,6 +145,8 @@ export function PlanDetailPanel({ planId }: { planId: string }) {
           </Button>
         )}
       </div>
+
+      <RegionNotice />
 
       <WalletPlanDetail
         bucket={bucket}
