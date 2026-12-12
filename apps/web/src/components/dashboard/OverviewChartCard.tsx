@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   CartesianGrid,
   Line,
@@ -15,7 +14,6 @@ import { Skeleton } from '../ui/Skeleton'
 import { useBook } from '../../providers/BookProvider'
 import { useMarketSeries } from '../../hooks/useMarketSeries'
 import { companyByTicker } from '../../data/companies'
-import { settingsPath } from '../../data/dashboardNav'
 import { formatBookNav } from '../../functions/emptyBook'
 import { overviewBookNav } from '../../functions/overviewWallet'
 import {
@@ -38,7 +36,6 @@ const AXIS_TICK = { fill: 'var(--fg-soft)', fontSize: 11, fontFamily: 'IBM Plex 
  * once they do, the same movement is scaled to their portfolio value.
  */
 export function OverviewChartCard() {
-  const navigate = useNavigate()
   const { buckets, quotes, watchedSymbols, bookHydrating, marketStatus } = useBook()
   const [range, setRange] = useState<ChartRange>(savedChartRange)
   const series = useMarketSeries(watchedSymbols, range, !bookHydrating)
@@ -161,15 +158,8 @@ export function OverviewChartCard() {
             </span>
           )
         })}
-        <button
-          type="button"
-          onClick={() => navigate(settingsPath('preferences'))}
-          className="ml-1 font-mono text-[11px] text-fg-soft underline decoration-dotted underline-offset-4 hover:text-fg"
-        >
-          Edit list
-        </button>
       </div>
-      <CardContent className={cn('h-56 pt-1 transition-opacity', switching && 'opacity-50')}>
+      <CardContent className={cn('min-h-56 flex-1 pt-1 transition-opacity', switching && 'opacity-50')}>
         {loading ? (
           <div className="flex h-full items-end gap-1.5 px-1 pb-1" role="status" aria-label="Loading chart">
             {[40, 55, 35, 70, 48, 82, 60, 75, 45, 68, 52, 78].map((h, i) => (
